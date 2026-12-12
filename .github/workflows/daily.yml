@@ -8,8 +8,11 @@ on:
     - cron: "47 12 * * 1-5"
   workflow_dispatch:
 
+# pages and id-token are used only by the public page job, which runs only when GitHub Pages is switched on.
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: wildhorse-daily
@@ -19,6 +22,8 @@ jobs:
   daily:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      pages: ${{ steps.pages.outputs.on }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,3 +55,41 @@ jobs:
           fi
       - name: Show today's plays
         run: python -c "import json; o=json.load(open('today.json')); print(o['date']); [print(c['label'], '|', c['play_name'], '|', c.get('stop_points')) for c in o['calls']]; print('problems:', o['problems'])" >> "$GITHUB_STEP_SUMMARY"
+      - name: See whether the public page is switched on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if kind=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null); then :; else kind=""; fi
+          if [ "$kind" = "workflow" ]; then
+            echo "on=yes" >> "$GITHUB_OUTPUT"
+            echo "Public page: on." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "on=no" >> "$GITHUB_OUTPUT"
+            if [ -n "$kind" ]; then
+              echo "Public page: GitHub Pages is set to publish from a branch. In Settings, Pages, set Source to GitHub Actions." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Public page: off. GitHub Pages is not switched on for this repository." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+      - name: Package the public page
+        if: steps.pages.outputs.on == 'yes'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  # The public page: docs/index.html, the day's plays. Anyone with the link can open it.
+  # It runs only when GitHub Pages is switched on in the repository settings with Source set to GitHub Actions.
+  page:
+    name: Publish the public page
+    needs: daily
+    if: needs.daily.outputs.pages == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

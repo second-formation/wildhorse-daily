@@ -100,6 +100,25 @@ class Tables(unittest.TestCase):
         self.assertIsNone(table[0])
         self.assertIsNone(table[1])                      # fewer than 15 days in the state
 
+class StrategyPage(unittest.TestCase):
+    def test_page_builds_from_the_saved_files(self):
+        import json, os, tempfile
+        from wildhorse_daily import strategy_page
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        o = json.load(open(os.path.join(root, "today.json")))
+        tabs = json.load(open(os.path.join(root, "tables", "tables.json")))
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "strategy.html")
+            strategy_page.write_strategy(o, tabs, out)
+            page = open(out).read()
+        self.assertNotIn("@@", page)
+        self.assertIn("$37,629 gain", page)
+        self.assertIn("not investment advice", page)
+        bt = json.load(open(strategy_page.BACKTEST))
+        self.assertEqual(bt["curve"][0][1], 100000)
+        self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
+
+
 
 if __name__ == "__main__":
     unittest.main()

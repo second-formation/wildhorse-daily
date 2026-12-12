@@ -15,6 +15,7 @@ import sys
 from datetime import datetime, timedelta, timezone, date
 
 from . import engine as E
+from . import strategy_page
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIN_DAILY_BARS = 200          # daily bars needed before a session so that the day ATR has settled
@@ -199,6 +200,7 @@ def run(data, root=HERE, target=None, now=None):
                recent=[r for r in log if r["date"] != target.isoformat()][-15:])
     json.dump(out, open(os.path.join(root, "today.json"), "w"), indent=1)
     write_page(out, os.path.join(root, "docs", "index.html"))
+    strategy_page.write_strategy(out, tabs, os.path.join(root, "docs", "strategy.html"))
     write_readme_block(out, os.path.join(root, "README.md"))
     write_today(out, os.path.join(root, "TODAY.md"))
     return out
@@ -258,11 +260,12 @@ def write_page(o, path):
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
     page = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Wild Horse plays for {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</title>
 <style>
 :root {{ color-scheme: light dark; --bg:#f6f5f1; --card:#ffffff; --ink:#1c1b19; --soft:#6b675f; --line:#e3e0d8; --accent:#8a4b12; --warn:#9c2b1b; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --bg:#16150f; --card:#201f18; --ink:#f1eee6; --soft:#a8a397; --line:#35332a; --accent:#e0a05a; --warn:#f08a78; }} }}
+@media (prefers-color-scheme: dark) {{ :root {{ --bg:#16150f; --card:#201f18; --ink:#f1eee6; --soft:#a8a397; --line:#35332a; --accent:#cc8d49; --warn:#f08a78; }} }}
+a {{ color: var(--accent); }}
 * {{ box-sizing: border-box; }} body {{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
 main {{ max-width: 980px; margin: 0 auto; padding: 28px 18px 60px; }}
 header h1 {{ font-size: 1.7rem; margin: 0 0 4px; letter-spacing: .01em; }} header p {{ margin:0; color:var(--soft); }}
@@ -279,14 +282,15 @@ table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ te
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 </style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
-<p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.</p></header>
+<p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.</p>
+<p><a href="strategy.html">The strategy on one page: how it works, its results and how to trade it</a></p></header>
 {warn}
 <div class="grid">{''.join(cards)}</div>
 <section class="rules"><h3>Every day</h3>
 <p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. At most one trade in each index. A play with no signal has no trade.</p></section>
 <section class="log"><h3>Recent calls</h3><p>{e(rec)}</p>
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></section>
-<footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades.</footer>
+<footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
 </main></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -312,6 +316,7 @@ def main(argv=None):
     if a.render_only:
         o = json.load(open(os.path.join(a.root, "today.json")))
         write_page(o, os.path.join(a.root, "docs", "index.html"))
+        strategy_page.write_strategy(o, json.load(open(os.path.join(a.root, "tables", "tables.json"))), os.path.join(a.root, "docs", "strategy.html"))
         write_readme_block(o, os.path.join(a.root, "README.md"))
         write_today(o, os.path.join(a.root, "TODAY.md"))
         print(md_block(o))

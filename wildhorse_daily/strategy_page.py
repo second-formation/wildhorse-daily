@@ -1,0 +1,241 @@
+"""The strategy on one page: what it is, its backtest results for 2025 and 2026, and how to trade it.
+
+The page is rebuilt on every run so that the tables shown are the tables in force.
+The results block comes from backtest_2025_2026.json, a fixed record of the backtest.
+"""
+import html
+import json
+import os
+from datetime import date, datetime
+
+from . import engine as E
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BACKTEST = os.path.join(HERE, "backtest_2025_2026.json")
+INDEX_LABEL = {"US500": "S&P 500", "NAS100": "Nasdaq 100", "US30": "Dow 30"}
+PLAY_DOES = [
+    ("P1", "At 09:30, buy."),
+    ("P2", "At 09:30, sell."),
+    ("P3", "At 10:00, buy if price is above the 09:30 price. Sell if it is below."),
+    ("P4", "At 10:00, sell if price is above the 09:30 price. Buy if it is below."),
+    ("P5", "At 09:30, buy if price is above yesterday's 16:00 close. Sell if it is below."),
+    ("P6", "At 09:30, sell if price is above yesterday's 16:00 close. Buy if it is below."),
+    ("P7", "From 09:45 to 15:00, at the first 15 minute close more than 2 ATR(14) from the average of the last 20 closes, "
+           "trade back toward the average. No stretch means no trade."),
+]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def money(v):
+    return f"${v:,.0f}"
+
+
+def gain_words(v):
+    return f"{money(v)} gain" if v >= 0 else f"{money(-v)} loss"
+
+
+def r_words(v):
+    return f"{v:.1f}R" if v >= 0 else f"{abs(v):.1f}R loss"
+
+
+def chart_svg(curve):
+    """One line: the balance through both years. Returns the svg and the points for the hover layer."""
+    W, H, L, R, T, B = 470, 220, 44, 70, 12, 26
+    d0, d1 = date.fromisoformat(curve[0][0]), date.fromisoformat(curve[-1][0])
+    span = (d1 - d0).days
+    lo, hi = 95000, 160000
+
+    def X(d):
+        return L + (W - L - R) * (date.fromisoformat(d) - d0).days / span
+
+    def Y(v):
+        return T + (H - T - B) * (1 - (v - lo) / (hi - lo))
+
+    pts = [(round(X(d), 1), round(Y(v), 1), d, v) for d, v in curve]
+    path = "M" + " L".join(f"{x},{y}" for x, y, _, _ in pts)
+    grid = "".join(f"<line class='grid' x1='{L}' x2='{W - R}' y1='{Y(v):.1f}' y2='{Y(v):.1f}'/>"
+                   f"<text class='tick' x='{L - 8}' y='{Y(v) + 4:.1f}' text-anchor='end'>${v // 1000}k</text>" for v in (100000, 120000, 140000, 160000))
+    ticks = "".join(f"<text class='tick' x='{X(d):.1f}' y='{H - 8}' text-anchor='{a}'>{t}</text>"
+                    for d, t, a in (("2025-01-01", "Jan 2025", "start"), ("2025-07-01", "Jul 2025", "middle"), ("2026-01-01", "Jan 2026", "middle"), ("2026-07-01", "Jul 2026", "middle")))
+    yx = X("2026-01-01")
+    ex, ey, _, ev = pts[-1]
+    svg = (f"<svg id='curve' viewBox='0 0 {W} {H}' role='img' aria-label='Backtest balance from $100,000 on 2 January 2025 to {money(ev)} on 10 December 2026'>"
+           f"{grid}<line class='grid' x1='{yx:.1f}' x2='{yx:.1f}' y1='{T}' y2='{H - B}' stroke-dasharray='3 4'/>{ticks}"
+           f"<path class='line' d='{path}'/>"
+           f"<line id='hairline' class='hair' x1='0' x2='0' y1='{T}' y2='{H - B}' visibility='hidden'/>"
+           f"<circle id='hairdot' class='dot' r='4' cx='0' cy='0' visibility='hidden'/>"
+           f"<circle class='dot' r='4' cx='{ex}' cy='{ey}'/>"
+           f"<text class='end' x='{ex + 8}' y='{ey + 4}'>{money(ev)}</text>"
+           f"<rect id='hit' x='{L}' y='{T}' width='{W - L - R}' height='{H - T - B}' fill='transparent'/></svg>")
+    return svg, [[x, y, d, v] for x, y, d, v in pts]
+
+
+def long_date(iso):
+    d = date.fromisoformat(iso)
+    return f"{d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+def write_strategy(o, tabs, path, backtest_path=BACKTEST):
+    e = html.escape
+    bt = json.load(open(backtest_path))
+    curve = [list(p) for p in bt["curve"]]
+    svg, pts = chart_svg(curve)
+
+    plays = "".join(f"<tr><th scope='row'>{e(E.PLAY_NAME[p])}</th><td>{e(t)}</td></tr>" for p, t in PLAY_DOES)
+    order = [i for i in ("US500", "NAS100", "US30") if i in tabs["tables"]]
+    head = "".join(f"<th>{e(INDEX_LABEL.get(i, i))}</th>" for i in order)
+    trows = ""
+    for s in range(6):
+        cells = "".join(f"<td>{e(E.PLAY_NAME.get(tabs['tables'][i].get(str(s)) or '', 'No trade'))}</td>" for i in order)
+        trows += f"<tr><th scope='row'>{e(E.STATE_NAME[s])}</th>{cells}</tr>"
+    ty, tm = tabs["month"].split("-")
+    month_words = f"{MONTHS[int(tm) - 1]} {ty}"
+
+    y1, y2 = bt["years"]
+    tiles = "".join(f"<div class='tile'><span>{e(a)}</span><b>{e(b)}</b><i>{e(c)}</i></div>" for a, b, c in (
+        (y1["label"], gain_words(y1["profit"]), f"{y1['trades']} trades, {y1['R']:.1f}R"),
+        (y2["label"], gain_words(y2["profit"]), f"{y2['trades']} trades, {y2['R']:.1f}R"),
+        ("Largest drawdown", f"{bt['drawdown']}%", "both years run together"),
+        ("Worst day", f"{bt['worst_day_R']}% loss", "all three trades stopped"),
+        ("Average trade", f"{bt['avg_R']}R", f"{bt['trades']:,} trades"),
+        ("Winning trades", f"{bt['wins']}%", f"{bt['months_gained']} of {bt['months']} months gained"),
+    ))
+    q = dict(bt["quarters"])
+    qrows = "".join(f"<tr><th scope='row'>{y}</th>" + "".join(f"<td>{e(r_words(q[f'{y} Q{k}']))}</td>" for k in (1, 2, 3, 4)) + "</tr>" for y in ("2025", "2026"))
+    gains = [v for _, v in bt["earlier_years"] if v > 0]
+    losses = [(y, v) for y, v in bt["earlier_years"] if v < 0]
+    earlier = (f"On {bt['earlier_years'][0][0]} to {bt['earlier_years'][-1][0]}, each year started at $100,000, the same rule gained in {len(gains)} of {len(bt['earlier_years'])} years, "
+               f"between {money(min(gains))} and {money(max(gains))} a year. " + " ".join(f"It lost {money(-v)} in {y}." for y, v in losses))
+
+    ex = next((c for c in o["calls"] if c.get("stop_points")), None)
+    example = ""
+    if ex:
+        risk = o["balance"] * o["risk"]
+        example = (f" Example from the latest page: the {e(ex['label'])} stop is {ex['stop_points']:,.1f} points, so on {money(o['balance'])} "
+                   f"the size is {money(risk)} divided by {ex['stop_points']:,.1f}, which is ${ex['dollars_per_point']:,.2f} a point.")
+    r = o["record"]
+    forward = (f"Calls published by the daily page so far: {r['calls_scored']} scored, {'a gain' if r['total_R'] > 0 else 'a loss' if r['total_R'] < 0 else 'a flat total'}"
+               f"{'' if r['total_R'] == 0 else f' of {abs(r['total_R']):.2f}R in total'}." if r["calls_scored"] else "No call of the daily page has been scored yet.")
+
+    page = TEMPLATE
+    for k, v in {
+        "@@PLAYS@@": plays, "@@THEAD@@": head, "@@TROWS@@": trows, "@@MONTH@@": e(month_words), "@@TILES@@": tiles, "@@SVG@@": svg,
+        "@@POINTS@@": json.dumps(pts, separators=(",", ":")), "@@QROWS@@": qrows, "@@EARLIER@@": e(earlier), "@@EXAMPLE@@": example,
+        "@@FORWARD@@": e(forward), "@@THROUGH@@": e(long_date(bt["through"])), "@@END@@": money(bt["end_balance"]),
+        "@@VERSIONS@@": str(bt["versions_tried"]), "@@UPDATED@@": e(o["generated_new_york"]), "@@FIRSTLIVE@@": e(long_date(bt["first_published_session"])),
+    }.items():
+        page = page.replace(k, v)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(page)
+
+
+TEMPLATE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Wild Horse: the strategy on one page</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f5f1; --card:#ffffff; --ink:#1c1b19; --soft:#6b675f; --line:#e3e0d8; --accent:#8a4b12; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16150f; --card:#201f18; --ink:#f1eee6; --soft:#a8a397; --line:#35332a; --accent:#cc8d49; } }
+* { box-sizing: border-box; } html { font-size: 15px; } body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 18px 48px; }
+a { color: var(--accent); }
+header h1 { font-size: 1.7rem; margin: 0 0 2px; } header p { margin: 0; color: var(--soft); }
+.cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin-top: 18px; align-items: start; }
+.two { display: grid; gap: 8px 28px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-items: start; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; }
+section.wide { margin-top: 16px; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; } h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); margin: 14px 0 6px; }
+p { margin: 0 0 8px; } ol, ul { margin: 0 0 8px; padding-left: 20px; } li { margin-bottom: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; } th, td { text-align: left; vertical-align: top; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; } tr:last-child th, tr:last-child td { border-bottom: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.tile span { display: block; font-size: .72rem; color: var(--soft); text-transform: uppercase; letter-spacing: .06em; }
+.tile b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; } .tile i { font-style: normal; font-size: .8rem; color: var(--soft); }
+.chart { position: relative; margin: 4px 0 6px; } svg { display: block; width: 100%; height: auto; }
+.grid { stroke: var(--line); stroke-width: 1; } .tick { fill: var(--soft); font-size: 12px; } .end { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .hair { stroke: var(--soft); stroke-width: 1; }
+#tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
+.note { color: var(--soft); font-size: .85rem; } footer { margin-top: 18px; color: var(--soft); font-size: .82rem; }
+@media (min-width: 760px) { .plays th { white-space: nowrap; } }
+@page { size: letter; margin: 9mm; }
+@media print { html { font-size: 9.8px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
+  .cols, .two { grid-template-columns: 1fr 1fr; } .cols { gap: 8px; margin-top: 8px; } .two { gap: 4px 18px; }
+  section { padding: 8px 11px 5px; border-radius: 8px; } section.wide { margin-top: 8px; break-inside: avoid; } #tip, #hairline, #hairdot { display: none; }
+  header h1 { font-size: 1.6rem; margin: 0; } h2 { margin-bottom: 5px; } h3 { margin: 7px 0 3px; } p { margin-bottom: 5px; } li { margin-bottom: 2px; } ol { margin-bottom: 4px; }
+  th, td { padding: 2px 6px 2px 0; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; } .tile { padding: 4px 7px; } .tile b { font-size: 1.1rem; }
+  .chart { width: 78%; } .plays th { white-space: nowrap; } footer { margin-top: 7px; } }
+</style></head><body><main>
+<header><h1>Wild Horse: the strategy on one page</h1>
+<p>A same day rule for the S&amp;P 500, the Nasdaq 100 and the Dow 30. <a href="./">Today's plays are on the daily page.</a></p></header>
+
+<div class="cols">
+<section><h2>The strategy</h2>
+<ol>
+<li><b>Three indexes, one trade a day in each at most.</b> Trades are opened in the New York morning and closed at 16:00 New York. Nothing is held overnight.</li>
+<li><b>Read yesterday.</b> In each index two plays are scored every day, whether or not they were traded: the fade (fade the first stretch) and the follow (follow the first half hour). The fade gained, lost or did not trade. The follow gained or did not. That gives six states.</li>
+<li><b>Look up today's play.</b> Each index has its own table from yesterday's state to today's play. For each state the table holds the play with the best average result on all earlier days in that state, with at least 15 such days and an average above zero. A state with no such play has no trade. The tables are refit on the first of each month.</li>
+<li><b>Trade it with a fixed risk.</b> The stop is 1 day ATR from the fill (the 14 day ATR of daily bars through the day before). Each trade risks 1% of the balance.</li>
+</ol>
+<h3>The plays</h3>
+<table class="plays"><tbody>@@PLAYS@@</tbody></table>
+<p class="note">All times are New York. A price "at 09:30" is the price at that minute, the close of the 15 minute bar that ends there.</p>
+</section>
+
+<section><h2>Results for 2025 and 2026</h2>
+<p class="note">Backtest on $100,000 at 1% risk a trade. Each year starts at $100,000. 2026 runs through @@THROUGH@@.</p>
+<div class="tiles">@@TILES@@</div>
+<h3>Balance with both years run together: $100,000 to @@END@@</h3>
+<div class="chart">@@SVG@@<div id="tip"></div></div>
+<h3>By quarter</h3>
+<table><thead><tr><th>Year</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>@@QROWS@@</tbody></table>
+<p class="note">1R is the risk on one trade, 1% of the balance.</p>
+<h3>What to hold against these results</h3>
+<ol>
+<li>They are backtest results. No trade has been placed with real money. The calls for @@FIRSTLIVE@@ are the first ones published before their session. @@FORWARD@@</li>
+<li>This version is the best of @@VERSIONS@@ tested on these same two years. With no real effect, about 1 of the @@VERSIONS@@ would be expected to show a gain of $12,000 or more in both years by luck. 2 did.</li>
+<li>@@EARLIER@@</li>
+<li>The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</li>
+</ol>
+</section>
+</div>
+
+<section class="wide"><div class="two"><div><h2>How to implement it</h2>
+<ol>
+<li><b>Before the open, read the <a href="./">daily page</a>.</b> It is rebuilt every weekday morning from fresh prices. For each index it gives the play, the stop in points and the size.</li>
+<li><b>Size the trade.</b> Dollars a point = 1% of your balance divided by the stop in points. The daily page shows the size for $100,000.@@EXAMPLE@@</li>
+<li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
+<li><b>Place the stop</b> 1 day ATR from your fill, on the losing side. The stop is not moved.</li>
+<li><b>Close at 16:00 New York</b> if the stop has not been hit. One trade in each index a day at most.</li>
+<li><b>Do nothing else.</b> The states, the monthly refit of the tables and the record of every call are kept by the daily page. The page does not know market holidays, so there is no trade on a day the market is closed.</li>
+</ol></div>
+<div><h2>Tables in force for @@MONTH@@</h2>
+<table><thead><tr><th>Yesterday in that index</th>@@THEAD@@</tr></thead><tbody>@@TROWS@@</tbody></table>
+<p class="note">Read a row by what the fade and the follow did yesterday in that index. The cell is today's play there.</p></div></div>
+</section>
+
+<footer>Updated @@UPDATED@@ New York time. This page describes a rule and its test. It places no trades. It is not investment advice. Whether to trade it is your decision.</footer>
+</main>
+<script>
+(function () {
+  var pts = @@POINTS@@, svg = document.getElementById('curve'), hit = document.getElementById('hit');
+  var line = document.getElementById('hairline'), dot = document.getElementById('hairdot'), tip = document.getElementById('tip');
+  if (!svg || !hit) return;
+  var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function show(ev) {
+    var box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (ev.clientX - box.left) * vb.width / box.width, best = pts[0];
+    for (var i = 1; i < pts.length; i++) if (Math.abs(pts[i][0] - x) < Math.abs(best[0] - x)) best = pts[i];
+    line.setAttribute('x1', best[0]); line.setAttribute('x2', best[0]); dot.setAttribute('cx', best[0]); dot.setAttribute('cy', best[1]);
+    line.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
+    var d = best[2].split('-');
+    tip.textContent = Number(d[2]) + ' ' + months[Number(d[1]) - 1] + ' ' + d[0] + ': $' + Math.round(best[3]).toLocaleString('en-US');
+    tip.style.visibility = 'visible';
+    var px = best[0] * box.width / vb.width, w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(box.width - w, px - w / 2)) + 'px';
+  }
+  function hide() { line.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); tip.style.visibility = 'hidden'; }
+  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
+})();
+</script>
+</body></html>
+"""
