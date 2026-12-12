@@ -345,6 +345,7 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a em { color:var(--accent); }
 .mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
 .mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
+.about { margin-top:14px; max-width:640px; } .about summary { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border:1.5px solid var(--accent); border-radius:12px; color:var(--accent); font-weight:700; cursor:pointer; list-style:none; } .about summary::-webkit-details-marker { display:none; } .about summary::after { content:'+'; font-size:1.2rem; line-height:1; } .about[open] summary::after { content:'\\2212'; } .about summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; } .about p { margin:10px 0 0; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:12px 16px; color:var(--ink); }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 """
 
@@ -561,6 +562,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {charts.CSS}{TICKET_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Sizes use the numbers under "Your account".</p>
+<details class="about"><summary>The strategy in plain words</summary><p>Wild Horse is a set of fixed rules for day trading three big US stock indexes: the S&amp;P 500, the Nasdaq 100 and the Dow. Each morning it checks how two simple test trades did in each index yesterday, then picks the play that has done best after days like that in the past. Some plays go with the market's early move and some go against it, and on some days the answer is no trade. Every trade has a stop that caps the loss, risks the same small share of the account, and closes by 16:00 New York time, so nothing is held overnight. The rules come from a backtest on past prices. They had losing years in that test, and past results do not promise future ones.</p></details>
 {mood_html}
 <nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></header>
 {warn}
