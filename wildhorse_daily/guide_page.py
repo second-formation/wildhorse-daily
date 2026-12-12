@@ -68,7 +68,8 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <ol>
 <li>On the daily page, open "Trade ledger" under "Your account".</li>
 <li>Paste your ledger key and tap Connect. The page should say "Ledger read at" and a time. The device remembers the key.</li>
-<li>"Your account" is linked to the ledger. The balance is your ledger balance. On a connected device, a change to the balance, the risk a trade or the dollars a point is saved to the ledger and used on every device. Typing a new balance sets the ledger to that balance, so use it to match your platform.</li>
+<li>"Your account" is linked to the ledger. The balance is your ledger balance. On a connected device, a change to the risk a trade or the dollars a point is saved to the ledger and used on every device. Typing the balance from your platform sets the ledger to that balance: the difference is kept as "results before this ledger", and the starting balance stays as it is.</li>
+<li>Set the starting balance, the account size the prop firm rules are measured from, under "Edit the ledger" on <a href="ledger.html#edit">the ledger page</a>. The 10% target and the loss limits are measured from it.</li>
 </ol>
 <h3>Each trade</h3>
 <ol>

@@ -624,8 +624,23 @@ LEDGER_JS = """
     return d.toISOString().slice(0, 10);
   }
   function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
+  function patch(L, d) {
+    // a starting balance saved on a connected device shows at once, before the next run republishes the results
+    var sb = d && parseFloat(d.start_balance), adj = d ? (parseFloat(d.adjustment) || 0) : 0;
+    if (!sb || !(sb > 0) || (Math.abs(sb - L.start_balance) < 0.005 && Math.abs(adj - (L.adjustment || 0)) < 0.005)) return L;
+    var tt = L.trades_dollars != null ? L.trades_dollars : (L.total_dollars || 0);
+    L.start_balance = sb; L.adjustment = adj; L.balance = Math.round((sb + adj + tt) * 100) / 100; L.total_dollars = Math.round((L.balance - sb) * 100) / 100;
+    L.target.dollars = Math.round(sb * L.target.pct * 100) / 100; L.target.reached_pct = L.target.dollars ? L.total_dollars / L.target.dollars : 0;
+    L.overall.floor = Math.round(sb * (1 - L.overall.pct) * 100) / 100; L.overall.room = Math.round((L.balance - L.overall.floor) * 100) / 100;
+    var bal = sb + adj; (L.days || []).forEach(function (x) { bal = Math.round((bal + x.dollars) * 100) / 100; x.balance = bal; });
+    L.patched = true;
+    return L;
+  }
   function render() {
     fetch('ledger.json', {cache: 'no-store'}).then(function (res) { return res.ok ? res.json() : null; }).then(function (L) {
+      if (L && key) return getSettings().then(function (cur) { return patch(L, cur.data); }, function () { return L; });
+      return L;
+    }).then(function (L) {
       panel.textContent = '';
       if (!L) { panel.hidden = true; return; }
       panel.hidden = false;
@@ -635,8 +650,9 @@ LEDGER_JS = """
       panel.appendChild(head);
       var tiles = el('div', 'lg-tiles');
       function tile(name, value, cls, small) { var d = el('div'); d.appendChild(el('span', null, name)); d.appendChild(el('b', cls, value)); if (small) d.appendChild(el('small', null, small)); tiles.appendChild(d); }
-      tile('Balance', money(L.balance), null, 'from ' + money(L.start_balance));
-      tile('Profit', (L.total_dollars > 0 ? '+' : '') + money(L.total_dollars), L.total_dollars >= 0 ? 'pos' : 'neg', signedR(L.total_R) + ', ' + L.trades + (L.trades === 1 ? ' trade' : ' trades'));
+      tile('Balance', money(L.balance), null, 'started at ' + money(L.start_balance));
+      tile('Profit', (L.total_dollars > 0 ? '+' : '') + money(L.total_dollars), L.total_dollars >= 0 ? 'pos' : 'neg',
+           (L.adjustment ? money(L.adjustment) + ' before the ledger, ' : '') + signedR(L.total_R) + ' in ' + L.trades + (L.trades === 1 ? ' trade' : ' trades'));
       panel.appendChild(tiles);
       var t = L.target, frac = Math.max(0, Math.min(1, t.reached_pct || 0));
       panel.appendChild(el('p', 'lg-prog', 'Profit target: ' + money(Math.max(0, L.total_dollars)) + ' of ' + money(t.dollars) + ', ' + Math.round(Math.max(0, t.reached_pct) * 100) + '% of the way. Room to the loss limit: ' + money(L.overall.room) + '.'));
@@ -659,7 +675,7 @@ LEDGER_JS = """
         panel.appendChild(el('p', 'note', 'No scored trades yet. Tick a step after you place the trade. It is scored after the 16:00 close.'));
       }
       if (L.pending && L.pending.length) panel.appendChild(el('p', 'note', L.pending.length + (L.pending.length === 1 ? ' trade is' : ' trades are') + ' waiting to be scored after the close.'));
-      panel.appendChild(el('p', 'note', 'Updated ' + L.updated_new_york + ' New York time.'));
+      panel.appendChild(el('p', 'note', 'Updated ' + L.updated_new_york + ' New York time.' + (L.patched ? ' The account numbers saved from this device are shown. The ledger page catches up at the next run.' : '')));
     }).catch(function () { panel.hidden = true; });
   }
 
@@ -692,14 +708,19 @@ LEDGER_JS = """
         var d = cur.data || {};
         if (r) d.risk_pct = r;
         d.pv = Object.assign({}, d.pv || {}, pv);
-        if (b && ledgerSummary) d.start_balance = Math.round((b - (ledgerSummary.total_dollars || 0)) * 100) / 100;
-        else if (b && !ledgerSummary) d.start_balance = b;
+        if (b) {
+          var start = parseFloat(d.start_balance) || (ledgerSummary ? ledgerSummary.start_balance : b);
+          var tradesTotal = ledgerSummary ? (ledgerSummary.trades_dollars != null ? ledgerSummary.trades_dollars : (ledgerSummary.total_dollars || 0)) : 0;
+          d.start_balance = start;
+          d.adjustment = Math.round((b - start - tradesTotal) * 100) / 100;   // the balance typed here, less the start and the ledger's trades
+        }
         var body = {message: 'Update the account numbers', content: enc(JSON.stringify(d, null, 1) + '\\n')};
         if (cur.sha) body.sha = cur.sha;
         return call('/contents/settings.json', 'PUT', body).then(function (res) {
           if ((res.status === 409 || res.status === 422) && n < 2) return attempt(n + 1);
           if (!res.ok) throw failWith(res);
-          if (ledgerSummary && b) { ledgerSummary.start_balance = d.start_balance; ledgerSummary.balance = b; }
+          if (ledgerSummary && b) { ledgerSummary.start_balance = d.start_balance; ledgerSummary.adjustment = d.adjustment; ledgerSummary.balance = b; }
+          render();
           acctLink.textContent = ' Saved to your ledger at ' + nyNow() + ' New York time. Other devices and the ledger page show it after the next run.';
           fetch('https://api.github.com/repos/second-formation/wildhorse-daily/actions/workflows/daily.yml/dispatches', {method: 'POST', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
             .then(function (x) { if (x.status === 204) acctLink.textContent = ' Saved to your ledger. The ledger page and other devices update in about two minutes.'; }).catch(function () {});
@@ -723,7 +744,8 @@ LEDGER_JS = """
     acctLink.textContent = ' Balance from your ledger, updated ' + L.updated_new_york + ' New York time.';
     if (key) getSettings().then(function (cur) {
       var d = cur.data || {};
-      var bal = d.start_balance ? d.start_balance + (L.total_dollars || 0) : L.balance;
+      var tt = L.trades_dollars != null ? L.trades_dollars : (L.total_dollars || 0);
+      var bal = d.start_balance ? parseFloat(d.start_balance) + (parseFloat(d.adjustment) || 0) + tt : L.balance;
       applyAccount(bal, d);
     }).catch(function () {});
   }).catch(function () {});
@@ -1033,7 +1055,7 @@ def write_page(o, path):
     acct = (f"<section class='acct' id='acct'><h3>Your account. Tap a number to change it</h3><div class='acct-grid'>"
             f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
             f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
-            "<p class='note'>The order tickets below use these numbers at once. They are linked to your ledger: the balance is your ledger balance, and on a device with the ledger key a change here is saved to the ledger and used on every device. Changing the balance sets the ledger to that balance. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
+            "<p class='note'>The order tickets below use these numbers at once. They are linked to your ledger: the balance is your ledger balance, and on a device with the ledger key a change here is saved to the ledger and used on every device. Typing the balance from your platform sets the ledger to it, as an adjustment; the starting balance stays as it is. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
             "Size is rounded down, so the risk stays inside your number.</p><p class='note acct-link' id='acct-link' role='status'></p></section>")
     rows_s = ""
     for c in in_order(o["calls"]):

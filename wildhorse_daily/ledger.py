@@ -150,6 +150,16 @@ def start_balance(cfg, settings_path=None):
     return float(cfg.get("ledger_start_balance", cfg["balance"]))
 
 
+def adjustment(settings_path=None):
+    """Results before the ledger began, or a correction to match the platform: settings.json adjustment, in dollars."""
+    if not settings_path or not os.path.exists(settings_path):
+        return 0.0
+    try:
+        return num(json.load(open(settings_path)).get("adjustment")) or 0.0
+    except (ValueError, OSError, AttributeError):
+        return 0.0
+
+
 def account(settings_path=None):
     """The account numbers the daily page uses for sizing, as saved from a connected device: risk a trade in percent and
     dollars a point for 1 lot of each index. Empty when none have been saved."""
@@ -173,7 +183,7 @@ def publish(rows, cfg, out_dir, now_utc=None, settings_path=None):
     from . import ledger_page
     now_ny = E.to_ny(now_utc or datetime.now(timezone.utc))
     labels = {k: v["label"] for k, v in cfg["indexes"].items()}
-    s = ledger_page.summarize(rows, start_balance(cfg, settings_path), labels, now_ny)
+    s = ledger_page.summarize(rows, start_balance(cfg, settings_path), labels, now_ny, adjustment(settings_path))
     s["account"] = account(settings_path)
     with open(os.path.join(out_dir, "ledger.json"), "w") as f:
         json.dump(s, f, indent=1)

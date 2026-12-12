@@ -135,6 +135,7 @@ EDIT_JS = r"""
         .sort(function (a, b) { return (b.date + b.index).localeCompare(a.date + a.index); })
         .forEach(function (r) { list.appendChild(cardFor(r, false)); });
     startIn.value = settings.start_balance || $('ed-data').dataset.start;
+    $('ed-adj').value = settings.adjustment != null ? settings.adjustment : ($('ed-data').dataset.adj || '0');
   }
   function loadAll() {
     say('Reading your ledger.');
@@ -183,11 +184,13 @@ EDIT_JS = r"""
   $('ed-save').addEventListener('click', function () {
     var c = collect();
     if (c.problem) { say(c.problem); return; }
-    var sb = num(startIn.value), jobs = [];
+    var sb = num(startIn.value), adj = num($('ed-adj').value);
+    if ($('ed-adj').value.trim() && adj === null) { say('Results before this ledger is not a number.'); return; }
+    if (adj === null) adj = 0;
     say('Saving.');
     var chain = putFile('trades.csv', toText(c.rows), sha, 'Edit the ledger by hand');
-    if (sb && sb > 0 && String(sb) !== String(settings.start_balance || '')) {
-      chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb}), null, 1) + '\n', setSha, 'Set the starting balance'); });
+    if ((sb && sb > 0 && sb !== num(settings.start_balance)) || adj !== (num(settings.adjustment) || 0)) {
+      chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb && sb > 0 ? sb : settings.start_balance, adjustment: adj}), null, 1) + '\n', setSha, 'Set the starting balance'); });
     }
     chain.then(function () { return publishNow(); }).then(function (ok) {
       return loadAll().then(function () {
@@ -208,6 +211,15 @@ EDIT_JS = r"""
   });
   box.addEventListener('toggle', function () { if (box.open && key && !rows.length && body.hidden) loadAll(); });
   if (!key) { keyWrap.hidden = false; say('Editing needs your ledger key on this device.'); }
+  else getFile('settings.json').then(function (f) {
+    var d = {}; try { d = f.text ? JSON.parse(f.text) : {}; } catch (err) {}
+    var sb = parseFloat(d.start_balance), pub = parseFloat($('ed-data').dataset.start), adj = parseFloat(d.adjustment) || 0, padj = parseFloat($('ed-data').dataset.adj) || 0;
+    if (sb > 0 && (Math.abs(sb - pub) >= 0.005 || Math.abs(adj - padj) >= 0.005)) {
+      var n = document.createElement('p'); n.className = 'card stale';
+      n.textContent = 'You saved new account numbers: a starting balance of $' + sb.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' and $' + adj.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' before the ledger. The figures on this page update at the next run, after the close or before the open.';
+      var h = document.querySelector('header'); h.parentNode.insertBefore(n, h.nextSibling);
+    }
+  }).catch(function () {});
   window.addEventListener('beforeunload', function (ev) { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 })();
 """
@@ -220,8 +232,9 @@ def f(x):
         return 0.0
 
 
-def summarize(rows, start_balance, labels, now_ny):
-    """rows: the ledger rows. Returns the summary that the pages read."""
+def summarize(rows, start_balance, labels, now_ny, adjustment=0.0):
+    """rows: the ledger rows. adjustment: results before the ledger began, or any correction to match the platform.
+    Returns the summary that the pages read."""
     scored = [r for r in rows if r.get("status") == "scored" and r.get("index") != "CLOSE"]
     pending = [r for r in rows if r.get("index") != "CLOSE" and r.get("play") and r.get("status") in ("", None)]
     unscorable = [r for r in rows if r.get("index") != "CLOSE" and r.get("status") in ("no data", "no session")]
@@ -230,7 +243,8 @@ def summarize(rows, start_balance, labels, now_ny):
                    entry=f(r.get("entry")), exit=f(r.get("exit")), exit_reason=r.get("exit_reason", ""), fill_source=r.get("fill_source", ""),
                    points=f(r.get("points")), dollars=round(f(r.get("dollars")), 2), R=round(f(r.get("R")), 4), edited=r.get("edited") == "yes", note=r.get("note", "")) for r in scored]
     trades.sort(key=lambda t: (t["date"], t["index"]))
-    days, bal, peak, max_dd, worst_daily_pct = [], start_balance, start_balance, 0.0, 0.0
+    first = round(start_balance + adjustment, 2)
+    days, bal, peak, max_dd, worst_daily_pct = [], first, max(start_balance, first), max(0.0, -adjustment), 0.0
     for d in sorted({t["date"] for t in trades}):
         ts = [t for t in trades if t["date"] == d]
         dv = round(sum(t["dollars"] for t in ts), 2)
@@ -258,10 +272,11 @@ def summarize(rows, start_balance, labels, now_ny):
     for t in trades:
         m = by_index.setdefault(t["index"], dict(index=t["index"], label=t["label"], trades=0, wins=0, dollars=0.0, R=0.0))
         m["trades"] += 1; m["wins"] += t["dollars"] > 0; m["dollars"] = round(m["dollars"] + t["dollars"], 2); m["R"] = round(m["R"] + t["R"], 4)
-    total = round(bal - start_balance, 2)
+    total = round(bal - start_balance, 2)            # all results from the starting balance, those before the ledger included
     n = len(trades)
     return dict(
-        updated_new_york=now_ny.strftime("%Y-%m-%d %H:%M"), start_balance=start_balance, balance=bal, total_dollars=total,
+        updated_new_york=now_ny.strftime("%Y-%m-%d %H:%M"), start_balance=start_balance, adjustment=round(adjustment, 2), balance=bal, total_dollars=total,
+        trades_dollars=round(sum(t["dollars"] for t in trades), 2),
         total_R=round(sum(t["R"] for t in trades), 4), trades=n, wins=sum(1 for t in trades if t["dollars"] > 0),
         average_R=round(sum(t["R"] for t in trades) / n, 4) if n else None,
         target=dict(pct=TARGET, dollars=round(start_balance * TARGET, 2), reached_pct=round(total / (start_balance * TARGET), 4) if start_balance else 0),
@@ -310,8 +325,8 @@ def bar(frac, cls=""):
 
 def write_ledger_page(s, path):
     tiles = (f"<div class='tiles'>"
-             f"<div><span>Balance</span><b>{money(s['balance'])}</b><small>started at {money(s['start_balance'])}</small></div>"
-             f"<div><span>Profit</span><b class='{'pos' if s['total_dollars'] >= 0 else 'neg'}'>{money(s['total_dollars'], True)}</b><small>{rr(s['total_R'])} in total</small></div>"
+             f"<div><span>Balance</span><b>{money(s['balance'])}</b><small>started at {money(s['start_balance'])}" + (f", {money(s['adjustment'], True)} before the ledger" if s.get('adjustment') else "") + "</small></div>"
+             f"<div><span>Profit</span><b class='{'pos' if s['total_dollars'] >= 0 else 'neg'}'>{money(s['total_dollars'], True)}</b><small>{rr(s['total_R'])} from the ledger's trades</small></div>"
              f"<div><span>Trades</span><b>{s['trades']}</b><small>{s['wins']} won" + (f", {s['wins'] / s['trades'] * 100:.0f}%" if s['trades'] else "") + "</small></div>"
              f"<div><span>Average trade</span><b>{rr(s['average_R']) if s['average_R'] is not None else 'none yet'}</b><small>in R</small></div></div>")
     t, o, dl = s["target"], s["overall"], s["daily"]
@@ -325,7 +340,7 @@ def write_ledger_page(s, path):
             + "</p></section>")
     chart, scripts = "", ""
     if len(s["days"]) >= 2:
-        pts = [[s["days"][0]["date"], s["start_balance"]]] + [[d["date"], d["balance"]] for d in s["days"]]
+        pts = [[s["days"][0]["date"], round(s["start_balance"] + s.get("adjustment", 0), 2)]] + [[d["date"], d["balance"]] for d in s["days"]]
         pts[0][0] = (date.fromisoformat(s["days"][0]["date"]) - timedelta(days=1)).isoformat()
         svg, hp = charts.line_svg(pts, "lg", "Your balance after each trading day", refs=[(s["start_balance"], "Start", "below")])
         chart = f"<section class='card'><h3>Your balance after each trading day</h3><div class='chart'>{svg}<div id='lg-tip' class='c-tip'></div></div></section>"
@@ -386,6 +401,7 @@ tbody th {{ font-weight:600; white-space:nowrap; }} td.pos, td.neg, td:last-chil
 button {{ font:inherit; padding:9px 14px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }}
 .ed-save {{ background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:700; }} .ed-actions {{ display:flex; gap:10px; margin:12px 0; }} .ed-actions button {{ flex:1; min-height:44px; }}
 .ed-del {{ margin-top:10px; color:var(--bad); }} #ed-key button {{ margin-top:8px; }}
+.stale {{ border-left:4px solid var(--accent); font-weight:600; }}
 footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
 {charts.CSS}</style></head><body><main>
 <header><h1>My Wild Horse ledger</h1><p>Updated {e(s['updated_new_york'])} New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
@@ -398,12 +414,13 @@ footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
 <p class="note">Change any number to match your broker: lots, entry, exit, how it closed, dollars after commission and R. Changing a price or the lots works the dollars and R out again; type over them to set them yourself. Trades you edit are never rescored. You can also add a trade you did not tick, or delete one.</p>
 <div id="ed-key" hidden><label class="ed-f">Ledger key<input id="ed-keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" id="ed-connect">Connect</button></div>
 <div id="ed-body" hidden>
-<label class="ed-f">Starting balance, $<input id="ed-start" inputmode="decimal" autocomplete="off"></label>
+<label class="ed-f">Starting balance, $. The account size the prop firm rules are measured from<input id="ed-start" inputmode="decimal" autocomplete="off"></label>
+<label class="ed-f">Results before this ledger, $. Losses with a minus sign, for example -3176.20<input id="ed-adj" inputmode="decimal" autocomplete="off"></label>
 <div class="ed-actions"><button type="button" id="ed-add">Add a trade</button><button type="button" id="ed-save" class="ed-save">Save</button></div>
 <div id="ed-list"></div>
 <div class="ed-actions"><button type="button" onclick="document.getElementById('ed-save').click()" class="ed-save">Save</button></div>
 </div>
-<p class="note" id="ed-status" role="status"></p><span id="ed-data" data-start="{s['start_balance']:.2f}" hidden></span></details>
+<p class="note" id="ed-status" role="status"></p><span id="ed-data" data-start="{s['start_balance']:.2f}" data-adj="{s.get('adjustment', 0):.2f}" hidden></span></details>
 <footer><p>Trades come from the steps ticked on the daily page. Each is scored from your fill price on Dukascopy 15 minute prices: stopped when the price reached the stop, otherwise closed at 16:00. Your broker's prices can differ by a few points and commissions are not included, so your broker statement is the final record.</p>
 <p>The progress section uses a {t['pct'] * 100:.0f}% target, a {o['pct'] * 100:.0f}% overall loss limit and a {dl['pct'] * 100:.0f}% daily loss limit on a starting balance of {money(s['start_balance'])}.</p></footer>
 </main>{scripts}<script>{EDIT_JS}</script></body></html>

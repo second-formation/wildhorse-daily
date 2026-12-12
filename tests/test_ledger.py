@@ -98,6 +98,20 @@ class LedgerScoring(unittest.TestCase):
         self.assertEqual(len(s["pending"]), 1)
         self.assertEqual([d["balance"] for d in s["days"]], [99500.0, 101500.0])
 
+    def test_results_before_the_ledger(self):
+        from wildhorse_daily import ledger_page as P
+        from datetime import datetime
+        rows = [dict(date="2026-12-14", index="NAS100", play="P2", side="sell", status="scored", dollars="500", R="0.5", lots="1", entry="1", exit="1")]
+        s = P.summarize(rows, 50000.0, {}, datetime(2026, 12, 15, 8, 0), adjustment=-3176.20)
+        self.assertEqual(s["start_balance"], 50000.0)
+        self.assertEqual(s["balance"], 47323.80)
+        self.assertEqual(s["total_dollars"], -2676.20)
+        self.assertEqual(s["trades_dollars"], 500.0)
+        self.assertEqual(s["target"]["dollars"], 5000.0)
+        self.assertEqual(s["overall"]["floor"], 45000.0)
+        self.assertAlmostEqual(s["overall"]["room"], 2323.80, places=2)
+        self.assertEqual(s["days"][0]["balance"], 47323.80)
+
     def test_scored_rows_are_left_alone(self):
         day = self.days[-3]
         r = self.row(day, "P1", "buy")
