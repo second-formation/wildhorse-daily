@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone, date
 from . import engine as E
 from . import strategy_page
 from . import charts
+from . import guide_page
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIN_DAILY_BARS = 200          # daily bars needed before a session so that the day ATR has settled
@@ -203,6 +204,7 @@ def run(data, root=HERE, target=None, now=None):
     json.dump(out, open(os.path.join(root, "today.json"), "w"), indent=1)
     write_page(out, os.path.join(root, "docs", "index.html"))
     strategy_page.write_strategy(out, tabs, os.path.join(root, "docs", "strategy.html"))
+    guide_page.write_guide(os.path.join(root, "docs", "guide.html"))
     write_readme_block(out, os.path.join(root, "README.md"))
     write_today(out, os.path.join(root, "TODAY.md"))
     return out
@@ -291,6 +293,7 @@ button:disabled { opacity:.35; cursor:default; }
 .tk-out span { display:block; font-size:.75rem; color:var(--soft); text-transform:uppercase; letter-spacing:.06em; } .tk-out b { font-variant-numeric: tabular-nums; }
 .tk-copy { width:100%; } .tk-copied { display:block; font-size:.8rem; color:var(--soft); min-height:1.1em; margin-top:4px; }
 .curve { margin-top:22px; } .curve .chart { max-width: 660px; }
+.nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 """
 
 TICKET_JS = """
@@ -475,7 +478,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {charts.CSS}{TICKET_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.</p>
-<p><a href="strategy.html">The strategy on one page: how it works, its results and how to trade it</a></p></header>
+<nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a></nav></header>
 {warn}
 {acct}
 <div class="grid">{''.join(cards)}</div>
@@ -513,6 +516,7 @@ def main(argv=None):
         o["curve"] = recent_curve(a.root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]))
         write_page(o, os.path.join(a.root, "docs", "index.html"))
         strategy_page.write_strategy(o, json.load(open(os.path.join(a.root, "tables", "tables.json"))), os.path.join(a.root, "docs", "strategy.html"))
+        guide_page.write_guide(os.path.join(a.root, "docs", "guide.html"))
         write_readme_block(o, os.path.join(a.root, "README.md"))
         write_today(o, os.path.join(a.root, "TODAY.md"))
         print(md_block(o))

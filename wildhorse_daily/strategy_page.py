@@ -137,6 +137,7 @@ TEMPLATE = """<!DOCTYPE html>
 * { box-sizing: border-box; } html { font-size: 15px; } body { margin:0; background:var(--bg); color:var(--ink); font:1rem/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 1040px; margin: 0 auto; padding: 24px 18px 48px; }
 a { color: var(--accent); }
+.nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 header h1 { font-size: 1.7rem; margin: 0 0 2px; } header p { margin: 0; color: var(--soft); }
 .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin-top: 18px; align-items: start; }
 .years { display: grid; gap: 0 22px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 6px; } .years td, .years th { white-space: nowrap; }
@@ -161,13 +162,14 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 @page { size: letter; margin: 9mm; }
 @media print { html { font-size: 9.6px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
   .cols, .two { grid-template-columns: 1fr 1fr; } .cols { gap: 8px; margin-top: 8px; } .two { gap: 4px 18px; }
-  section { padding: 8px 11px 5px; border-radius: 8px; } section.wide { margin-top: 8px; break-inside: avoid; } #tip, #hairline, #hairdot { display: none; }
+  section { padding: 8px 11px 5px; border-radius: 8px; } section.wide { margin-top: 8px; break-inside: avoid; } #tip, #hairline, #hairdot, .nav { display: none; }
   header h1 { font-size: 1.6rem; margin: 0; } h2 { margin-bottom: 5px; } h3 { margin: 7px 0 3px; } p { margin-bottom: 5px; } li { margin-bottom: 2px; } ol { margin-bottom: 4px; }
   th, td { padding: 2px 6px 2px 0; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; } .tile { padding: 4px 7px; } .tile b { font-size: 1.1rem; }
   .chart { width: 72%; } .years { grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 3px; } .plays th { white-space: nowrap; } footer { margin-top: 7px; } }
 </style></head><body><main>
 <header><h1>Wild Horse: the strategy on one page</h1>
-<p>A same day rule for the S&amp;P 500, the Nasdaq 100 and the Dow 30. <a href="./">Today's plays are on the daily page.</a></p></header>
+<p>A same day rule for the S&amp;P 500, the Nasdaq 100 and the Dow 30. <a href="./">Today's plays are on the daily page.</a></p>
+<nav class="nav" aria-label="More pages"><a href="./">Today's plays</a><a href="guide.html">How to use the daily page</a></nav></header>
 
 <div class="cols">
 <section><h2>The strategy</h2>

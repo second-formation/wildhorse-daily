@@ -45,6 +45,7 @@ Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 wit
 | Today's plays, for a phone | `TODAY.md` |
 | Today's plays as a public web page, when GitHub Pages is switched on | `docs/index.html`, published at `https://second-formation.github.io/wildhorse-daily/` |
 | The strategy on one page: what it is, its backtest results for 2025 and 2026, how to trade it | `docs/strategy.html`, published at `https://second-formation.github.io/wildhorse-daily/strategy.html` |
+| The user guide: how to read the daily page and turn a call into an order | `docs/guide.html`, published at `https://second-formation.github.io/wildhorse-daily/guide.html` |
 | Today's plays | This page, the block above |
 | The same as a web page | `docs/index.html` |
 | The same as data | `today.json` |

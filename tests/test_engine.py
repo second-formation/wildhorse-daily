@@ -137,6 +137,13 @@ class DailyPage(unittest.TestCase):
             page = open(out).read()
         self.assertEqual(page.count("class='ticket'"), sum(1 for c in o["calls"] if c.get("play") and c.get("stop_points")))
         self.assertIn("This chart is a backtest", page)
+        self.assertIn('href="guide.html"', page)
+        self.assertIn('href="strategy.html"', page)
+        from wildhorse_daily import guide_page
+        with tempfile.TemporaryDirectory() as d2:
+            g = os.path.join(d2, "docs", "guide.html")
+            guide_page.write_guide(g)
+            self.assertIn("how to use the daily page", open(g).read())
 
 
 
