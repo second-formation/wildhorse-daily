@@ -10,7 +10,7 @@ a { color: var(--accent); }
 header h1 { font-size: 1.6rem; margin: 0 0 4px; } header p { margin: 0; color: var(--soft); }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 12px; margin-top: 16px; }
-h2 { font-size: 1.05rem; margin: 0 0 8px; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; } h3 { font-size: .95rem; margin: 14px 0 4px; }
 ol, ul { margin: 0 0 6px; padding-left: 22px; } li { margin-bottom: 6px; }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; margin: 4px 0 10px; }
 th, td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
@@ -20,7 +20,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 @media print { .nav { display: none; } body { background: #fff; font-size: 12px; } main { padding: 0; max-width: none; } section { break-inside: avoid; } }
 </style></head><body><main>
 <header><h1>Wild Horse: how to use the daily page</h1>
-<nav class="nav" aria-label="More pages"><a href="./">Today's plays</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T" target="_blank" rel="noopener">Ask a question</a></nav></header>
+<nav class="nav" aria-label="More pages"><a href="./">Today's plays</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="ledger.html">My ledger</a><a href="https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T" target="_blank" rel="noopener">Ask a question</a></nav></header>
 
 <section><h2>1. Each trading morning</h2>
 <ol>
@@ -59,17 +59,53 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <li>The next morning the page scores yesterday's calls under "Recent calls".</li>
 </ul></section>
 
-<section><h2>4. What else is on the page</h2>
+<section id="ledger"><h2>4. Recording your trades: the ledger</h2>
+<p>Every trade you take goes into your private ledger. <a href="ledger.html">Open my ledger</a> to see your balance, your progress against the prop firm rules, and every day and every trade. Anyone with the link can view the ledger page and the results card on the daily page. Saving or changing trades needs your ledger key.</p>
+<h3>Once on each phone or computer</h3>
+<ol>
+<li>On the daily page, open "Trade ledger" under "Your account".</li>
+<li>Paste your ledger key and tap Connect. The page should say "Ledger read at" and a time. The device remembers the key.</li>
+</ol>
+<h3>Each trade</h3>
+<ol>
+<li>Place the trade, then tick its time in "Today in order".</li>
+<li>A box asks for the side, the lots, your fill price and the stop. They are filled in from the order ticket. Correct them to match your platform and tap "Save and mark done". The step is marked done only once the trade is saved.</li>
+<li>If you did not take the trade, tap "I did not take this trade. Mark it done". Nothing is saved for it.</li>
+</ol>
+<h3>Closing out the day</h3>
+<ol>
+<li>After the 16:00 close, tick 16:00 in "Today in order".</li>
+<li>For each trade, choose how it closed: at 16:00, stopped out, or by hand. Type the exit price your platform shows. Choosing "Stopped out" fills in the stop price for you.</li>
+<li>The dollars are worked out from the exit. Type over them to match your broker after commission. Tap "Save and mark done".</li>
+<li>If you leave an exit blank, the page scores that trade from its own prices after the close.</li>
+</ol>
+<h3>Seeing your results</h3>
+<ul>
+<li>"My results" at the top of the daily page shows your balance, your profit, the progress bar to the target and the last session's trades.</li>
+<li>Results are published after the close, in the evening, and again before the open.</li>
+<li>When a trade wins, fireworks burst across the screen the next time you open the daily page, and a box shows the result. Each win is shown once on each device.</li>
+</ul>
+<h3>Editing the ledger</h3>
+<ol>
+<li><a href="ledger.html#edit">Open my ledger</a> and tap "Edit the ledger" at the bottom. Paste the key if the device asks for it.</li>
+<li>Change any number: side, lots, entry, exit, how it closed, stop, dollars after costs, R, or the note. Changing a price or the lots works the dollars and R out again. Type over them to set them yourself.</li>
+<li>Change the starting balance at the top of the section. Progress to the target and the loss limits is measured from it.</li>
+<li>Tap "Add a trade" for a trade you did not tick. Tap "Delete this trade" twice to remove one.</li>
+<li>Tap Save. A trade you edit is never rescored by the page. The results update at the next run, or within about two minutes if your ledger key also has Actions read and write on wildhorse-daily.</li>
+</ol>
+</section>
+
+<section><h2>5. What else is on the page</h2>
 <ul>
 <li>The horse at the top shows a mood: Head down, Wary, Steady, Trotting or Charging. It is set by the total result of the rule over the last five sessions and by nothing else. It looks back. It is not a forecast. In the history, the day after the best mood was weaker than the day after the worst.</li>
 <li>The chart is a backtest of the rule over its last 250 sessions.</li>
-<li>"Recent calls" is the record of the calls the page has published, with each result.</li>
+<li>"Recent calls" is the record of the calls the page has published, with each result. Your own trades are in <a href="ledger.html">your ledger</a>.</li>
 <li>The <a href="strategy.html">strategy page</a> explains the rule and shows every year from 2015.</li>
 <li>"<a href="eval.html">Prop firm test</a>" shows how the rule would have done on an evaluation with a 10% target, a 10% overall drawdown and a 5% daily drawdown, started on every trading day in the history.</li>
 <li>"Ask a question" opens a page where you type a question about anything here and Claude answers from the notes of these pages. It needs a Claude account. It cannot see the live numbers, so type what a card shows if you ask about it.</li>
 </ul></section>
 
-<section><h2>5. If something looks wrong</h2>
+<section><h2>6. If something looks wrong</h2>
 <ul>
 <li>The "Updated" line is old: the morning job did not run. The owner of the page can start it by hand in the repository on GitHub. Open the Actions tab, pick "Wild Horse daily" in the left sidebar, and use the Run workflow button.</li>
 <li>The size looks off: check the dollars a point for 1 lot against the contract details on your platform.</li>

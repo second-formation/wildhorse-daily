@@ -63,6 +63,16 @@ button:disabled { opacity:.35; cursor:default; }
 .ledger-conn label { font-size:.78rem; color:var(--soft); display:block; margin-top:10px; } .lg-row { display:flex; gap:8px; } .lg-row input { flex:1 1 auto; margin-top:0; }
 #lg-forget { margin-top:10px; }
 .ledger-panel { margin-top:18px; } .ledger-panel h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 6px; }
+.win-back { position:fixed; inset:0; z-index:900; background:rgba(10,10,8,.55); display:flex; align-items:center; justify-content:center; padding:18px; }
+.win-box { background:var(--card); color:var(--ink); border-radius:18px; padding:20px 20px 16px; max-width:420px; width:100%; max-height:85vh; overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.35); border-top:6px solid #2f6b3a; }
+.win-box h2 { margin:0 0 8px; font-size:1.5rem; } .win-box ul { list-style:none; margin:0; padding:0; } .win-box li { border-top:1px solid var(--line); padding:8px 0; } .win-box li span, .win-box li strong { display:block; }
+.win-box li strong { color:#2f6b3a; font-size:1.25rem; } .win-sum { color:var(--soft); margin:8px 0 12px; } .win-ok { width:100%; min-height:46px; background:var(--accent); color:var(--bg); border:0; font-weight:700; border-radius:12px; }
+.md-box { border-top-color:var(--accent); } .md-form { margin-top:4px; } .md-f { display:block; font-size:.8rem; color:var(--soft); margin-top:10px; }
+.md-f input, .md-f select { display:block; width:100%; margin-top:3px; padding:9px 10px; font:inherit; font-size:1rem; color:var(--ink); background:var(--bg); border:1.5px solid var(--soft); border-radius:9px; }
+.md-sub { font-weight:700; margin:14px 0 0; border-top:1px solid var(--line); padding-top:10px; } .md-msg { color:var(--warn); min-height:1.2em; margin:8px 0; }
+.md-btns { display:grid; grid-template-columns:1fr 2fr; gap:10px; } .md-cancel { min-height:46px; border-radius:12px; } .md-skip { width:100%; margin-top:10px; background:none; border:0; color:var(--soft); text-decoration:underline; }
+.win-fx { position:fixed; inset:0; width:100vw; height:100vh; z-index:1000; pointer-events:none; }
+@media (prefers-color-scheme: dark) { .win-box li strong { color:#7fbf86; } }
 .lg-head { display:flex; justify-content:space-between; align-items:baseline; } .lg-open { font-weight:700; }
 .lg-tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 8px; } .lg-tiles div { border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
 .lg-tiles span { display:block; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); } .lg-tiles b { display:block; font-size:1.3rem; font-variant-numeric:tabular-nums; } .lg-tiles small { color:var(--soft); font-size:.8rem; }
@@ -241,7 +251,7 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
   var REPO = data.ledger_repo, KEYNAME = 'wildhorse-ledger-key';
   var API = 'https://api.github.com/repos/' + REPO;
   var FIELDS = ['date', 'index', 'label', 'play', 'side', 'lots', 'fill', 'stop_points', 'dollars_per_point_1lot', 'ticked_ny',
-                'status', 'fill_source', 'entry', 'exit', 'exit_reason', 'points', 'dollars', 'R', 'scored_utc'];
+                'status', 'fill_source', 'entry', 'exit', 'exit_reason', 'points', 'dollars', 'R', 'scored_utc', 'edited', 'note'];
   function $(id) { return document.getElementById(id); }
   var conn = $('ledger-conn'), panel = $('ledger-panel');
   if (!conn || !panel || !REPO) return;
@@ -353,13 +363,105 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
   }
   function remove(rows, id) { var i = find(rows, id); if (i >= 0 && rows[i].status !== 'scored') rows.splice(i, 1); }
 
+  // ---- the prompt: ticking a step asks for the trade's real numbers before the step is closed out ----
+  function modal(title, intro, build, onSave, extra) {
+    var back = el('div', 'win-back md-back'), boxEl = el('div', 'win-box md-box');
+    boxEl.setAttribute('role', 'dialog'); boxEl.setAttribute('aria-modal', 'true');
+    boxEl.appendChild(el('h2', null, title));
+    if (intro) boxEl.appendChild(el('p', 'note', intro));
+    var form = el('div', 'md-form'); boxEl.appendChild(form);
+    build(form);
+    var msg = el('p', 'md-msg'); boxEl.appendChild(msg);
+    var row = el('div', 'md-btns'), cancel = el('button', 'md-cancel', 'Cancel'), ok = el('button', 'win-ok', 'Save and mark done');
+    cancel.type = ok.type = 'button';
+    row.appendChild(cancel); row.appendChild(ok); boxEl.appendChild(row);
+    if (extra) { var x = el('button', 'md-skip', extra.label); x.type = 'button'; x.addEventListener('click', function () { back.remove(); extra.run(); }); boxEl.appendChild(x); }
+    function close() { back.remove(); }
+    cancel.addEventListener('click', close);
+    ok.addEventListener('click', function () { var err = onSave(); if (err) { msg.textContent = err; return; } close(); });
+    back.appendChild(boxEl); document.body.appendChild(back);
+    var first = form.querySelector('input, select'); if (first) first.focus();
+  }
+  function input(form, label, value, kind, options) {
+    var w = el('label', 'md-f', label), inp;
+    if (options) { inp = document.createElement('select'); options.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[0] === value) op.selected = true; inp.appendChild(op); }); }
+    else { inp = document.createElement('input'); inp.value = value == null ? '' : value; inp.autocomplete = 'off'; inp.inputMode = 'decimal'; if (kind) inp.placeholder = kind; }
+    w.appendChild(inp); form.appendChild(w); return inp;
+  }
+  function n(v) { var x = parseFloat(String(v || '').replace(/[,$ ]/g, '')); return isFinite(x) ? x : null; }
+  function promptTrade(id, done) {
+    var r = rowFor(id), t = document.querySelector('.ticket[data-index="' + id + '"]');
+    var side, lots, fill, stop;
+    modal((r.label || id) + ': ' + (data.play_names[r.play] || 'trade'), 'Record the trade as your platform shows it. These numbers go to your ledger.', function (f) {
+      side = input(f, 'Side', r.side || 'buy', null, [['buy', 'Buy'], ['sell', 'Sell']]);
+      lots = input(f, 'Lots', r.lots);
+      fill = input(f, 'Fill price', r.fill, 'the price you were filled at');
+      stop = input(f, 'Stop, points from the fill', r.stop_points);
+    }, function () {
+      if (!n(lots.value) || n(lots.value) <= 0) return 'Type the lots.';
+      if (!n(fill.value)) return 'Type the fill price.';
+      r.side = side.value; r.lots = String(n(lots.value)); r.fill = String(n(fill.value)); r.stop_points = n(stop.value) ? String(n(stop.value)) : r.stop_points;
+      if (t) { var fi = t.querySelector('.tk-fill'); if (fi) fi.value = r.fill; }
+      if (window.whDone) window.whDone.set(id, true);
+      mutate(function (rows) { upsert(rows, r); }, 'Tick ' + id + ' ' + data.date);
+      if (done) done();
+    }, {label: 'I did not take this trade. Mark it done', run: function () { if (window.whDone) window.whDone.set(id, true); say('Marked done. No trade was saved.'); }});
+  }
+  function promptClose() {
+    load().then(function (cur) {
+      rowsCache = cur.rows;
+      var open = cur.rows.filter(function (r) { return r.date === data.date && r.index !== 'CLOSE' && r.play && r.status !== 'scored'; });
+      if (!open.length) {
+        if (window.whDone) window.whDone.set('close', true);
+        mutate(function (rows) { upsert(rows, rowFor('close')); }, 'Tick close ' + data.date);
+        return;
+      }
+      var fields = [];
+      modal('Close out the day', 'For each trade, record how it closed. Leave the exit blank to let the page score it from its prices tonight. Dollars are worked out from the exit; type over them to match your broker after commission.', function (f) {
+        open.forEach(function (r) {
+          f.appendChild(el('p', 'md-sub', r.label + ': ' + (data.play_names[r.play] || '') + ', ' + (r.side === 'sell' ? 'sold ' : 'bought ') + r.lots + ' lots at ' + (r.fill || 'the page price')));
+          var how = input(f, 'How it closed', '16:00 close', null, [['16:00 close', 'Closed at 16:00'], ['stop', 'Stopped out'], ['by hand', 'Closed by hand']]);
+          var ex = input(f, 'Exit price', '', 'blank to score it from prices');
+          var dl = input(f, 'Dollars, after costs', '', 'worked out from the exit');
+          function calc() {
+            var en = n(r.fill), x = n(ex.value), lots = n(r.lots), pv = n(r.dollars_per_point_1lot) || 1;
+            if (en !== null && x !== null && lots) dl.placeholder = ((r.side === 'sell' ? -1 : 1) * (x - en) * pv * lots).toFixed(2);
+          }
+          how.addEventListener('change', function () { if (how.value === 'stop' && !ex.value && n(r.fill) && n(r.stop_points)) { ex.value = (n(r.fill) + (r.side === 'sell' ? 1 : -1) * n(r.stop_points)).toFixed(1); calc(); } });
+          ex.addEventListener('input', calc);
+          fields.push({r: r, how: how, ex: ex, dl: dl});
+        });
+      }, function () {
+        var bad = '';
+        fields.forEach(function (x) { if (x.ex.value && n(x.ex.value) === null) bad = 'One exit price is not a number.'; if (x.ex.value && !n(x.r.fill)) bad = 'A trade with no fill price cannot take an exit price. Fix it on the ledger page.'; });
+        if (bad) return bad;
+        if (window.whDone) window.whDone.set('close', true);
+        mutate(function (rows) {
+          fields.forEach(function (x) {
+            if (!x.ex.value) return;
+            var i = find(rows, x.r.index); if (i < 0) return;
+            var r = rows[i], en = n(r.fill), xv = n(x.ex.value), d = r.side === 'sell' ? -1 : 1, pts = d * (xv - en);
+            var pv = n(r.dollars_per_point_1lot) || 1, lots = n(r.lots) || 0, stop = n(r.stop_points);
+            r.entry = String(en); r.exit = String(xv); r.exit_reason = x.how.value; r.points = pts.toFixed(2);
+            r.dollars = x.dl.value && n(x.dl.value) !== null ? String(n(x.dl.value)) : (pts * pv * lots).toFixed(2);
+            r.R = stop ? (pts / stop).toFixed(4) : ''; r.status = 'scored'; r.fill_source = 'typed'; r.edited = 'yes';
+          });
+          upsert(rows, rowFor('close'));
+        }, 'Close out ' + data.date);
+      });
+    }).catch(function (err) { report(err); });
+  }
+
   var lis = Array.prototype.slice.call(document.querySelectorAll('.sched li[data-step]'));
   function boxOf(id) { for (var i = 0; i < lis.length; i++) if (lis[i].getAttribute('data-step') === id) return lis[i].querySelector('input.done'); return null; }
   lis.forEach(function (li) {
     var id = li.getAttribute('data-step'), box = li.querySelector('input.done');
     box.addEventListener('change', function () {
       if (!key) return;
-      if (box.checked) { var r = rowFor(id); mutate(function (rows) { upsert(rows, r); }, 'Tick ' + id + ' ' + data.date); }
+      if (box.checked) {
+        if (window.whDone) window.whDone.set(id, false);          // the step is closed out only once its numbers are saved
+        if (id === 'close') promptClose(); else promptTrade(id);
+      }
       else mutate(function (rows) { remove(rows, id); }, 'Untick ' + id + ' ' + data.date);
     });
   });
@@ -461,5 +563,96 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
   });
   render();
   if (key) start(); else showForm(true);
+})();
+</script><script>
+(function () {
+  var SEEN = 'wildhorse-celebrated';
+  function fmt(v) { return Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+  function words(iso) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return d.toLocaleDateString('en-US', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}); }
+  fetch('ledger.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (L) {
+    if (!L || !L.trades_list) return;
+    var wins = L.trades_list.filter(function (t) { return t.dollars > 0; });
+    var ids = wins.map(function (t) { return t.date + '|' + t.index; });
+    var seen = null;
+    try { seen = JSON.parse(localStorage.getItem(SEEN)); } catch (err) {}
+    if (!Array.isArray(seen)) {
+      // first visit on this device: celebrate only the last session's wins, not the whole history
+      var last = L.days && L.days.length ? L.days[L.days.length - 1].date : '';
+      seen = ids.filter(function (id) { return id.split('|')[0] !== last; });
+    }
+    var fresh = wins.filter(function (t) { return seen.indexOf(t.date + '|' + t.index) < 0; });
+    try { localStorage.setItem(SEEN, JSON.stringify(ids)); } catch (err) {}
+    if (!fresh.length) return;
+    popup(fresh, L);
+    if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) fireworks();
+  }).catch(function () {});
+
+  function popup(fresh, L) {
+    var back = document.createElement('div'); back.className = 'win-back';
+    var box = document.createElement('div'); box.className = 'win-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'win-title');
+    var h = document.createElement('h2'); h.id = 'win-title'; h.textContent = fresh.length === 1 ? 'Winning trade!' : fresh.length + ' winning trades!';
+    box.appendChild(h);
+    var total = 0, ul = document.createElement('ul');
+    fresh.forEach(function (t) {
+      total += t.dollars;
+      var li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), r = document.createElement('strong');
+      b.textContent = t.label + ': ' + t.play_name;
+      s.textContent = words(t.date) + '. ' + (t.side === 'buy' ? 'Bought' : 'Sold') + ' ' + t.lots.toFixed(2) + ' lots at ' + t.entry.toLocaleString('en-US') + ', out at ' + t.exit.toLocaleString('en-US') + '.';
+      r.textContent = '+$' + fmt(t.dollars) + ', ' + t.R.toFixed(2) + 'R';
+      li.appendChild(b); li.appendChild(s); li.appendChild(r); ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    var p = document.createElement('p'); p.className = 'win-sum';
+    p.textContent = (fresh.length > 1 ? 'Together: +$' + fmt(total) + '. ' : '') + 'Balance now $' + fmt(L.balance) + ', ' + Math.round(Math.max(0, L.target.reached_pct) * 100) + '% of the way to the profit target.';
+    box.appendChild(p);
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'win-ok'; btn.textContent = 'Nice. Close';
+    function close() { back.remove(); document.removeEventListener('keydown', esc); }
+    function esc(ev) { if (ev.key === 'Escape') close(); }
+    btn.addEventListener('click', close); back.addEventListener('click', function (ev) { if (ev.target === back) close(); });
+    document.addEventListener('keydown', esc);
+    box.appendChild(btn); back.appendChild(box); document.body.appendChild(back); btn.focus();
+  }
+
+  function fireworks() {
+    var c = document.createElement('canvas'); c.className = 'win-fx'; document.body.appendChild(c);
+    var ctx = c.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2), W, H;
+    function size() { W = window.innerWidth; H = window.innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size(); window.addEventListener('resize', size);
+    var colors = ['#ffcf4a', '#ff6b4a', '#4ad7ff', '#7dff8a', '#ff7ad9', '#ffffff', '#cc8d49'];
+    var rockets = [], sparks = [], start = performance.now(), launched = 0, BURSTS = 9;
+    function launch() {
+      var x = W * (0.15 + Math.random() * 0.7);
+      rockets.push({x: x, y: H, vx: (Math.random() - 0.5) * 1.5, vy: -(H * 0.012 + Math.random() * H * 0.004), ty: H * (0.15 + Math.random() * 0.35), col: colors[Math.floor(Math.random() * colors.length)]});
+    }
+    function burst(x, y, col) {
+      var n = 70 + Math.floor(Math.random() * 40), col2 = colors[Math.floor(Math.random() * colors.length)];
+      for (var i = 0; i < n; i++) {
+        var a = Math.PI * 2 * i / n, sp = 2 + Math.random() * 4.5;
+        sparks.push({x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, decay: 0.012 + Math.random() * 0.012, col: i % 3 ? col : col2});
+      }
+    }
+    function frame(now) {
+      var t = now - start;
+      if (launched < BURSTS && t > launched * 380) { launch(); launched++; }
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      rockets = rockets.filter(function (r) {
+        r.x += r.vx; r.y += r.vy; r.vy += 0.12;
+        ctx.fillStyle = r.col; ctx.beginPath(); ctx.arc(r.x, r.y, 2.5, 0, Math.PI * 2); ctx.fill();
+        if (r.y <= r.ty || r.vy >= 0) { burst(r.x, r.y, r.col); return false; }
+        return true;
+      });
+      sparks = sparks.filter(function (s) {
+        s.x += s.vx; s.y += s.vy; s.vx *= 0.985; s.vy = s.vy * 0.985 + 0.06; s.life -= s.decay;
+        if (s.life <= 0) return false;
+        ctx.globalAlpha = Math.max(0, s.life); ctx.fillStyle = s.col; ctx.beginPath(); ctx.arc(s.x, s.y, 2.2, 0, Math.PI * 2); ctx.fill();
+        return true;
+      });
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      if (launched < BURSTS || rockets.length || sparks.length) requestAnimationFrame(frame);
+      else { c.remove(); window.removeEventListener('resize', size); }
+    }
+    requestAnimationFrame(frame);
+  }
 })();
 </script></body></html>

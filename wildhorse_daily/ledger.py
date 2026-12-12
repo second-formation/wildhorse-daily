@@ -20,7 +20,7 @@ from . import engine as E
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["date", "index", "label", "play", "side", "lots", "fill", "stop_points", "dollars_per_point_1lot", "ticked_ny",
-          "status", "fill_source", "entry", "exit", "exit_reason", "points", "dollars", "R", "scored_utc"]
+          "status", "fill_source", "entry", "exit", "exit_reason", "points", "dollars", "R", "scored_utc", "edited", "note"]
 SLOT = {"P1": E.S0930, "P2": E.S0930, "P5": E.S0930, "P6": E.S0930, "P3": E.S1000, "P4": E.S1000}
 
 
@@ -113,8 +113,8 @@ def score_ledger(rows, idx, today):
         if row.get("index") == "CLOSE":
             row["status"] = "step"
             continue
-        if row.get("status") == "scored":
-            continue
+        if row.get("status") == "scored" or row.get("edited") == "yes":
+            continue                        # scored already, or set by hand on the ledger page: never overwritten
         try:
             day = date.fromisoformat(row["date"])
         except (KeyError, ValueError):
@@ -138,12 +138,24 @@ def score_ledger(rows, idx, today):
     return counts
 
 
-def publish(rows, cfg, out_dir, now_utc=None):
+def start_balance(cfg, settings_path=None):
+    """The starting balance: settings.json in the private ledger when it has one, otherwise the page's balance."""
+    if settings_path and os.path.exists(settings_path):
+        try:
+            v = float(json.load(open(settings_path)).get("start_balance"))
+            if v > 0:
+                return v
+        except (ValueError, TypeError, AttributeError, json.JSONDecodeError):
+            pass
+    return float(cfg.get("ledger_start_balance", cfg["balance"]))
+
+
+def publish(rows, cfg, out_dir, now_utc=None, settings_path=None):
     """Writes the reader's results to out_dir/ledger.json and out_dir/ledger.html."""
     from . import ledger_page
     now_ny = E.to_ny(now_utc or datetime.now(timezone.utc))
     labels = {k: v["label"] for k, v in cfg["indexes"].items()}
-    s = ledger_page.summarize(rows, float(cfg.get("ledger_start_balance", cfg["balance"])), labels, now_ny)
+    s = ledger_page.summarize(rows, start_balance(cfg, settings_path), labels, now_ny)
     with open(os.path.join(out_dir, "ledger.json"), "w") as f:
         json.dump(s, f, indent=1)
     ledger_page.write_ledger_page(s, os.path.join(out_dir, "ledger.html"))
@@ -156,6 +168,7 @@ def main(argv=None):
     ap.add_argument("--ledger", required=True, help="path of trades.csv in the clone of the private ledger repository")
     ap.add_argument("--root", default=HERE)
     ap.add_argument("--publish", default=None, help="folder to write ledger.json and ledger.html to, normally docs")
+    ap.add_argument("--settings", default=None, help="settings.json in the clone of the private ledger repository")
     a = ap.parse_args(argv)
     rows = read(a.ledger)
     cfg = json.load(open(os.path.join(a.root, "config.json")))
@@ -172,7 +185,7 @@ def main(argv=None):
     else:
         print("Ledger: no trades yet." if not rows else "Ledger: published without scoring.")
     if a.publish:
-        s = publish(rows, cfg, a.publish)
+        s = publish(rows, cfg, a.publish, settings_path=a.settings)
         print(f"Ledger: results published, {s['trades']} scored trades in total.")
     return 0
 
