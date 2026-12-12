@@ -16,7 +16,7 @@ At 09:30, sell.
 
 **Stop:** 814.0 points from the fill. **Size:** $1.23 a point.
 
-Yesterday the fade lost 0.00R and the follow lost 0.40R.
+Yesterday the fade lost under 0.01R and the follow lost 0.40R.
 
 ### Dow 30: Follow the first half hour
 
@@ -30,6 +30,6 @@ Yesterday the fade gained 0.48R and the follow lost 0.14R.
 
 Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. Size is for $100,000 at 1% risk a trade.
 
-Tables in force: 2026-12. Updated 2026-12-11 21:28 New York time.
+Tables in force: 2026-12. Updated 2026-12-11 21:31 New York time.
 
 Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 with a gain.
