@@ -1,8 +1,8 @@
 {
  "date": "2026-12-14",
  "weekday": "Monday",
- "generated_utc": "2026-12-12 05:42",
- "generated_new_york": "2026-12-12 00:42",
+ "generated_utc": "2026-12-12 12:24",
+ "generated_new_york": "2026-12-12 07:24",
  "balance": 100000,
  "risk": 0.01,
  "tables_month": "2026-12",
@@ -1123,5 +1123,36 @@
   "name": "Steady",
   "last5_R": -0.02,
   "text": "A flat five sessions. The rule came out flat over them."
+ },
+ "table_changes": {
+  "month": "December 2026",
+  "previous_month": "November",
+  "changes": [
+   {
+    "index": "NAS100",
+    "label": "Nasdaq 100",
+    "state": 0,
+    "state_name": "Fade lost, follow did not gain",
+    "was": "Follow the first half hour",
+    "now": "Sell the open"
+   }
+  ]
+ },
+ "forward": {
+  "points": [
+   [
+    "2026-12-10",
+    0.0
+   ],
+   [
+    "2026-12-11",
+    -0.2841
+   ]
+  ],
+  "calls": 3,
+  "wins": 1,
+  "total_R": -0.28,
+  "first": "2026-12-11",
+  "last": "2026-12-11"
  }
 }
