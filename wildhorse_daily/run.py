@@ -343,10 +343,30 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a, .sched .row { display:grid; grid-template-columns:minmax(74px, auto) minmax(84px, auto) 1fr; gap:4px 14px; align-items:baseline; padding:9px 0; color:var(--ink); text-decoration:none; }
 .sched b { font-size:1.35rem; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; } .sched span { color:var(--soft); } .sched em { font-style:normal; font-weight:600; }
 .sched a em { color:var(--accent); }
+.sched li { display:flex; align-items:flex-start; gap:12px; } .sched li > a, .sched li > .row { flex:1 1 auto; min-width:0; }
+.sched input.done { flex:0 0 auto; width:26px; height:26px; margin:11px 0 0; padding:0; accent-color:var(--accent); cursor:pointer; }
+.sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; }
 .mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
 .mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
 .about { margin-top:14px; max-width:640px; } .about summary { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border:1.5px solid var(--accent); border-radius:12px; color:var(--accent); font-weight:700; cursor:pointer; list-style:none; } .about summary::-webkit-details-marker { display:none; } .about summary::after { content:'+'; font-size:1.2rem; line-height:1; } .about[open] summary::after { content:'\\2212'; } .about summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; } .about p { margin:10px 0 0; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:12px 16px; color:var(--ink); }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
+"""
+
+DONE_JS = """
+(function () {
+  var data = JSON.parse(document.getElementById('wh-data').textContent);
+  var KEY = 'wildhorse-done-' + data.date;
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { return {}; } }
+  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {} }
+  var done = load();
+  try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0 && k !== KEY) localStorage.removeItem(k); } } catch (err) {}
+  Array.prototype.forEach.call(document.querySelectorAll('.sched li[data-step]'), function (li) {
+    var box = li.querySelector('input.done'), id = li.getAttribute('data-step');
+    function show() { li.classList.toggle('is-done', box.checked); }
+    box.checked = !!done[id]; show();
+    box.addEventListener('change', function () { done[id] = box.checked; save(done); show(); });
+  });
+})();
 """
 
 TICKET_JS = """
@@ -511,10 +531,10 @@ def write_page(o, path):
     rows_s = ""
     for c in in_order(o["calls"]):
         if c.get("play"):
-            rows_s += (f"<li><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
+            rows_s += (f"<li data-step='{e(c['index'])}'><input type='checkbox' class='done' aria-label='Mark {when_words(c['play'])} {e(c['label'])} done'><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
     quiet = [c["label"] for c in o["calls"] if not c.get("play")]
     sched = ("<section class='sched'><h3>Today in order. New York time</h3><ol>" + rows_s
-             + "<li class='close'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
+             + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
              + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if rows_s else ""
     curve, scripts = "", ""
     cv = o.get("curve")
@@ -534,7 +554,7 @@ def write_page(o, path):
                      "<p class='mood-note'>The mood looks back at the last five sessions. It is not a forecast. "
                      "In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>")
     day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
-    scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"])) + "</script><script>" + TICKET_JS + "</script>"
+    scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"])) + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS + "</script>"
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
