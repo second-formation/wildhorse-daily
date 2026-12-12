@@ -663,6 +663,71 @@ LEDGER_JS = """
     }).catch(function () { panel.hidden = true; });
   }
 
+
+  // ---- the account numbers are linked to the ledger ----
+  var acctLink = $('acct-link'), syncing = false, ledgerSummary = null, acctTimer = null;
+  function acctInputs() { return Array.prototype.slice.call(document.querySelectorAll('.acct input')); }
+  function setAcct(id, v) { var x = $(id); if (x && v != null && v !== '') { x.value = v; } }
+  function applyAccount(bal, acc) {
+    syncing = true;
+    if (bal) setAcct('acct-bal', Math.round(bal * 100) / 100);
+    if (acc && acc.risk_pct) setAcct('acct-risk', acc.risk_pct);
+    if (acc && acc.pv) Object.keys(acc.pv).forEach(function (k) { setAcct('acct-pv-' + k, acc.pv[k]); });
+    var b = $('acct-bal'); if (b) b.dispatchEvent(new Event('input'));
+    syncing = false;
+  }
+  function getSettings() {
+    return call('/contents/settings.json').then(function (res) {
+      if (res.status === 404) return {data: {}, sha: null};
+      if (!res.ok) throw failWith(res);
+      return res.json().then(function (j) { var d = {}; try { d = JSON.parse(dec(j.content || '')); } catch (err) {} return {data: d, sha: j.sha}; });
+    });
+  }
+  function saveAccount() {
+    var b = num2($('acct-bal')), r = num2($('acct-risk')), pv = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.acct input[id^="acct-pv-"]'), function (x) { var v = num2(x); if (v) pv[x.id.slice(8)] = v; });
+    acctLink.textContent = ' Saving to your ledger.';
+    function attempt(n) {
+      return getSettings().then(function (cur) {
+        var d = cur.data || {};
+        if (r) d.risk_pct = r;
+        d.pv = Object.assign({}, d.pv || {}, pv);
+        if (b && ledgerSummary) d.start_balance = Math.round((b - (ledgerSummary.total_dollars || 0)) * 100) / 100;
+        else if (b && !ledgerSummary) d.start_balance = b;
+        var body = {message: 'Update the account numbers', content: enc(JSON.stringify(d, null, 1) + '\\n')};
+        if (cur.sha) body.sha = cur.sha;
+        return call('/contents/settings.json', 'PUT', body).then(function (res) {
+          if ((res.status === 409 || res.status === 422) && n < 2) return attempt(n + 1);
+          if (!res.ok) throw failWith(res);
+          if (ledgerSummary && b) { ledgerSummary.start_balance = d.start_balance; ledgerSummary.balance = b; }
+          acctLink.textContent = ' Saved to your ledger at ' + nyNow() + ' New York time. Other devices and the ledger page show it after the next run.';
+          fetch('https://api.github.com/repos/second-formation/wildhorse-daily/actions/workflows/daily.yml/dispatches', {method: 'POST', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
+            .then(function (x) { if (x.status === 204) acctLink.textContent = ' Saved to your ledger. The ledger page and other devices update in about two minutes.'; }).catch(function () {});
+        });
+      });
+    }
+    return attempt(0).catch(function (err) { acctLink.textContent = ' ' + (err && err.words ? err.words : 'Could not save to the ledger. The numbers are kept on this device.'); });
+  }
+  function num2(el) { if (!el) return null; var v = parseFloat(String(el.value).replace(/[,$ ]/g, '')); return isFinite(v) && v > 0 ? v : null; }
+  acctInputs().forEach(function (x) {
+    x.addEventListener('input', function (ev) {
+      if (syncing || !ev.isTrusted) return;
+      if (!key) { acctLink.textContent = ' Connect the ledger below to save these to your ledger.'; return; }
+      clearTimeout(acctTimer); acctTimer = setTimeout(saveAccount, 1500);
+    });
+  });
+  fetch('ledger.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (L) {
+    if (!L) return;
+    ledgerSummary = L;
+    applyAccount(L.balance, L.account || {});
+    acctLink.textContent = ' Balance from your ledger, updated ' + L.updated_new_york + ' New York time.';
+    if (key) getSettings().then(function (cur) {
+      var d = cur.data || {};
+      var bal = d.start_balance ? d.start_balance + (L.total_dollars || 0) : L.balance;
+      applyAccount(bal, d);
+    }).catch(function () {});
+  }).catch(function () {});
+
   function showForm(on) {
     form.hidden = !on; forget.hidden = on;
     stateEl.textContent = on ? 'not connected on this device' : 'connected';
@@ -968,8 +1033,8 @@ def write_page(o, path):
     acct = (f"<section class='acct' id='acct'><h3>Your account. Tap a number to change it</h3><div class='acct-grid'>"
             f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
             f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
-            "<p class='note'>The order tickets below use these numbers at once, and this browser remembers them. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
-            "Size is rounded down, so the risk stays inside your number.</p></section>")
+            "<p class='note'>The order tickets below use these numbers at once. They are linked to your ledger: the balance is your ledger balance, and on a device with the ledger key a change here is saved to the ledger and used on every device. Changing the balance sets the ledger to that balance. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
+            "Size is rounded down, so the risk stays inside your number.</p><p class='note acct-link' id='acct-link' role='status'></p></section>")
     rows_s = ""
     for c in in_order(o["calls"]):
         if c.get("play"):

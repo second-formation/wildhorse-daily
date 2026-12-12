@@ -150,12 +150,31 @@ def start_balance(cfg, settings_path=None):
     return float(cfg.get("ledger_start_balance", cfg["balance"]))
 
 
+def account(settings_path=None):
+    """The account numbers the daily page uses for sizing, as saved from a connected device: risk a trade in percent and
+    dollars a point for 1 lot of each index. Empty when none have been saved."""
+    if not settings_path or not os.path.exists(settings_path):
+        return {}
+    try:
+        st = json.load(open(settings_path))
+    except (ValueError, OSError):
+        return {}
+    out = {}
+    if num(st.get("risk_pct")):
+        out["risk_pct"] = num(st.get("risk_pct"))
+    pv = {k: num(v) for k, v in (st.get("pv") or {}).items() if num(v)}
+    if pv:
+        out["pv"] = pv
+    return out
+
+
 def publish(rows, cfg, out_dir, now_utc=None, settings_path=None):
     """Writes the reader's results to out_dir/ledger.json and out_dir/ledger.html."""
     from . import ledger_page
     now_ny = E.to_ny(now_utc or datetime.now(timezone.utc))
     labels = {k: v["label"] for k, v in cfg["indexes"].items()}
     s = ledger_page.summarize(rows, start_balance(cfg, settings_path), labels, now_ny)
+    s["account"] = account(settings_path)
     with open(os.path.join(out_dir, "ledger.json"), "w") as f:
         json.dump(s, f, indent=1)
     ledger_page.write_ledger_page(s, os.path.join(out_dir, "ledger.html"))

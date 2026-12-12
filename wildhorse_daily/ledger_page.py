@@ -187,7 +187,7 @@ EDIT_JS = r"""
     say('Saving.');
     var chain = putFile('trades.csv', toText(c.rows), sha, 'Edit the ledger by hand');
     if (sb && sb > 0 && String(sb) !== String(settings.start_balance || '')) {
-      chain = chain.then(function () { return putFile('settings.json', JSON.stringify({start_balance: sb}, null, 1) + '\n', setSha, 'Set the starting balance'); });
+      chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb}), null, 1) + '\n', setSha, 'Set the starting balance'); });
     }
     chain.then(function () { return publishNow(); }).then(function (ok) {
       return loadAll().then(function () {
