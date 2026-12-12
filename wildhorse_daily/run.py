@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone, date
 
 from . import engine as E
 from . import strategy_page
+from . import charts
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIN_DAILY_BARS = 200          # daily bars needed before a session so that the day ATR has settled
@@ -198,12 +199,43 @@ def run(data, root=HERE, target=None, now=None):
     out = dict(date=target.isoformat(), weekday=target.strftime("%A"), generated_utc=now.strftime("%Y-%m-%d %H:%M"), generated_new_york=E.to_ny(now).strftime("%Y-%m-%d %H:%M"),
                balance=cfg["balance"], risk=cfg["risk"], tables_month=tabs["month"], calls=calls, problems=problems, record=record,
                recent=[r for r in log if r["date"] != target.isoformat()][-15:])
+    out["curve"] = recent_curve(root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]))
     json.dump(out, open(os.path.join(root, "today.json"), "w"), indent=1)
     write_page(out, os.path.join(root, "docs", "index.html"))
     strategy_page.write_strategy(out, tabs, os.path.join(root, "docs", "strategy.html"))
     write_readme_block(out, os.path.join(root, "README.md"))
     write_today(out, os.path.join(root, "TODAY.md"))
     return out
+
+
+def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01):
+    """The balance of the rule over the last sessions in the history: what the table in force each month would have called.
+    It is a backtest. Every month's table is fitted on the days before that month only."""
+    by_day = {}
+    for name in names:
+        h = load_history(os.path.join(root, "history", f"{name}.csv"))
+        rows = [(r["date"], r["state"], r["R"]) for r in h]
+        table, cur = None, None
+        for r in h[-(sessions + 40):]:
+            d = r["date"]
+            if (d.year, d.month) != cur:
+                cur = (d.year, d.month)
+                table, _ = E.fit_tables(rows, date(d.year, d.month, 1))
+            play = table.get(r["state"])
+            took = bool(play) and r["traded"][E.PLAYS.index(play)] == "1"
+            cell = by_day.setdefault(d, [0.0, 0])
+            if took:
+                cell[0] += r["R"][E.PLAYS.index(play)]
+                cell[1] += 1
+    days = sorted(by_day)[-sessions:]
+    if len(days) < 20:
+        return None
+    bal, pts = start, [[(days[0] - timedelta(days=1)).isoformat(), round(start)]]
+    for d in days:
+        bal *= 1 + risk * by_day[d][0]
+        pts.append([d.isoformat(), round(bal)])
+    return dict(points=pts, sessions=len(days), trades=sum(by_day[d][1] for d in days), total_R=round(sum(by_day[d][0] for d in days), 2),
+                first=days[0].isoformat(), last=days[-1].isoformat(), start=round(start), end=round(bal))
 
 
 def md_block(o):
@@ -239,6 +271,100 @@ def write_readme_block(o, path):
         open(path, "w").write(text)
 
 
+TICKET_CSS = """
+.acct { margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px 12px; }
+.acct h3, .ticket h3, .curve h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 8px; }
+.acct-grid { display:grid; gap:10px 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.acct label, .tk-row label, .tk-row > span { font-size:.78rem; color:var(--soft); display:block; }
+input { width:100%; margin-top:3px; padding:8px 10px; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:9px; }
+.note { color:var(--soft); font-size:.85rem; margin:8px 0 0; }
+.ticket { border-top:1px solid var(--line); margin-top:12px; padding-top:10px; }
+.tk-when { margin:0 0 8px; font-size:.92rem; } .tk-row { margin-bottom:8px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:3px; }
+button { font:inherit; padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+.seg button[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:600; }
+button:disabled { opacity:.35; cursor:default; }
+.tk-out { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 10px; }
+.tk-out span { display:block; font-size:.75rem; color:var(--soft); text-transform:uppercase; letter-spacing:.06em; } .tk-out b { font-variant-numeric: tabular-nums; }
+.tk-copy { width:100%; } .tk-copied { display:block; font-size:.8rem; color:var(--soft); min-height:1.1em; margin-top:4px; }
+.curve { margin-top:22px; } .curve .chart { max-width: 660px; }
+"""
+
+TICKET_JS = """
+(function () {
+  var KEY = 'wildhorse-account';
+  var data = JSON.parse(document.getElementById('wh-data').textContent);
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { return {}; } }
+  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {} }
+  function num(el) { var v = parseFloat(String(el.value).replace(/[,$ ]/g, '')); return isFinite(v) && v > 0 ? v : null; }
+  function fmt(v, d) { return v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  var bal = document.getElementById('acct-bal'), risk = document.getElementById('acct-risk');
+  if (!bal || !risk) return;
+  var st = load();
+  if (st.bal) bal.value = st.bal;
+  if (st.risk) risk.value = st.risk;
+  var tickets = Array.prototype.slice.call(document.querySelectorAll('.ticket'));
+  function nyTime(hh, mm) {
+    try {
+      var f = new Intl.DateTimeFormat('en-GB', {timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false});
+      for (var off = 4; off <= 5; off++) {
+        var d = new Date(data.date + 'T' + pad(hh + off) + ':' + pad(mm) + ':00Z');
+        if (f.format(d) === pad(hh) + ':' + pad(mm)) return d;
+      }
+    } catch (err) {}
+    return null;
+  }
+  tickets.forEach(function (t) {
+    var pvEl = document.getElementById('acct-pv-' + t.dataset.index);
+    if (pvEl && st.pv && st.pv[t.dataset.index]) pvEl.value = st.pv[t.dataset.index];
+    t._side = t.dataset.side || '';
+    if (t._side) Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (b) { if (b.dataset.side !== t._side) b.disabled = true; });
+    if (t.dataset.time) {
+      var p = t.dataset.time.split(':'), d = nyTime(Number(p[0]), Number(p[1]));
+      if (d) {
+        var local = pad(d.getHours()) + ':' + pad(d.getMinutes());
+        if (local !== t.dataset.time) t.querySelector('.tk-local').textContent = ', which is ' + local + ' on this device';
+      }
+    }
+  });
+  function calc() {
+    var b = num(bal), r = num(risk), keep = {bal: bal.value, risk: risk.value, pv: {}};
+    tickets.forEach(function (t) {
+      var pvEl = document.getElementById('acct-pv-' + t.dataset.index), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
+      if (pvEl) keep.pv[t.dataset.index] = pvEl.value;
+      var fill = num(t.querySelector('.tk-fill'));
+      t._lots = (b && r && pv) ? Math.floor(b * r / 100 / (stop * pv) * 100) / 100 : null;
+      t.querySelector('.tk-size').textContent = t._lots !== null ? fmt(t._lots, 2) + ' lots' : 'fill in your account';
+      t._stopPrice = (fill && t._side) ? (t._side === 'buy' ? fill - stop : fill + stop) : null;
+      t.querySelector('.tk-stop').textContent = t._stopPrice !== null ? fmt(t._stopPrice, 1)
+        : (t._side ? fmt(stop, 1) + ' points ' + (t._side === 'buy' ? 'below' : 'above') + ' the fill' : 'choose the side');
+      Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (bt) { bt.setAttribute('aria-pressed', bt.dataset.side === t._side ? 'true' : 'false'); });
+    });
+    save(keep);
+  }
+  function text(t) {
+    var stop = parseFloat(t.dataset.stop), when = t.dataset.time ? 'at ' + t.dataset.time + ' New York' : 'at the first stretch, 09:45 to 15:00 New York';
+    var s = t.dataset.label + ', ' + data.day + ': ' + (t._side ? t._side.toUpperCase() : 'side by the rule') + ' ' + (t._lots !== null ? fmt(t._lots, 2) + ' lots ' : '') + when + ', market order. ';
+    s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + ', which is ' + fmt(stop, 1) + ' points from the fill. ' : 'Stop loss ' + fmt(stop, 1) + ' points from the fill. ';
+    return s + 'Close at 16:00 New York.';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.acct input, .tk-fill'), function (el) { el.addEventListener('input', calc); });
+  tickets.forEach(function (t) {
+    Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (bt) {
+      bt.addEventListener('click', function () { if (!bt.disabled) { t._side = bt.dataset.side; calc(); } });
+    });
+    t.querySelector('.tk-copy').addEventListener('click', function () {
+      var s = text(t), note = t.querySelector('.tk-copied');
+      function done(ok) { note.textContent = ok ? 'Copied: ' + s : s; }
+      try { navigator.clipboard.writeText(s).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
+    });
+  });
+  calc();
+})();
+"""
+
+
 def write_page(o, path):
     e = html.escape
     d = datetime.fromisoformat(o["date"])
@@ -250,12 +376,42 @@ def write_page(o, path):
             nums = (f"<div class='nums'><div><span>Stop</span><b>{c['stop_points']:,.1f} points</b></div>"
                     f"<div><span>Size</span><b>${c['dollars_per_point']:,.2f} a point</b></div>"
                     f"<div><span>Risk</span><b>${c['risk_dollars']:,.0f}</b></div></div>")
+        ticket = ""
+        if has and c.get("stop_points"):
+            side = {"P1": "buy", "P2": "sell"}.get(c["play"], "")
+            when = {"P1": "09:30", "P2": "09:30", "P3": "10:00", "P4": "10:00", "P5": "09:30", "P6": "09:30"}.get(c["play"], "")
+            tm = f"at {when} New York" if when else "at the first stretch, between 09:45 and 15:00 New York"
+            ix = e(c["index"])
+            ticket = (f"<div class='ticket' data-index='{ix}' data-label='{e(c['label'])}' data-stop='{c['stop_points']}' data-side='{side}' data-time='{when}'>"
+                      f"<h3>Order ticket</h3><p class='tk-when'>Enter {tm}<span class='tk-local'></span>. Market order.</p>"
+                      f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
+                      f"<div class='tk-row'><label for='fill-{ix}'>Your fill price</label><input id='fill-{ix}' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
+                      f"<div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
+                      f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
         why = (f"<p class='why'>Yesterday the fade {e(c['fade'])} and the follow {e(c['follow'])}. State: {e(c['state_name'])}.</p>" if "state" in c else "")
         cards.append(f"<section class='card{'' if has else ' none'}'><h2>{e(c['label'])}</h2><p class='play'>{e(c['play_name'])}</p>"
-                     f"<p class='do'>{e(c['instruction'])}</p>{nums}{why}</section>")
+                     f"<p class='do'>{e(c['instruction'])}</p>{nums}{ticket}{why}</section>")
     warn = ""
     if o["problems"]:
         warn = "<section class='warn'><h2>Check the data before trading</h2><ol>" + "".join(f"<li>{e(p)}</li>" for p in o["problems"]) + "</ol></section>"
+    pv = "".join(f"<label>$ a point for 1 lot, {e(c['label'])}<input id='acct-pv-{e(c['index'])}' inputmode='decimal' autocomplete='off' value='1'></label>" for c in o["calls"])
+    acct = (f"<section class='acct'><h3>Your account</h3><div class='acct-grid'><label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
+            f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
+            "<p class='note'>Set these once and this browser remembers them. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
+            "Each order ticket below turns them into a size in lots and a stop loss price. Size is rounded down, so the risk stays inside your number.</p></section>")
+    curve, scripts = "", ""
+    cv = o.get("curve")
+    if cv:
+        svg, pts = charts.line_svg(cv["points"], "c1", f"Backtest balance of this rule over the last {cv['sessions']} sessions, from ${cv['start']:,.0f} to ${cv['end']:,.0f}")
+        tr = total_words(cv["total_R"])
+        curve = (f"<section class='card curve'><h3>The last {cv['sessions']} sessions of this rule: ${cv['start']:,.0f} to ${cv['end']:,.0f}</h3>"
+                 f"<div class='chart'>{svg}<div id='c1-tip' class='c-tip'></div></div>"
+                 f"<p class='note'>This chart is a backtest. It shows what the tables in force each month would have called on all three indexes, each trade at {o['risk'] * 100:g}% risk, "
+                 f"with the spread taken out: {cv['trades']} trades, {tr}. The calls this page has published are under \"Recent calls\". "
+                 f"<a href='strategy.html'>Every year from 2015 is on the strategy page.</a></p></section>")
+        scripts += "<script>" + charts.JS + "whChart('c1', " + json.dumps(pts, separators=(",", ":")) + ");</script>"
+    day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
+    scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"])) + "</script><script>" + TICKET_JS + "</script>"
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
@@ -280,18 +436,20 @@ header h1 {{ font-size: 1.7rem; margin: 0 0 4px; letter-spacing: .01em; }} heade
 .rules, .log {{ margin-top:26px; }} h3 {{ font-size:1rem; margin:0 0 8px; }}
 table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }}
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
-</style></head><body><main>
+{charts.CSS}{TICKET_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.</p>
 <p><a href="strategy.html">The strategy on one page: how it works, its results and how to trade it</a></p></header>
 {warn}
+{acct}
 <div class="grid">{''.join(cards)}</div>
+{curve}
 <section class="rules"><h3>Every day</h3>
 <p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. At most one trade in each index. A play with no signal has no trade.</p></section>
 <section class="log"><h3>Recent calls</h3><p>{e(rec)}</p>
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></section>
 <footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
-</main></body></html>
+</main>{scripts}</body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(page)
@@ -315,6 +473,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.render_only:
         o = json.load(open(os.path.join(a.root, "today.json")))
+        cfg = json.load(open(os.path.join(a.root, "config.json")))
+        o["curve"] = recent_curve(a.root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]))
         write_page(o, os.path.join(a.root, "docs", "index.html"))
         strategy_page.write_strategy(o, json.load(open(os.path.join(a.root, "tables", "tables.json"))), os.path.join(a.root, "docs", "strategy.html"))
         write_readme_block(o, os.path.join(a.root, "README.md"))

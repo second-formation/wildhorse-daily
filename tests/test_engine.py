@@ -120,6 +120,24 @@ class StrategyPage(unittest.TestCase):
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
         self.assertIn("$29,600 loss", page)
 
+class DailyPage(unittest.TestCase):
+    def test_curve_and_tickets(self):
+        import json, os, tempfile
+        from wildhorse_daily import run as R
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        o = json.load(open(os.path.join(root, "today.json")))
+        cv = R.recent_curve(root, ["US500", "NAS100", "US30"])
+        self.assertEqual(cv["sessions"], 250)
+        self.assertEqual(cv["points"][0][1], 100000)
+        self.assertEqual(cv["points"][-1][1], cv["end"])
+        o["curve"] = cv
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            page = open(out).read()
+        self.assertEqual(page.count("class='ticket'"), sum(1 for c in o["calls"] if c.get("play") and c.get("stop_points")))
+        self.assertIn("This chart is a backtest", page)
+
 
 
 if __name__ == "__main__":
