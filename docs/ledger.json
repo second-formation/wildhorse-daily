@@ -1,7 +1,7 @@
 {
- "updated_new_york": "2026-12-12 00:34",
- "start_balance": 100000.0,
- "balance": 100000.0,
+ "updated_new_york": "2026-12-12 00:38",
+ "start_balance": 46823.8,
+ "balance": 46823.8,
  "total_dollars": 0.0,
  "total_R": 0,
  "trades": 0,
@@ -9,20 +9,20 @@
  "average_R": null,
  "target": {
   "pct": 0.1,
-  "dollars": 10000.0,
+  "dollars": 4682.38,
   "reached_pct": 0.0
  },
  "overall": {
   "pct": 0.1,
-  "floor": 90000.0,
-  "room": 10000.0
+  "floor": 42141.42,
+  "room": 4682.38
  },
  "daily": {
   "pct": 0.05,
   "worst_day_pct": 0.0
  },
  "max_drawdown": 0.0,
- "peak": 100000.0,
+ "peak": 46823.8,
  "streak": {
   "days": 0,
   "kind": "none"
@@ -35,5 +35,12 @@
  "trades_list": [],
  "pending": [],
  "unscorable": 0,
- "account": {}
+ "account": {
+  "risk_pct": 1.0,
+  "pv": {
+   "US500": 1.0,
+   "NAS100": 1.0,
+   "US30": 1.0
+  }
+ }
 }
