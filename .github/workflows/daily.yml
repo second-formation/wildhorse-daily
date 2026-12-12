@@ -48,8 +48,10 @@ jobs:
       - name: Build today's plays
         run: python -m wildhorse_daily.run --data data
       # The private ledger: the trades ticked on the daily page, kept in trades.csv in a private repository.
-      # It runs only when the LEDGER_TOKEN secret is set. It scores the trades, saves them back to the private repository,
-      # and publishes the results to docs/ledger.json and docs/ledger.html for the daily page. The log prints counts only.
+      # It runs only when the LEDGER_TOKEN secret is set. It scores the trades and saves them back to the private repository.
+      # Two views of the results are written. docs/ledger.json and docs/ledger.html are published with percent and R only.
+      # summary.json and ledger_view.html hold the dollars and are saved in the private repository, where a device with
+      # the ledger key reads them. The log prints counts only.
       - name: Score the private ledger
         continue-on-error: true
         env:
@@ -58,16 +60,18 @@ jobs:
         run: |
           if [ -z "$LEDGER_TOKEN" ]; then echo "Ledger: no LEDGER_TOKEN secret, skipped."; exit 0; fi
           git clone --quiet --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ../ledger
+          NEW=""
           if [ ! -f ../ledger/trades.csv ]; then printf 'date,index\n' > ../ledger/trades.csv; NEW=1; fi
-          python -m wildhorse_daily.ledger --data data --ledger ../ledger/trades.csv --publish docs --settings ../ledger/settings.json
-          if [ -n "$NEW" ]; then exit 0; fi
+          python -m wildhorse_daily.ledger --data data --ledger ../ledger/trades.csv --publish docs --settings ../ledger/settings.json --private ../ledger --calls log/calls.csv
           cd ../ledger
           git config user.name "wildhorse-daily"
           git config user.email "wildhorse-daily@users.noreply.github.com"
-          git add trades.csv
+          git add summary.json ledger_view.html
+          if [ -z "$NEW" ]; then git add trades.csv; fi
           if ! git diff --cached --quiet; then
             git commit --quiet -m "Score trades $(date -u +%F)"
-            git push --quiet
+            # a tick saved from the page while this job ran moves the private repository on: take it in, then push
+            git push --quiet || { git pull --rebase --quiet && git push --quiet; }
           fi
       - name: Save the result
         run: |

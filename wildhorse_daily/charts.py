@@ -25,7 +25,11 @@ function whChart(uid, pts) {
     line.setAttribute('x1', best[0]); line.setAttribute('x2', best[0]); dot.setAttribute('cx', best[0]); dot.setAttribute('cy', best[1]);
     line.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
     var d = best[2].split('-');
-    tip.textContent = Number(d[2]) + ' ' + months[Number(d[1]) - 1] + ' ' + d[0] + ': $' + Math.round(best[3]).toLocaleString('en-US');
+    var unit = svg.getAttribute('data-unit') || '$', v = best[3], val;
+    if (unit === 'R') val = (v < 0 ? 'a loss of ' : v > 0 ? 'a gain of ' : '') + Math.abs(v).toFixed(2) + 'R';
+    else if (unit === '%') val = (v < 0 ? 'down ' : v > 0 ? 'up ' : '') + Math.abs(v).toFixed(2) + '%';
+    else val = '$' + Math.round(v).toLocaleString('en-US');
+    tip.textContent = Number(d[2]) + ' ' + months[Number(d[1]) - 1] + ' ' + d[0] + ': ' + val;
     tip.style.visibility = 'visible';
     var px = best[0] * box.width / vb.width, w = tip.offsetWidth;
     tip.style.left = Math.max(0, Math.min(box.width - w, px - w / 2)) + 'px';
@@ -45,9 +49,10 @@ def nice_step(span, n=4):
     return 10 * mag
 
 
-def line_svg(points, uid, aria, refs=None, include=()):
-    """points: [[iso date, dollars], ...] in date order. Returns (svg, hover points).
-    refs: [(dollars, label, "above" or "below")] dashed reference lines. include: values the scale must cover."""
+def line_svg(points, uid, aria, refs=None, include=(), unit="$"):
+    """points: [[iso date, value], ...] in date order. Returns (svg, hover points).
+    refs: [(value, label, "above" or "below")] dashed reference lines. include: values the scale must cover.
+    unit: "$" for dollars, "R" for results in R, "%" for percent."""
     W, H, L, R, T, B = 470, 210, 48, 72, 12, 26
     d0, d1 = date.fromisoformat(points[0][0]), date.fromisoformat(points[-1][0])
     span = max(1, (d1 - d0).days)
@@ -67,8 +72,16 @@ def line_svg(points, uid, aria, refs=None, include=()):
     while v <= hi + 1e-9:
         ticks.append(v); v += step
     def money(v):
+        if unit != "$":
+            s = f"{abs(v):.2f}".rstrip("0").rstrip(".")
+            return ("\u2212" if v < -1e-9 else "") + s + unit
         k = v / 1000
         return f"${k:.0f}k" if abs(k - round(k)) < 1e-9 else f"${k:.1f}k"
+
+    def end_label(v):
+        if unit == "$":
+            return f"${v:,.0f}"
+        return ("\u2212" if v < 0 else "+" if v > 0 else "") + f"{abs(v):.2f}" + unit
     grid = "".join(f"<line class='c-grid' x1='{L}' x2='{W - R}' y1='{Y(t):.1f}' y2='{Y(t):.1f}'/>"
                    f"<text class='c-tick' x='{L - 7}' y='{Y(t) + 4:.1f}' text-anchor='end'>{money(t)}</text>" for t in ticks)
     for rv, rl, side in (refs or []):
@@ -83,12 +96,15 @@ def line_svg(points, uid, aria, refs=None, include=()):
     every = max(1, math.ceil(len(months) / 4))
     xt = "".join(f"<text class='c-tick' x='{X(f.isoformat()):.1f}' y='{H - 8}' text-anchor='middle'>{MON[f.month - 1]} {f.year}</text>" for f in months[::every]
                  if X(f.isoformat()) > L + 24 and X(f.isoformat()) < W - R - 24)
+    if not xt:                      # a span with no month start inside it: name the first and the last day
+        xt = (f"<text class='c-tick' x='{L}' y='{H - 8}' text-anchor='start'>{d0.day} {MON[d0.month - 1]}</text>"
+              f"<text class='c-tick' x='{W - R}' y='{H - 8}' text-anchor='end'>{d1.day} {MON[d1.month - 1]} {d1.year}</text>")
     pts = [[round(X(d), 1), round(Y(v), 1), d, v] for d, v in points]
     path = "M" + " L".join(f"{p[0]},{p[1]}" for p in pts)
     ex, ey, _, ev = pts[-1]
-    svg = (f"<svg id='{uid}-svg' viewBox='0 0 {W} {H}' role='img' aria-label='{aria}'>{grid}{xt}<path class='c-line' d='{path}'/>"
+    svg = (f"<svg id='{uid}-svg' viewBox='0 0 {W} {H}' role='img' aria-label='{aria}' data-unit='{unit}'>{grid}{xt}<path class='c-line' d='{path}'/>"
            f"<line id='{uid}-line' class='c-hair' x1='0' x2='0' y1='{T}' y2='{H - B}' visibility='hidden'/>"
            f"<circle id='{uid}-dot' class='c-dot' r='4' cx='0' cy='0' visibility='hidden'/>"
-           f"<circle class='c-dot' r='4' cx='{ex}' cy='{ey}'/><text class='c-end' x='{ex + 8}' y='{ey + 4}'>${ev:,.0f}</text>"
+           f"<circle class='c-dot' r='4' cx='{ex}' cy='{ey}'/><text class='c-end' x='{ex + 8}' y='{ey + 4}'>{end_label(ev)}</text>"
            f"<rect id='{uid}-hit' x='{L}' y='{T}' width='{W - L - R}' height='{H - T - B}' fill='transparent'/></svg>")
     return svg, pts

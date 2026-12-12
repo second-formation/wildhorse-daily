@@ -167,6 +167,33 @@ class Index:
         l7, l3 = r[6] or 0.0, r[2] or 0.0
         return (2 if l7 > 0 else 0 if l7 < 0 else 1) * 2 + (1 if l3 > 0 else 0)
 
+    def entry_of(self, day, play):
+        """The side and the entry price the rule used for a play on a day: (1 or -1, price). None when the play had no trade.
+        It reads the same slots and prices as _score and trade, and changes nothing."""
+        g = self.grid.get(day)
+        if not g or play not in PLAYS:
+            return None
+        s = self.stretch.get(day) if play == "P7" else S1000 if play in ("P3", "P4") else S0930
+        if s is None or s not in g or g[s][3] is None:
+            return None
+        if play == "P1":
+            d = 1
+        elif play == "P2":
+            d = -1
+        elif play in ("P3", "P4"):
+            if S0930 not in g:
+                return None
+            d = sign(g[S1000][0] - g[S0930][0]) * (1 if play == "P3" else -1)
+        elif play in ("P5", "P6"):
+            if self.last16.get(day) is None:
+                return None
+            d = sign(g[S0930][0] - self.last16[day]) * (1 if play == "P5" else -1)
+        else:
+            d = -sign(g[s][4])
+        if d == 0:
+            return None
+        return d, (g[s][0] + g[s][3] if d > 0 else g[s][0])
+
     def atr_for(self, target):
         """The day ATR to use on the target day: ATR(14) through the daily bar that ended at 17:00 the day before."""
         if self.atr_prev.get(target) is not None:

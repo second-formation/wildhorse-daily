@@ -6,8 +6,9 @@ A trade is scored from the reader's own fill price, side, lots and stop, on the 
 engine uses: a buy is stopped when the bid low reaches the stop, a sell when the ask high reaches it, and anything
 not stopped closes at 16:00 (a buy at the bid, a sell at the ask).
 
-The log prints counts only. The results themselves are published on purpose, in docs/ledger.json and docs/ledger.html,
-so the daily page can show them on any device without a key. The raw trades.csv stays in the private repository.
+The log prints counts only. The results are published in docs/ledger.json and docs/ledger.html as percent of the starting
+balance and R, with no dollars, sizes or notes, so any device can show them without a key. The dollar view is saved next to
+trades.csv in the private repository, as summary.json and ledger_view.html, and a device with the ledger key reads it there.
 """
 import argparse
 import csv
@@ -178,16 +179,32 @@ def account(settings_path=None):
     return out
 
 
-def publish(rows, cfg, out_dir, now_utc=None, settings_path=None):
-    """Writes the reader's results to out_dir/ledger.json and out_dir/ledger.html."""
+def publish(rows, cfg, out_dir, now_utc=None, settings_path=None, private_dir=None, calls=None, idx=None):
+    """Writes the reader's results in two views.
+    out_dir/ledger.json and out_dir/ledger.html are published: percent of the starting balance and R only.
+    private_dir/summary.json and private_dir/ledger_view.html hold the dollars. They stay in the private ledger repository.
+    calls: the rows of the page's call log, for the comparison with the rule. idx: the engine indexes, when the price files were read.
+    Returns the full summary."""
     from . import ledger_page
     now_ny = E.to_ny(now_utc or datetime.now(timezone.utc))
     labels = {k: v["label"] for k, v in cfg["indexes"].items()}
-    s = ledger_page.summarize(rows, start_balance(cfg, settings_path), labels, now_ny, adjustment(settings_path))
+    start, adj = start_balance(cfg, settings_path), adjustment(settings_path)
+    s = ledger_page.summarize(rows, start, labels, now_ny, adj)
     s["account"] = account(settings_path)
+    day_start, bal = {}, start + adj
+    for d in s["days"]:
+        day_start[d["date"]] = bal
+        bal = d["balance"]
+    s["versus"] = ledger_page.compare(rows, calls or [], idx, day_start, s["account"].get("risk_pct") or float(cfg["risk"]) * 100)
+    pub = ledger_page.public_view(s)
     with open(os.path.join(out_dir, "ledger.json"), "w") as f:
-        json.dump(s, f, indent=1)
-    ledger_page.write_ledger_page(s, os.path.join(out_dir, "ledger.html"))
+        json.dump(pub, f, indent=1)
+    ledger_page.write_ledger_page(pub, os.path.join(out_dir, "ledger.html"), labels)
+    if private_dir:
+        with open(os.path.join(private_dir, "summary.json"), "w") as f:
+            json.dump(s, f, indent=1)
+        with open(os.path.join(private_dir, "ledger_view.html"), "w") as f:
+            f.write(ledger_page.private_fragment(s, labels))
     return s
 
 
@@ -198,9 +215,12 @@ def main(argv=None):
     ap.add_argument("--root", default=HERE)
     ap.add_argument("--publish", default=None, help="folder to write ledger.json and ledger.html to, normally docs")
     ap.add_argument("--settings", default=None, help="settings.json in the clone of the private ledger repository")
+    ap.add_argument("--private", default=None, help="folder for the dollar view, summary.json and ledger_view.html. Default: the folder of the ledger file")
+    ap.add_argument("--calls", default=None, help="the page's call log. Default: log/calls.csv under the root")
     a = ap.parse_args(argv)
     rows = read(a.ledger)
     cfg = json.load(open(os.path.join(a.root, "config.json")))
+    idx = None
     if rows and a.data:
         idx = {}
         for name, c in cfg["indexes"].items():
@@ -214,8 +234,9 @@ def main(argv=None):
     else:
         print("Ledger: no trades yet." if not rows else "Ledger: published without scoring.")
     if a.publish:
-        s = publish(rows, cfg, a.publish, settings_path=a.settings)
-        print(f"Ledger: results published, {s['trades']} scored trades in total.")
+        calls = read(a.calls or os.path.join(a.root, "log", "calls.csv"))
+        s = publish(rows, cfg, a.publish, settings_path=a.settings, private_dir=a.private or os.path.dirname(os.path.abspath(a.ledger)), calls=calls, idx=idx)
+        print(f"Ledger: results published in percent and R, {s['trades']} scored trades in total. The dollar view is saved in the private ledger.")
     return 0
 
 

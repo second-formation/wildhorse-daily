@@ -120,5 +120,130 @@ class LedgerScoring(unittest.TestCase):
         self.assertEqual(r["R"], "9.9")
 
 
+def scored(date_, index, play, side, R, dollars, entry="100", exit_="110", lots="2", stop="50", pv="1", src="typed"):
+    return dict(date=date_, index=index, label=index, play=play, side=side, status="scored", R=str(R), dollars=str(dollars), lots=lots,
+                entry=entry, exit=exit_, exit_reason="16:00 close", stop_points=stop, dollars_per_point_1lot=pv, fill_source=src, note="my own note")
+
+
+class TwoViews(unittest.TestCase):
+    """What is published holds percent and R only. The dollars stay in the private view."""
+
+    def setUp(self):
+        from wildhorse_daily import ledger_page as P
+        from datetime import datetime
+        self.P = P
+        self.rows = [scored("2026-12-14", "NAS100", "P2", "sell", 0.5, 617.35), scored("2026-12-14", "US500", "P3", "buy", -1.0, -1234.56),
+                     scored("2026-12-15", "US30", "P6", "buy", 2.0, 2469.12), dict(date="2026-12-15", index="CLOSE", play="close", status="step")]
+        self.s = P.summarize(self.rows, 123456.78, {"NAS100": "Nasdaq 100", "US500": "S&P 500", "US30": "Dow 30"}, datetime(2026, 12, 16, 8, 0), adjustment=-333.33)
+
+    def test_public_view_has_no_dollars(self):
+        import json
+        pub = self.P.public_view(self.s)
+
+        def keys(x):
+            if isinstance(x, dict):
+                for k, v in x.items():
+                    yield k
+                    yield from keys(v)
+            elif isinstance(x, list):
+                for v in x:
+                    yield from keys(v)
+        self.assertFalse(set(keys(pub)) & self.P.PRIVATE_KEYS)
+        text = json.dumps(pub)
+        for secret in ("123456", "123,456", "1234.5", "617.35", "2469", "333.33", "my own note", "125,", "125309"):
+            self.assertNotIn(secret, text, secret)
+        self.assertTrue(pub["public"])
+        self.assertAlmostEqual(pub["total_pct"], (617.35 - 1234.56 + 2469.12 - 333.33) / 123456.78, places=5)
+        self.assertAlmostEqual(pub["days"][0]["pct"], (617.35 - 1234.56) / 123456.78, places=5)
+        self.assertAlmostEqual(pub["trades_list"][0]["pct"], 617.35 / 123456.78, places=5)
+        self.assertEqual(pub["total_R"], 1.5)
+
+    def test_published_page_has_no_dollars_and_the_private_view_does(self):
+        import os, re, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            self.P.write_ledger_page(self.s, os.path.join(d, "ledger.html"))          # given the full summary, it must still publish the public view
+            page = open(os.path.join(d, "ledger.html")).read()
+        main = page[page.index('<div id="lg-main">'):page.index('<details class="card edit"')]
+        self.assertNotIn("$", main)
+        for secret in ("123,456", "123456", "1,234.56", "617.35", "2,469", "333.33", "my own note", "lots"):
+            self.assertNotIn(secret, main, secret)
+        self.assertIn("of the starting balance", main)
+        self.assertNotIn("data-start", page)
+        frag = self.P.private_fragment(self.s)
+        self.assertTrue(frag.startswith(self.P.VIEW_MARK))
+        for shown in ("$123,456.78", "$1,234.56", "2.00 lots", "data-start='123456.78'"):
+            self.assertIn(shown, frag, shown)
+
+    def test_publish_writes_both_views(self):
+        import json, os, tempfile
+        from wildhorse_daily import ledger as Lg
+        cfg = dict(balance=100000, risk=0.01, indexes={"NAS100": dict(label="Nasdaq 100"), "US500": dict(label="S&P 500"), "US30": dict(label="Dow 30")})
+        with tempfile.TemporaryDirectory() as pub_dir, tempfile.TemporaryDirectory() as priv:
+            json.dump(dict(start_balance=123456.78, adjustment=-333.33, risk_pct=1), open(os.path.join(priv, "settings.json"), "w"))
+            Lg.publish(self.rows, cfg, pub_dir, settings_path=os.path.join(priv, "settings.json"), private_dir=priv, calls=[])
+            public = open(os.path.join(pub_dir, "ledger.json")).read() + open(os.path.join(pub_dir, "ledger.html")).read().split('<details class="card edit"')[0]
+            private = json.load(open(os.path.join(priv, "summary.json")))
+            self.assertTrue(os.path.exists(os.path.join(priv, "ledger_view.html")))
+        self.assertNotIn("123456", public)
+        self.assertNotIn("123,456", public)
+        self.assertEqual(private["start_balance"], 123456.78)
+        self.assertEqual(private["balance"], round(123456.78 - 333.33 + 617.35 - 1234.56 + 2469.12, 2))
+
+
+class RuleAndYou(unittest.TestCase):
+    """The reader's trades against the page's calls. The parts must add up to the difference."""
+
+    @classmethod
+    def setUpClass(cls):
+        bid = bars(datetime(2026, 1, 5, tzinfo=timezone.utc), 120)
+        ask = {t: (o + 0.5, h + 0.5, l + 0.5, c + 0.5) for t, (o, h, l, c) in bid.items()}
+        cls.ix = E.Index("TEST", bid, ask)
+        cls.days = [d for d in cls.ix.dates if cls.ix.valid[d]][-8:]
+
+    def test_entry_of_matches_the_scored_plays(self):
+        seen = 0
+        for day in self.days:
+            for j, play in enumerate(E.PLAYS):
+                ent = self.ix.entry_of(day, play)
+                self.assertEqual(ent is None, self.ix.res[day][j] is None, (day, play))
+                if ent is not None:
+                    d, px = ent
+                    slot = self.ix.stretch[day] if play == "P7" else E.S1000 if play in ("P3", "P4") else E.S0930
+                    self.assertAlmostEqual(self.ix.trade(day, slot, d, self.ix.atr_prev[day]), self.ix.res[day][j], places=9)
+                    seen += 1
+        self.assertGreater(seen, 20)
+
+    def test_parts_add_up(self):
+        from wildhorse_daily import ledger_page as P
+        d = [x.isoformat() for x in self.days]
+        A = {x.isoformat(): self.ix.atr_prev[x] for x in self.days}
+        calls = [dict(date=d[0], index="TEST", play="P1", stop_points=str(A[d[0]]), result=f"{self.ix.res[self.days[0]][0]:.4f}"),      # taken, same side, typed fill
+                 dict(date=d[1], index="TEST", play="P1", stop_points=str(A[d[1]]), result=f"{self.ix.res[self.days[1]][0]:.4f}"),      # taken on the opposite side
+                 dict(date=d[2], index="TEST", play="P2", stop_points=str(A[d[2]]), result=f"{self.ix.res[self.days[2]][1]:.4f}"),      # missed
+                 dict(date=d[3], index="TEST", play="P1", stop_points=str(A[d[3]]), result="no trade"),                               # the rule had no trade, the reader traded
+                 dict(date=d[4], index="TEST", play="P1", stop_points=str(A[d[4]]), result="")]                                       # not scored yet
+        _, px0 = self.ix.entry_of(self.days[0], "P1")
+        rows = [scored(d[0], "TEST", "P1", "buy", 0.30, 300, entry=f"{px0 - 2.0:.2f}", stop=str(A[d[0]])),                               # filled 2 points better than the rule
+                scored(d[1], "TEST", "P1", "sell", -0.40, -400, stop=str(A[d[1]])),
+                scored(d[3], "TEST", "P1", "buy", 0.25, 250, stop=str(A[d[3]])),
+                scored(d[4], "TEST", "P1", "buy", 0.10, 100, stop=str(A[d[4]])),
+                dict(date=d[0], index="CLOSE", play="close", status="step")]
+        v = P.compare(rows, calls, {"TEST": self.ix}, {d[0]: 100000.0, d[1]: 100300.0, d[3]: 99900.0}, 1.0)
+        self.assertTrue(v["ready"])
+        self.assertEqual((v["called"], v["taken"], v["missed"], v["extra"], v["opposite"], v["typed_fills"], v["waiting"]), (3, 2, 1, 1, 1, 1, 1))
+        self.assertAlmostEqual(v["diff"], v["your_R"] - v["rule_R"], places=3)
+        self.assertAlmostEqual(sum(v["parts"].values()), v["diff"], places=3)
+        self.assertAlmostEqual(v["parts"]["fill"], 2.0 / A[d[0]], places=3)
+        self.assertAlmostEqual(v["parts"]["missed"], -self.ix.res[self.days[2]][1], places=3)
+        self.assertAlmostEqual(v["parts"]["extra"], 0.25, places=4)
+        self.assertEqual(v["fill_by_index"][0]["average_points"], 2.0)
+        self.assertGreater(v["risk"]["yours_pct"], 0)
+        html_ = P.versus_html(v, {"TEST": "Test index"})
+        self.assertIn("Calls you did not take: 1.", html_)
+        self.assertNotIn("$", html_)
+        self.assertFalse(P.compare([], calls)["ready"])
+        self.assertIn("No scored trades yet", P.versus_html(P.compare([], calls), {}))
+
+
 if __name__ == "__main__":
     unittest.main()

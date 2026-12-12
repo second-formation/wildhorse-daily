@@ -20,8 +20,11 @@ from . import charts
 from . import guide_page
 from . import eval_page
 from . import mood
+from . import market_calendar as cal
 
+SITE_REPO = "second-formation/wildhorse-daily"      # this repository: the page starts its job here when the reader asks for a build
 LEDGER_REPO = "second-formation/wildhorse-ledger"   # the private trade ledger, read and written by the page with the reader's key
+FORWARD_CHART_FROM = 20                             # the chart of the page's own calls appears once this many calls are scored
 ASK_URL = "https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T"      # the question page, a Claude artifact
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,15 +49,13 @@ def save_history(path, rows):
 
 
 def target_day(now_utc):
-    """The session the plays are for: today before 16:00 New York on a weekday, otherwise the next weekday."""
+    """The session the plays are for: today before 16:00 New York when today is a full session, otherwise the next full session.
+    Weekends, exchange holidays and short sessions are skipped: the rule trades full sessions only."""
     ny = E.to_ny(now_utc)
     d = ny.date()
-    if d.weekday() < 5 and ny.hour < 16:
+    if cal.is_full(d) and ny.hour < 16:
         return d
-    d += timedelta(days=1)
-    while d.weekday() >= 5:
-        d += timedelta(days=1)
-    return d
+    return cal.next_full(d)
 
 
 def previous_weekday(d):
@@ -104,6 +105,8 @@ def run(data, root=HERE, target=None, now=None):
     now = now or datetime.now(timezone.utc)
     target = target or target_day(now)
     problems, idx, hist, last_px = [], {}, {}, {}
+    if not cal.covered(target):
+        problems.append(f"The exchange calendar in the app ends on {cal.LAST.day} {cal.LAST.strftime('%B %Y')}. Holidays and short sessions after that day are not known to the page.")
     for name, c in cfg["indexes"].items():
         bid = E.read_bars(os.path.join(data, f"{name}_M15_bid.csv"))
         ask = E.read_bars(os.path.join(data, f"{name}_M15_ask.csv"))
@@ -158,10 +161,14 @@ def run(data, root=HERE, target=None, now=None):
             call.update(play=None, play_name="No call", instruction="No call: the price files hold no earlier session.")
             calls.append(call)
             continue
-        if prev != previous_weekday(target):
-            problems.append(f"{c['label']}: the last session in the price files is {prev}. If {previous_weekday(target)} was a trading day, the data is behind.")
-        if E.S1600 not in ix.grid[prev]:
-            problems.append(f"{c['label']}: the session of {prev} has no 16:00 close. It was a short day or the data is incomplete.")
+        # the last full session that has finished by now must be in the price files
+        ny_now = E.to_ny(now)
+        finished = ny_now.date() if ny_now.hour >= 16 else ny_now.date() - timedelta(days=1)
+        need = cal.last_full_on_or_before(min(finished, target - timedelta(days=1)))
+        if prev < need:
+            problems.append(f"{c['label']}: the last session in the price files is {prev}. {need} was a trading day, so the data is behind.")
+        if E.S1600 not in ix.grid[prev] and cal.is_full(prev):
+            problems.append(f"{c['label']}: the session of {prev} has no 16:00 close. The data is incomplete.")
         r = ix.res[prev]
         st = ix.state_after(prev)
         play = tabs["tables"][name].get(str(st))
@@ -252,16 +259,65 @@ def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01, series=No
                 first=tail[0][0].isoformat(), last=tail[-1][0].isoformat(), start=round(start), end=round(bal))
 
 
+def table_changes(root, cfg, target):
+    """What the monthly refit changed: the tables in force this month against last month's, by index and state.
+    Both are fitted here from the history, each on the days before its own month."""
+    first = date(target.year, target.month, 1)
+    before = date(first.year - 1, 12, 1) if first.month == 1 else date(first.year, first.month - 1, 1)
+    out = []
+    for name, c in cfg["indexes"].items():
+        rows = [(r["date"], r["state"], r["R"]) for r in load_history(os.path.join(root, "history", f"{name}.csv"))]
+        now_t, _ = E.fit_tables(rows, first)
+        was_t, _ = E.fit_tables(rows, before)
+        for st in range(6):
+            if now_t.get(st) != was_t.get(st):
+                out.append(dict(index=name, label=c["label"], state=st, state_name=E.STATE_NAME[st],
+                                was=E.PLAY_NAME.get(was_t.get(st), "No trade"), now=E.PLAY_NAME.get(now_t.get(st), "No trade")))
+    return dict(month=first.strftime("%B %Y"), previous_month=before.strftime("%B"), changes=out)
+
+
+def forward_record(root):
+    """The record of the calls this page published before their session: the running total in R after each scored day."""
+    path = os.path.join(root, "log", "calls.csv")
+    log = list(csv.DictReader(open(path, newline=""))) if os.path.exists(path) else []
+    by_day = {}
+    for r in log:
+        try:
+            v = float(r["result"])
+        except ValueError:
+            continue                       # open, no trade or no session
+        by_day.setdefault(r["date"], []).append(v)
+    days = sorted(by_day)
+    total, pts = 0.0, []
+    for d in days:
+        total += sum(by_day[d])
+        pts.append([d, round(total, 4)])
+    scored = [x for d in days for x in by_day[d]]
+    if pts:
+        pts.insert(0, [(date.fromisoformat(days[0]) - timedelta(days=1)).isoformat(), 0.0])
+    return dict(points=pts, calls=len(scored), wins=sum(1 for x in scored if x > 0), total_R=round(total, 2),
+                first=days[0] if days else None, last=days[-1] if days else None)
+
+
 def add_derived(o, root, cfg):
-    """The chart and the mood, both from the history files. Returns the full daily series for the evaluation page."""
+    """The chart and the mood from the history files, the table changes of this month, and the record of the page's own calls.
+    Returns the full daily series for the evaluation page."""
     series = daily_series(root, list(cfg["indexes"]))
     o["curve"] = recent_curve(root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]), series=series)
     o["mood"] = mood.describe(o["curve"]["last5_R"]) if o["curve"] else None
+    o["table_changes"] = table_changes(root, cfg, date.fromisoformat(o["date"]))
+    o["forward"] = forward_record(root)
     return series
+
+
+def write_build_stamp(o, path):
+    """A small file the open page checks, so that it can reload itself when a newer build exists."""
+    json.dump(dict(date=o["date"], stamp=o["generated_utc"]), open(path, "w"))
 
 
 def write_pages(o, tabs, root, series):
     write_page(o, os.path.join(root, "docs", "index.html"))
+    write_build_stamp(o, os.path.join(root, "docs", "build.json"))
     strategy_page.write_strategy(o, tabs, os.path.join(root, "docs", "strategy.html"))
     guide_page.write_guide(os.path.join(root, "docs", "guide.html"))
     eval_page.write_eval(series, os.path.join(root, "docs", "eval.html"), ASK_URL)
@@ -402,6 +458,22 @@ LEDGER_JS = """
   function fmt(v, d) { return Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); }
   function money(v) { return (v < 0 ? '\\u2212$' : '$') + fmt(Math.abs(v), 2); }
   function signedR(v) { return (v < 0 ? '\\u2212' : '') + fmt(Math.abs(v), 2) + 'R'; }
+  function pc(v, signed) { return (v < 0 ? '\\u2212' : (signed && v > 0 ? '+' : '')) + fmt(Math.abs(v) * 100, 2) + '%'; }
+
+  // The results come in two views. ledger.json on this site is published: percent of the starting balance and R only.
+  // summary.json in the private ledger holds the dollars, and a device with the ledger key reads that one.
+  var summaryP = null;
+  function getPublic() { return fetch('ledger.json', {cache: 'no-store'}).then(function (res) { return res.ok ? res.json() : null; }); }
+  function getSummary() {
+    if (summaryP) return summaryP;
+    if (!key) { summaryP = getPublic(); return summaryP; }
+    summaryP = fetch(API + '/contents/summary.json', {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
+      .then(function (res) { if (!res.ok) throw new Error('no private summary'); return res.json(); })
+      .then(function (L) { if (!L || L.start_balance == null) throw new Error('not a summary'); return L; })
+      .catch(function () { return getPublic(); });
+    return summaryP;
+  }
+  window.whSummary = getSummary;
 
   // CSV with quotes, enough for this ledger
   function parse(text) {
@@ -637,45 +709,54 @@ LEDGER_JS = """
     return L;
   }
   function render() {
-    fetch('ledger.json', {cache: 'no-store'}).then(function (res) { return res.ok ? res.json() : null; }).then(function (L) {
-      if (L && key) return getSettings().then(function (cur) { return patch(L, cur.data); }, function () { return L; });
+    getSummary().then(function (L) {
+      if (L && !L.public && key) return getSettings().then(function (cur) { return patch(L, cur.data); }, function () { return L; });
       return L;
     }).then(function (L) {
       panel.textContent = '';
       if (!L) { panel.hidden = true; return; }
       panel.hidden = false;
+      var pub = !!L.public;                      // the published view: percent of the starting balance and R, no dollars
       var head = el('div', 'lg-head');
       head.appendChild(el('h3', null, 'My results'));
       var open = el('a', 'lg-open', 'Full ledger'); open.href = 'ledger.html'; head.appendChild(open);
       panel.appendChild(head);
       var tiles = el('div', 'lg-tiles');
       function tile(name, value, cls, small) { var d = el('div'); d.appendChild(el('span', null, name)); d.appendChild(el('b', cls, value)); if (small) d.appendChild(el('small', null, small)); tiles.appendChild(d); }
-      tile('Balance', money(L.balance), null, 'started at ' + money(L.start_balance));
-      tile('Profit', (L.total_dollars > 0 ? '+' : '') + money(L.total_dollars), L.total_dollars >= 0 ? 'pos' : 'neg',
-           (L.adjustment ? money(L.adjustment) + ' before the ledger, ' : '') + signedR(L.total_R) + ' in ' + L.trades + (L.trades === 1 ? ' trade' : ' trades'));
+      var words = L.trades + (L.trades === 1 ? ' trade' : ' trades');
+      if (pub) {
+        tile('Profit', pc(L.total_pct, true), L.total_pct >= 0 ? 'pos' : 'neg', 'of the starting balance');
+        tile('From the trades', signedR(L.total_R), null, 'in ' + words);
+      } else {
+        tile('Balance', money(L.balance), null, 'started at ' + money(L.start_balance));
+        tile('Profit', (L.total_dollars > 0 ? '+' : '') + money(L.total_dollars), L.total_dollars >= 0 ? 'pos' : 'neg',
+             (L.adjustment ? money(L.adjustment) + ' before the ledger, ' : '') + signedR(L.total_R) + ' in ' + words);
+      }
       panel.appendChild(tiles);
-      var t = L.target, frac = Math.max(0, Math.min(1, t.reached_pct || 0));
-      panel.appendChild(el('p', 'lg-prog', 'Profit target: ' + money(Math.max(0, L.total_dollars)) + ' of ' + money(t.dollars) + ', ' + Math.round(Math.max(0, t.reached_pct) * 100) + '% of the way. Room to the loss limit: ' + money(L.overall.room) + '.'));
+      var t = L.target, frac = Math.max(0, Math.min(1, t.reached_pct || 0)), way = Math.round(Math.max(0, t.reached_pct) * 100) + '% of the way.';
+      panel.appendChild(el('p', 'lg-prog', pub ? 'Profit target: ' + way + ' Room to the loss limit: ' + pc(L.overall.room_pct) + ' of the starting balance.'
+        : 'Profit target: ' + money(Math.max(0, L.total_dollars)) + ' of ' + money(t.dollars) + ', ' + way + ' Room to the loss limit: ' + money(L.overall.room) + '.'));
       var bar = el('div', 'lg-bar'), fill = el('span'); fill.style.width = (frac * 100).toFixed(1) + '%'; bar.appendChild(fill); panel.appendChild(bar);
       if (L.days && L.days.length) {
         var d = L.days[L.days.length - 1];
         panel.appendChild(el('p', 'lg-day', 'Last session, ' + dayWords(d.date)));
         var ul = el('ul', 'lg-list');
         L.trades_list.filter(function (x) { return x.date === d.date; }).forEach(function (x) {
-          var li = el('li', x.dollars >= 0 ? 'win' : 'loss');
+          var li = el('li', (pub ? x.R : x.dollars) >= 0 ? 'win' : 'loss');
           li.appendChild(el('b', null, x.label + ': ' + x.play_name));
-          li.appendChild(el('span', null, (x.side === 'buy' ? 'Bought ' : 'Sold ') + fmt(x.lots, 2) + ' lots at ' + fmt(x.entry, 1) + (x.fill_source === 'model' ? ', the page price' : '') + '. ' + (x.exit_reason === 'stop' ? 'Stopped out at ' : 'Closed at 16:00 at ') + fmt(x.exit, 1) + '.'));
-          li.appendChild(el('span', 'lg-res', (x.dollars > 0 ? '+' : '') + money(x.dollars) + ', ' + signedR(x.R)));
+          li.appendChild(el('span', null, (x.side === 'buy' ? 'Bought ' : 'Sold ') + (pub ? '' : fmt(x.lots, 2) + ' lots ') + 'at ' + fmt(x.entry, 1) + (x.fill_source === 'model' ? ', the page price' : '') + '. ' + (x.exit_reason === 'stop' ? 'Stopped out at ' : 'Closed at 16:00 at ') + fmt(x.exit, 1) + '.'));
+          li.appendChild(el('span', 'lg-res', (pub ? pc(x.pct, true) : (x.dollars > 0 ? '+' : '') + money(x.dollars)) + ', ' + signedR(x.R)));
           ul.appendChild(li);
         });
         panel.appendChild(ul);
-        panel.appendChild(el('p', 'lg-total', 'Day total: ' + (d.dollars > 0 ? '+' : '') + money(d.dollars) + ', ' + signedR(d.R) + '.'
+        panel.appendChild(el('p', 'lg-total', 'Day total: ' + (pub ? pc(d.pct, true) : (d.dollars > 0 ? '+' : '') + money(d.dollars)) + ', ' + signedR(d.R) + '.'
           + (L.streak && L.streak.days > 1 ? ' ' + L.streak.days + ' ' + L.streak.kind + ' days in a row.' : '')));
       } else {
         panel.appendChild(el('p', 'note', 'No scored trades yet. Tick a step after you place the trade. It is scored after the 16:00 close.'));
       }
       if (L.pending && L.pending.length) panel.appendChild(el('p', 'note', L.pending.length + (L.pending.length === 1 ? ' trade is' : ' trades are') + ' waiting to be scored after the close.'));
-      panel.appendChild(el('p', 'note', 'Updated ' + L.updated_new_york + ' New York time.' + (L.patched ? ' The account numbers saved from this device are shown. The ledger page catches up at the next run.' : '')));
+      panel.appendChild(el('p', 'note', 'Updated ' + L.updated_new_york + ' New York time.' + (L.patched ? ' The account numbers saved from this device are shown. The ledger page catches up at the next run.' : '')
+        + (pub ? (key ? ' Percent and R are shown. The dollar view is written to your private ledger at the next run.' : ' Percent and R are shown. Dollars show on a device that has the ledger key.') : '')));
     }).catch(function () { panel.hidden = true; });
   }
 
@@ -709,8 +790,9 @@ LEDGER_JS = """
         if (r) d.risk_pct = r;
         d.pv = Object.assign({}, d.pv || {}, pv);
         if (b) {
-          var start = parseFloat(d.start_balance) || (ledgerSummary ? ledgerSummary.start_balance : b);
-          var tradesTotal = ledgerSummary ? (ledgerSummary.trades_dollars != null ? ledgerSummary.trades_dollars : (ledgerSummary.total_dollars || 0)) : 0;
+          var S = ledgerSummary && !ledgerSummary.public ? ledgerSummary : null;        // dollars are in the private view only
+          var start = parseFloat(d.start_balance) || (S ? S.start_balance : b);
+          var tradesTotal = S ? (S.trades_dollars != null ? S.trades_dollars : (S.total_dollars || 0)) : 0;
           d.start_balance = start;
           d.adjustment = Math.round((b - start - tradesTotal) * 100) / 100;   // the balance typed here, less the start and the ledger's trades
         }
@@ -719,7 +801,7 @@ LEDGER_JS = """
         return call('/contents/settings.json', 'PUT', body).then(function (res) {
           if ((res.status === 409 || res.status === 422) && n < 2) return attempt(n + 1);
           if (!res.ok) throw failWith(res);
-          if (ledgerSummary && b) { ledgerSummary.start_balance = d.start_balance; ledgerSummary.adjustment = d.adjustment; ledgerSummary.balance = b; }
+          if (S && b) { S.start_balance = d.start_balance; S.adjustment = d.adjustment; S.balance = b; }
           render();
           acctLink.textContent = ' Saved to your ledger at ' + nyNow() + ' New York time. Other devices and the ledger page show it after the next run.';
           fetch('https://api.github.com/repos/second-formation/wildhorse-daily/actions/workflows/daily.yml/dispatches', {method: 'POST', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
@@ -737,18 +819,28 @@ LEDGER_JS = """
       clearTimeout(acctTimer); acctTimer = setTimeout(saveAccount, 1500);
     });
   });
-  fetch('ledger.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (L) {
-    if (!L) return;
-    ledgerSummary = L;
-    applyAccount(L.balance, L.account || {});
-    acctLink.textContent = ' Balance from your ledger, updated ' + L.updated_new_york + ' New York time.';
-    if (key) getSettings().then(function (cur) {
-      var d = cur.data || {};
-      var tt = L.trades_dollars != null ? L.trades_dollars : (L.total_dollars || 0);
-      var bal = d.start_balance ? parseFloat(d.start_balance) + (parseFloat(d.adjustment) || 0) + tt : L.balance;
-      applyAccount(bal, d);
+  function syncAccount() {
+    getSummary().then(function (L) {
+      if (!L) return;
+      ledgerSummary = L;
+      if (L.public) {
+        // no dollars are published: the balance stays the one saved on this device, the risk and the contract sizes follow the ledger
+        applyAccount(null, L.account || {});
+        acctLink.textContent = key ? ' The dollar view of your ledger is written at the next run. Until then the balance here is the one saved on this device.'
+                                   : ' The balance here is the one saved on this device. On a device with the ledger key it follows your ledger.';
+        return;
+      }
+      applyAccount(L.balance, L.account || {});
+      acctLink.textContent = ' Balance from your ledger, updated ' + L.updated_new_york + ' New York time.';
+      getSettings().then(function (cur) {
+        var d = cur.data || {};
+        var tt = L.trades_dollars != null ? L.trades_dollars : (L.total_dollars || 0);
+        var bal = d.start_balance ? parseFloat(d.start_balance) + (parseFloat(d.adjustment) || 0) + tt : L.balance;
+        applyAccount(bal, d);
+      }).catch(function () {});
     }).catch(function () {});
-  }).catch(function () {});
+  }
+  syncAccount();
 
   function showForm(on) {
     form.hidden = !on; forget.hidden = on;
@@ -773,12 +865,14 @@ LEDGER_JS = """
     if (!v) { say('Paste the key first.'); return; }
     key = v; keyIn.value = '';
     try { localStorage.setItem(KEYNAME, key); } catch (err) {}
-    start();
+    summaryP = null;                             // with the key, the dollar view can be read
+    start(); render(); syncAccount();
   });
   forget.addEventListener('click', function () {
     key = ''; rowsCache = null;
     try { localStorage.removeItem(KEYNAME); } catch (err) {}
-    showForm(true); say('The key was removed from this device.');
+    summaryP = null;                             // without the key, back to percent and R
+    showForm(true); say('The key was removed from this device.'); render(); syncAccount();
   });
   render();
   if (key) start(); else showForm(true);
@@ -790,9 +884,10 @@ CELEBRATE_JS = """
   var SEEN = 'wildhorse-celebrated';
   function fmt(v) { return Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
   function words(iso) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return d.toLocaleDateString('en-US', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}); }
-  fetch('ledger.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (L) {
+  // the dollar view on a device with the ledger key, otherwise the published view in percent and R
+  (window.whSummary ? window.whSummary() : fetch('ledger.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; })).then(function (L) {
     if (!L || !L.trades_list) return;
-    var wins = L.trades_list.filter(function (t) { return t.dollars > 0; });
+    var wins = L.trades_list.filter(function (t) { return L.public ? t.R > 0 : t.dollars > 0; });
     var ids = wins.map(function (t) { return t.date + '|' + t.index; });
     var seen = null;
     try { seen = JSON.parse(localStorage.getItem(SEEN)); } catch (err) {}
@@ -813,18 +908,20 @@ CELEBRATE_JS = """
     var box = document.createElement('div'); box.className = 'win-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'win-title');
     var h = document.createElement('h2'); h.id = 'win-title'; h.textContent = fresh.length === 1 ? 'Winning trade!' : fresh.length + ' winning trades!';
     box.appendChild(h);
-    var total = 0, ul = document.createElement('ul');
+    var total = 0, totalR = 0, pub = !!L.public, ul = document.createElement('ul');
     fresh.forEach(function (t) {
-      total += t.dollars;
+      total += pub ? 0 : t.dollars; totalR += t.R;
       var li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), r = document.createElement('strong');
       b.textContent = t.label + ': ' + t.play_name;
-      s.textContent = words(t.date) + '. ' + (t.side === 'buy' ? 'Bought' : 'Sold') + ' ' + t.lots.toFixed(2) + ' lots at ' + t.entry.toLocaleString('en-US') + ', out at ' + t.exit.toLocaleString('en-US') + '.';
-      r.textContent = '+$' + fmt(t.dollars) + ', ' + t.R.toFixed(2) + 'R';
+      s.textContent = words(t.date) + '. ' + (t.side === 'buy' ? 'Bought' : 'Sold') + (pub ? '' : ' ' + t.lots.toFixed(2) + ' lots') + ' at ' + t.entry.toLocaleString('en-US') + ', out at ' + t.exit.toLocaleString('en-US') + '.';
+      r.textContent = pub ? '+' + t.R.toFixed(2) + 'R, +' + fmt(t.pct * 100) + '%' : '+$' + fmt(t.dollars) + ', ' + t.R.toFixed(2) + 'R';
       li.appendChild(b); li.appendChild(s); li.appendChild(r); ul.appendChild(li);
     });
     box.appendChild(ul);
     var p = document.createElement('p'); p.className = 'win-sum';
-    p.textContent = (fresh.length > 1 ? 'Together: +$' + fmt(total) + '. ' : '') + 'Balance now $' + fmt(L.balance) + ', ' + Math.round(Math.max(0, L.target.reached_pct) * 100) + '% of the way to the profit target.';
+    var way = Math.round(Math.max(0, L.target.reached_pct) * 100) + '% of the way to the profit target.';
+    p.textContent = pub ? (fresh.length > 1 ? 'Together: +' + totalR.toFixed(2) + 'R. ' : '') + way
+                        : (fresh.length > 1 ? 'Together: +$' + fmt(total) + '. ' : '') + 'Balance now $' + fmt(L.balance) + ', ' + way;
     box.appendChild(p);
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'win-ok'; btn.textContent = 'Nice. Close';
     function close() { back.remove(); document.removeEventListener('keydown', esc); }
@@ -1000,6 +1097,171 @@ TICKET_JS = """
 """
 
 
+DAY_CSS = """
+.daybar { margin-top:16px; border-radius:14px; padding:12px 18px 10px; background:var(--card); border:1px solid var(--line); border-left:6px solid var(--accent); }
+.daybar h2 { font-size:1.1rem; margin:0 0 4px; } .daybar p { margin:0 0 6px; }
+.daybar.stale { border-color:var(--warn); border-left-color:var(--warn); } .daybar.stale h2 { color:var(--warn); }
+.db-act { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin:8px 0 4px; }
+.db-build { min-height:44px; background:var(--accent); color:var(--bg); border:0; font-weight:700; border-radius:12px; padding:8px 16px; }
+.db-newer { margin-top:12px; border:1px solid var(--line); border-left:6px solid var(--accent); border-radius:14px; padding:10px 18px; background:var(--card); display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+.db-newer p { margin:0; flex:1 1 220px; }
+.sched input.done:disabled { opacity:.3; cursor:not-allowed; }
+.lock-note { color:var(--soft); font-size:.88rem; margin:0 0 6px; }
+.fold { margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+.fold > summary { cursor:pointer; font-weight:700; } .fold > summary span { font-weight:400; color:var(--soft); } .fold[open] > summary { margin-bottom:10px; }
+.fold .chart { max-width:660px; } .fold table { margin-top:6px; } .fold-line { margin-top:14px; color:var(--soft); font-size:.92rem; }
+"""
+
+# The day the plays belong to, against today's date in New York: a live page, a preview or a page that was not rebuilt.
+# Steps can be ticked on the plays' own trading day only. It also asks before a tick is removed, and before a tick on a
+# device without the ledger key, and it loads a newer build of the page when one exists.
+DAY_JS = """
+(function () {
+  var data = JSON.parse(document.getElementById('wh-data').textContent);
+  var bar = document.getElementById('daybar'), KEYNAME = 'wildhorse-ledger-key', mode = 'live', built = null, shownNewer = false, fast = 0;
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.sched input.done'));
+  var schedH = document.getElementById('sched-h'), schedHText = schedH ? schedH.textContent : '';
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
+  function key() { try { return localStorage.getItem(KEYNAME) || ''; } catch (err) { return ''; } }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function nyNow() {
+    try {
+      var o = {};
+      new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
+        .formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
+      return {date: o.year + '-' + o.month + '-' + o.day, mins: (Number(o.hour) % 24) * 60 + Number(o.minute)};
+    } catch (err) { var d = new Date(); return {date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), mins: d.getHours() * 60 + d.getMinutes()}; }
+  }
+  function utc(iso) { var p = iso.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function words(iso) { return utc(iso).toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'}).replace(',', ''); }
+  function kind(iso) {
+    var wd = utc(iso).getUTCDay(), c = data.calendar || {};
+    if (wd === 0 || wd === 6) return 'weekend';
+    if (c.holidays && c.holidays[iso]) return 'holiday';
+    if (c.short && c.short[iso]) return 'short';
+    return 'full';
+  }
+  function todayWords(now) {
+    var k = kind(now.date), c = data.calendar || {};
+    if (k === 'weekend') return 'The market is closed today.';
+    if (k === 'holiday') return 'Market closed today: ' + c.holidays[now.date] + '.';
+    if (k === 'short') return 'Short session today: no trade. The exchange closes at 13:00 New York, and the rule skips short sessions.';
+    return now.mins >= 960 ? "Today's session is over." : '';
+  }
+  function lock(on, note) {
+    boxes.forEach(function (b) { b.disabled = on; });
+    var old = document.getElementById('lock-note'); if (old) old.remove();
+    if (schedH) schedH.textContent = on ? words(data.date) + ' in order. New York time' : schedHText;
+    if (on && schedH && note) { var p = el('p', 'lock-note', note); p.id = 'lock-note'; schedH.parentNode.insertBefore(p, schedH.nextSibling); }
+  }
+  function work() {
+    var now = nyNow(), was = mode;
+    mode = now.date === data.date ? 'live' : now.date < data.date ? 'preview' : 'stale';
+    if (mode === was && built === mode + now.date + (now.mins >= 960)) return;
+    built = mode + now.date + (now.mins >= 960);
+    bar.textContent = ''; bar.className = 'daybar' + (mode === 'stale' ? ' stale' : '');
+    if (mode === 'live') { bar.hidden = true; lock(false); return; }
+    bar.hidden = false;
+    var t = todayWords(now);
+    if (mode === 'preview') {
+      bar.appendChild(el('h2', null, 'Preview for ' + words(data.date)));
+      bar.appendChild(el('p', null, (t ? t + ' ' : '') + 'These plays are for ' + words(data.date) + '. The page is rebuilt that morning, and the plays can change.'));
+      bar.appendChild(el('p', 'note', 'The steps cannot be marked done until that day, New York time.'));
+      lock(true, 'Preview. The steps unlock on ' + words(data.date) + '.');
+      return;
+    }
+    bar.appendChild(el('h2', null, 'These plays were for ' + words(data.date)));
+    bar.appendChild(el('p', null, kind(now.date) === 'full' ? "Today's page has not been built. Do not trade from these numbers." : (t ? t + ' ' : '') + 'The next page has not been built yet.'));
+    var act = el('div', 'db-act'), out = el('p', 'note');
+    out.setAttribute('role', 'status');
+    if (key()) { var b = el('button', 'db-build', "Build today's page"); b.type = 'button'; b.addEventListener('click', function () { build(b, out); }); act.appendChild(b); }
+    var a = el('a', null, 'Open the job on GitHub'); a.href = 'https://github.com/' + data.site_repo + '/actions'; a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a);
+    bar.appendChild(act);
+    out.textContent = key() ? 'The page loads the new build by itself once it is ready.' : 'On GitHub, open "Wild Horse daily" and use the Run workflow button. The page loads the new build by itself once it is ready.';
+    bar.appendChild(out);
+    lock(true, 'These steps are locked. They belong to ' + words(data.date) + '.');
+  }
+  function build(btn, out) {
+    btn.disabled = true; out.textContent = 'Starting the job.';
+    fetch('https://api.github.com/repos/' + data.site_repo + '/actions/workflows/daily.yml/dispatches', {method: 'POST',
+      headers: {'Authorization': 'Bearer ' + key(), 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
+      .then(function (r) {
+        if (r.status === 204) { fast = 12; out.textContent = 'The job has started. This page loads the new build by itself, in about two minutes.'; return; }
+        btn.disabled = false;
+        out.textContent = (r.status === 403 || r.status === 404 ? 'The ledger key cannot start the job. It needs Actions read and write on wildhorse-daily.' : 'GitHub answered with error ' + r.status + '.') + ' You can start the job on GitHub instead.';
+      }).catch(function () { btn.disabled = false; out.textContent = 'Could not reach GitHub. Check the connection and try again.'; });
+  }
+
+  // ---- a newer build of the page ----
+  function digits(s) { return String(s).replace(/[^0-9]/g, ''); }
+  function load(b) { location.replace(location.pathname + '?b=' + digits(b.stamp) + '&t=' + Date.now()); }
+  function busy() {
+    var a = document.activeElement;
+    if (document.querySelector('.win-back')) return true;
+    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return true;
+    if (mode !== 'live') return false;
+    return Array.prototype.some.call(document.querySelectorAll('.tk-a, .tk-b, .tk-fill'), function (x) { return x.value !== ''; });
+  }
+  function offer(b) {
+    if (shownNewer) return; shownNewer = true;
+    var box = el('div', 'db-newer'), btn = el('button', 'db-build', 'Load it');
+    box.appendChild(el('p', null, b.date > data.date ? 'A newer page is ready: the plays for ' + words(b.date) + '. Load it when you have finished the steps on this page.' : 'A newer build of this page is ready. Prices you typed into the tickets are cleared when it loads.'));
+    btn.type = 'button'; btn.addEventListener('click', function () { load(b); }); box.appendChild(btn);
+    bar.parentNode.insertBefore(box, bar.nextSibling);
+  }
+  function check() {
+    fetch('build.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
+      if (!b || !b.stamp || !b.date || b.stamp <= data.stamp) return;
+      var tried = location.search.indexOf('b=' + digits(b.stamp)) >= 0;       // this load already asked for that build: do not loop
+      var hold = mode === 'live' && b.date > data.date;                       // today's steps are still on this page
+      if (tried || hold || busy()) offer(b); else load(b);
+    }).catch(function () {});
+  }
+
+  // ---- questions before a tick changes ----
+  function ask(title, body, yes, no, onYes) {
+    var back = el('div', 'win-back'), box = el('div', 'win-box md-box');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+    box.appendChild(el('h2', null, title)); box.appendChild(el('p', null, body));
+    var row = el('div', 'md-btns'), n = el('button', 'md-cancel', no), y = el('button', 'win-ok', yes);
+    n.type = y.type = 'button';
+    function close() { back.remove(); document.removeEventListener('keydown', esc); }
+    function esc(ev) { if (ev.key === 'Escape') close(); }
+    n.addEventListener('click', close);
+    y.addEventListener('click', function () { close(); onYes(); });
+    back.addEventListener('click', function (ev) { if (ev.target === back) close(); });
+    document.addEventListener('keydown', esc);
+    row.appendChild(n); row.appendChild(y); box.appendChild(row); back.appendChild(box); document.body.appendChild(back);
+    n.focus();
+  }
+  document.addEventListener('change', function (ev) {
+    var box = ev.target;
+    if (!box || !box.classList || !box.classList.contains('done') || !box.closest('.sched')) return;
+    if (box._ok) { box._ok = false; return; }                     // confirmed: the page's own handlers take it from here
+    var li = box.closest('li'), id = li ? li.getAttribute('data-step') : '', want = box.checked, k = !!key();
+    var step = (data.steps && data.steps[id]) || 'This step';
+    if (mode !== 'live') { box.checked = !want; ev.stopImmediatePropagation(); return; }
+    if (want && k) return;                                         // with the ledger key, the trade box that opens is the confirmation
+    box.checked = !want; ev.stopImmediatePropagation();           // hold the change until the reader answers
+    function go() { box.checked = want; box._ok = true; box.dispatchEvent(new Event('change', {bubbles: true})); }
+    if (want) ask('Mark this step done?', step + ', for ' + words(data.date) + '. This device has no ledger key, so the tick is kept on this device only.', 'Mark it done', 'Not yet', go);
+    else if (!k) ask('Untick this step?', step + '. The tick is kept on this device only.', 'Untick it', 'Keep it', go);
+    else if (id === 'close') ask('Untick the 16:00 close?', 'The close of the day is marked as not done. Trades that are already scored stay in your ledger.', 'Untick it', 'Keep it', go);
+    else ask('Remove this trade from the ledger?', step + '. Unticking deletes the row of this trade from your ledger. A trade that is already scored stays in the ledger.', 'Remove it', 'Keep it', go);
+  }, true);
+
+  work();
+  setTimeout(check, 1500);
+  var n = 0;
+  setInterval(function () { n++; work(); if (fast > 0) fast--; if (n % (mode !== 'live' ? 2 : 10) === 0) check(); }, 30000);
+  setInterval(function () { if (fast > 0) check(); }, 10000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { work(); check(); } });
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) { work(); check(); } });
+  window.whDay = { mode: function () { return mode; } };
+})();
+"""
+
+
 def write_page(o, path):
     e = html.escape
     d = datetime.fromisoformat(o["date"])
@@ -1055,14 +1317,14 @@ def write_page(o, path):
     acct = (f"<section class='acct' id='acct'><h3>Your account. Tap a number to change it</h3><div class='acct-grid'>"
             f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
             f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
-            "<p class='note'>The order tickets below use these numbers at once. They are linked to your ledger: the balance is your ledger balance, and on a device with the ledger key a change here is saved to the ledger and used on every device. Typing the balance from your platform sets the ledger to it, as an adjustment; the starting balance stays as it is. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
+            "<p class='note'>The order tickets below use these numbers at once. On a device with the ledger key they are linked to your ledger: the balance is your ledger balance, and a change here is saved to the ledger and used on every device that has the key. Typing the balance from your platform sets the ledger to it, as an adjustment; the starting balance stays as it is. Without the key the balance is kept on this device only, because dollar amounts are not published. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
             "Size is rounded down, so the risk stays inside your number.</p><p class='note acct-link' id='acct-link' role='status'></p></section>")
     rows_s = ""
     for c in in_order(o["calls"]):
         if c.get("play"):
             rows_s += (f"<li data-step='{e(c['index'])}'><input type='checkbox' class='done' aria-label='Mark {when_words(c['play'])} {e(c['label'])} done'><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
     quiet = [c["label"] for c in o["calls"] if not c.get("play")]
-    sched = ("<section class='sched'><h3>Today in order. New York time</h3><ol>" + rows_s
+    sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + rows_s
              + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
              + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if rows_s else ""
     curve, scripts = "", ""
@@ -1070,12 +1332,29 @@ def write_page(o, path):
     if cv:
         svg, pts = charts.line_svg(cv["points"], "c1", f"Backtest balance of this rule over the last {cv['sessions']} sessions, from ${cv['start']:,.0f} to ${cv['end']:,.0f}")
         tr = total_words(cv["total_R"])
-        curve = (f"<section class='card curve'><h3>The last {cv['sessions']} sessions of this rule: ${cv['start']:,.0f} to ${cv['end']:,.0f}</h3>"
+        curve = (f"<details class='fold curve' id='backtest'><summary>Backtest: the last {cv['sessions']} sessions of this rule <span>${cv['start']:,.0f} to ${cv['end']:,.0f}</span></summary>"
                  f"<div class='chart'>{svg}<div id='c1-tip' class='c-tip'></div></div>"
                  f"<p class='note'>This chart is a backtest. It shows what the tables in force each month would have called on all three indexes, each trade at {o['risk'] * 100:g}% risk, "
-                 f"with the spread taken out: {cv['trades']} trades, {tr}. The calls this page has published are under \"Recent calls\". "
-                 f"<a href='strategy.html'>Every year from 2015 is on the strategy page.</a></p></section>")
+                 f"with the spread taken out: {cv['trades']} trades, {tr}. The calls this page has published are under \"The page's own record\". "
+                 f"<a href='strategy.html'>Every year from 2015 is on the strategy page.</a></p></details>")
         scripts += "<script>" + charts.JS + "whChart('c1', " + json.dumps(pts, separators=(",", ":")) + ");</script>"
+    # what the monthly refit changed: one collapsed line
+    tc, tabchg = o.get("table_changes"), ""
+    if tc:
+        if tc["changes"]:
+            n = len(tc["changes"])
+            body = "".join(f"<tr><td>{e(x['label'])}</td><td>{e(x['state_name'])}</td><td>{e(x['was'])}</td><td>{e(x['now'])}</td></tr>" for x in tc["changes"])
+            tabchg = (f"<details class='fold tabchg' id='tabchg'><summary>Tables changed this month: {n} {'play' if n == 1 else 'plays'} <span>{e(tc['month'])} against {e(tc['previous_month'])}</span></summary>"
+                      f"<table><thead><tr><th>Index</th><th>Yesterday</th><th>Was</th><th>Now</th></tr></thead><tbody>{body}</tbody></table>"
+                      "<p class='note'>The tables are refitted on the first of each month from all earlier days. \"Yesterday\" is the state the play follows.</p></details>")
+        else:
+            tabchg = f"<p class='fold-line' id='tabchg'>Tables for {e(tc['month'])}: no play changed from {e(tc['previous_month'])}.</p>"
+    # the page's own record: the calls published before their session
+    fw, fchart = o.get("forward"), ""
+    if fw and fw["calls"] >= FORWARD_CHART_FROM and len(fw["points"]) >= 3:
+        fsvg, fpts = charts.line_svg(fw["points"], "f1", f"Running total of the calls this page published, in R, from {fw['first']} to {fw['last']}", unit="R", refs=[(0.0, "", "below")])
+        fchart = f"<div class='chart'>{fsvg}<div id='f1-tip' class='c-tip'></div></div>"
+        scripts += ("" if cv else "<script>" + charts.JS + "</script>") + "<script>whChart('f1', " + json.dumps(fpts, separators=(",", ":")) + ");</script>"
     md = o.get("mood")
     mood_html = ""
     if md:
@@ -1083,10 +1362,16 @@ def write_page(o, path):
                      "<p class='mood-note'>The mood looks back at the last five sessions. It is not a forecast. "
                      "In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>")
     day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
-    scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"], ledger_repo=LEDGER_REPO, play_names=E.PLAY_NAME)) + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>"
+    steps = {c["index"]: f"{when_words(c['play'])} {c['label']}, {c['play_name']}" for c in o["calls"] if c.get("play")}
+    steps["close"] = "16:00, close every open trade"
+    page_data = dict(day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
+                     steps=steps, calendar=cal.for_page(d.date()))
+    scripts += ("<script id='wh-data' type='application/json'>" + json.dumps(page_data).replace("</", "<\\/") + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS
+                + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>")
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
+    rec_short = f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}" if r["calls_scored"] else "no calls scored yet"
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
 <title>Wild Horse plays for {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</title>
@@ -1108,12 +1393,13 @@ header h1 {{ font-size: 1.7rem; margin: 0 0 4px; letter-spacing: .01em; }} heade
 .rules, .log {{ margin-top:26px; }} h3 {{ font-size:1rem; margin:0 0 8px; }}
 table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }}
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
-{charts.CSS}{TICKET_CSS}</style></head><body><main>
+{charts.CSS}{TICKET_CSS}{DAY_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Sizes use the numbers under "Your account".</p>
 <details class="about"><summary>The strategy in plain words</summary><p>Wild Horse is a set of fixed rules for day trading three big US stock indexes: the S&amp;P 500, the Nasdaq 100 and the Dow. Each morning it checks how two simple test trades did in each index yesterday, then picks the play that has done best after days like that in the past. Some plays go with the market's early move and some go against it, and on some days the answer is no trade. Every trade has a stop that caps the loss, risks the same small share of the account, and closes by 16:00 New York time, so nothing is held overnight. The rules come from a backtest on past prices. They had losing years in that test, and past results do not promise future ones.</p></details>
 {mood_html}
 <nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="ledger.html">My ledger</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></header>
+<section class='daybar' id='daybar' aria-live='polite' hidden></section>
 {warn}
 <section class='ledger-panel card' id='ledger-panel' aria-live='polite' hidden></section>
 {sched}
@@ -1124,11 +1410,13 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <button type='button' id='lg-forget' hidden>Remove the key from this device</button>
 <p class='note' id='lg-status' role='status'></p></details>
 <div class="grid">{''.join(cards)}</div>
-{curve}
+{tabchg}
 <section class="rules"><h3>Every day</h3>
 <p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. At most one trade in each index. A play with no signal has no trade.</p></section>
-<section class="log"><h3>Recent calls</h3><p>{e(rec)}</p>
-<table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></section>
+<details class="fold log" id="record" open><summary>The page's own record <span>{e(rec_short)}</span></summary>
+<p>{e(rec)} These are the calls this page published before their session.</p>{fchart}
+<table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>
+{curve}
 <footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
 </main>{scripts}</body></html>
 """

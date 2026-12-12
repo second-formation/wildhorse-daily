@@ -16,7 +16,7 @@ header h1 { font-size:1.7rem; margin:0 0 4px; } header p { margin:0; color:var(-
 .bar.good span { background:var(--good); } .bar.warn span { background:var(--bad); }
 .pos { color:var(--good); } .neg { color:var(--bad); } .note { color:var(--soft); font-size:.88rem; }
 .tl { list-style:none; margin:0; padding:0; } .tl li { border-top:1px solid var(--line); padding:8px 0; } .tl li:first-child { border-top:0; } .tl span { display:block; } .tl span:last-child { font-weight:700; }
-.tot { font-weight:700; }
+.tot { font-weight:700; } .vs { margin:4px 0 6px; padding-left:20px; } .vs li { margin-bottom:5px; }
 table { width:100%; border-collapse:collapse; font-size:.88rem; } td, th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; vertical-align:top; }
 tbody th { font-weight:600; white-space:nowrap; } td.pos, td.neg, td:last-child { white-space:nowrap; } td small { color:var(--soft); }
 .edit summary { cursor:pointer; font-weight:700; } .ed-f { display:block; font-size:.78rem; color:var(--soft); margin-top:8px; }
@@ -35,12 +35,17 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 .c-ref { stroke: var(--soft); stroke-width: 1.2; stroke-dasharray: 5 4; } .c-reft { fill: var(--soft); font-size: 11px; }
 .c-tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
 </style></head><body><main>
-<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-12 00:42 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
-<div class='tiles'><div><span>Balance</span><b>$46,823.80</b><small>started at $46,823.80</small></div><div><span>Profit</span><b class='pos'>$0.00</b><small>0.00R from the ledger's trades</small></div><div><span>Trades</span><b>0</b><small>0 won</small></div><div><span>Average trade</span><b>none yet</b><small>in R</small></div></div>
+<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-12 07:17 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+<p class="note" id="lg-mode" role="status">Percent of the starting balance and R are shown. Dollars show on a device that has your ledger key.</p>
+<div id="lg-main">
+<div class='tiles'><div><span>Profit</span><b class='pos'>0.00%</b><small>of the starting balance</small></div><div><span>From the trades</span><b>0.00R</b><small>in R</small></div><div><span>Trades</span><b>0</b><small>0 won</small></div><div><span>Average trade</span><b>none yet</b><small>in R</small></div></div>
 <section class='card'><p>No scored trades yet. Tick a step on the daily page after you place the trade. It is scored after the 16:00 close.</p></section>
-<section class='card'><h3>Progress against the prop firm rules</h3><p><b>Profit target, 10%:</b> $0.00 of $4,682.38, 0% of the way.</p><div class='bar good' role='presentation'><span style='width:0.0%'></span></div><p><b>Overall loss limit, 10%:</b> the balance must stay above $42,141.42. Room left: $4,682.38.</p><div class='bar warn' role='presentation'><span style='width:0.0%'></span></div><p><b>Daily loss limit, 5%:</b> worst day so far lost 0.00% of the balance it started with.</p><div class='bar warn' role='presentation'><span style='width:0.0%'></span></div><p class='note'>Largest drop from a high: $0.00. </p></section>
+<section class='card' id='versus'><h3>The rule and you</h3><p>No scored trades yet. Once your first trade is scored, this section sets your trades beside the calls the page published for the same days.</p></section>
+<section class='card'><h3>Progress against the prop firm rules</h3><p><b>Profit target, 10%:</b> 0% of the way.</p><div class='bar good' role='presentation'><span style='width:0.0%'></span></div><p><b>Overall loss limit, 10%:</b> room left is 10.00% of the starting balance.</p><div class='bar warn' role='presentation'><span style='width:0.0%'></span></div><p><b>Daily loss limit, 5%:</b> worst day so far lost 0.00% of the balance it started with.</p><div class='bar warn' role='presentation'><span style='width:0.0%'></span></div><p class='note'>Largest drop from a high: 0.00% of the starting balance. </p></section>
 
 
+
+</div>
 <details class="card edit" id="edit"><summary>Edit the ledger</summary>
 <p class="note">Change any number to match your broker: lots, entry, exit, how it closed, dollars after commission and R. Changing a price or the lots works the dollars and R out again; type over them to set them yourself. Trades you edit are never rescored. You can also add a trade you did not tick, or delete one.</p>
 <div id="ed-key" hidden><label class="ed-f">Ledger key<input id="ed-keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" id="ed-connect">Connect</button></div>
@@ -51,10 +56,52 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 <div id="ed-list"></div>
 <div class="ed-actions"><button type="button" onclick="document.getElementById('ed-save').click()" class="ed-save">Save</button></div>
 </div>
-<p class="note" id="ed-status" role="status"></p><span id="ed-data" data-start="46823.80" data-adj="0.00" hidden></span></details>
+<p class="note" id="ed-status" role="status"></p></details>
 <footer><p>Trades come from the steps ticked on the daily page. Each is scored from your fill price on Dukascopy 15 minute prices: stopped when the price reached the stop, otherwise closed at 16:00. Your broker's prices can differ by a few points and commissions are not included, so your broker statement is the final record.</p>
-<p>The progress section uses a 10% target, a 10% overall loss limit and a 5% daily loss limit on a starting balance of $46,823.80.</p></footer>
+<p>The progress section uses a 10% target, a 10% overall loss limit and a 5% daily loss limit, all measured from the starting balance. This page is published with percent and R only. Dollar amounts stay in the private ledger.</p></footer>
 </main><script>
+function whChart(uid, pts) {
+  var svg = document.getElementById(uid + '-svg'), hit = document.getElementById(uid + '-hit');
+  var line = document.getElementById(uid + '-line'), dot = document.getElementById(uid + '-dot'), tip = document.getElementById(uid + '-tip');
+  if (!svg || !hit) return;
+  var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function show(ev) {
+    var box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (ev.clientX - box.left) * vb.width / box.width, best = pts[0];
+    for (var i = 1; i < pts.length; i++) if (Math.abs(pts[i][0] - x) < Math.abs(best[0] - x)) best = pts[i];
+    line.setAttribute('x1', best[0]); line.setAttribute('x2', best[0]); dot.setAttribute('cx', best[0]); dot.setAttribute('cy', best[1]);
+    line.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', 'visible');
+    var d = best[2].split('-');
+    var unit = svg.getAttribute('data-unit') || '$', v = best[3], val;
+    if (unit === 'R') val = (v < 0 ? 'a loss of ' : v > 0 ? 'a gain of ' : '') + Math.abs(v).toFixed(2) + 'R';
+    else if (unit === '%') val = (v < 0 ? 'down ' : v > 0 ? 'up ' : '') + Math.abs(v).toFixed(2) + '%';
+    else val = '$' + Math.round(v).toLocaleString('en-US');
+    tip.textContent = Number(d[2]) + ' ' + months[Number(d[1]) - 1] + ' ' + d[0] + ': ' + val;
+    tip.style.visibility = 'visible';
+    var px = best[0] * box.width / vb.width, w = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(box.width - w, px - w / 2)) + 'px';
+  }
+  function hide() { line.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); tip.style.visibility = 'hidden'; }
+  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
+}
+</script><script>
+(function () {
+  var KEYNAME = 'wildhorse-ledger-key', API = 'https://api.github.com/repos/second-formation/wildhorse-ledger', MARK = '<!-- wild horse ledger view -->';
+  var main = document.getElementById('lg-main'), modeEl = document.getElementById('lg-mode');
+  function chart() { var c = document.getElementById('lg-chart'); if (c && window.whChart) { try { whChart('lg', JSON.parse(c.getAttribute('data-pts'))); } catch (err) {} } }
+  chart();
+  var key = ''; try { key = localStorage.getItem(KEYNAME) || ''; } catch (err) {}
+  if (!key || !main) return;
+  fetch(API + '/contents/ledger_view.html', {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
+    .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
+    .then(function (t) {
+      if (t.indexOf(MARK) !== 0) throw new Error('not the view');
+      main.innerHTML = t; chart();
+      if (modeEl) modeEl.textContent = 'Dollars are shown because this device has your ledger key. Other devices see percent and R only.';
+      document.dispatchEvent(new Event('wh-private-view'));
+    })
+    .catch(function () { if (modeEl) modeEl.textContent = 'Percent and R are shown. The dollar view could not be read from your private ledger. It is written at the next run.'; });
+})();
+</script><script>
 (function () {
   var REPO = 'second-formation/wildhorse-ledger', SITE = 'second-formation/wildhorse-daily', KEYNAME = 'wildhorse-ledger-key';
   var API = 'https://api.github.com/repos/' + REPO;
@@ -68,6 +115,7 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
   var key = ''; try { key = localStorage.getItem(KEYNAME) || ''; } catch (err) {}
   var rows = [], sha = null, setSha = null, settings = {}, dirty = false;
   function say(t) { statusEl.textContent = t; }
+  function pubv(n) { var x = $('ed-data'); return x ? (x.dataset[n] || '') : ''; }      // the dollar view, when this device has loaded it
   function num(v) { var x = parseFloat(String(v == null ? '' : v).replace(/[,$ ]/g, '')); return isFinite(x) ? x : null; }
   function parse(text) {
     var out = [], row = [], cell = '', q = false;
@@ -171,8 +219,8 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
     rows.filter(function (r) { return r.index !== 'CLOSE' && r.play !== 'close'; })
         .sort(function (a, b) { return (b.date + b.index).localeCompare(a.date + a.index); })
         .forEach(function (r) { list.appendChild(cardFor(r, false)); });
-    startIn.value = settings.start_balance || $('ed-data').dataset.start;
-    $('ed-adj').value = settings.adjustment != null ? settings.adjustment : ($('ed-data').dataset.adj || '0');
+    startIn.value = settings.start_balance || pubv('start');
+    $('ed-adj').value = settings.adjustment != null ? settings.adjustment : (pubv('adj') || '0');
   }
   function loadAll() {
     say('Reading your ledger.');
@@ -248,15 +296,15 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
   });
   box.addEventListener('toggle', function () { if (box.open && key && !rows.length && body.hidden) loadAll(); });
   if (!key) { keyWrap.hidden = false; say('Editing needs your ledger key on this device.'); }
-  else getFile('settings.json').then(function (f) {
+  else document.addEventListener('wh-private-view', function () { getFile('settings.json').then(function (f) {
     var d = {}; try { d = f.text ? JSON.parse(f.text) : {}; } catch (err) {}
-    var sb = parseFloat(d.start_balance), pub = parseFloat($('ed-data').dataset.start), adj = parseFloat(d.adjustment) || 0, padj = parseFloat($('ed-data').dataset.adj) || 0;
-    if (sb > 0 && (Math.abs(sb - pub) >= 0.005 || Math.abs(adj - padj) >= 0.005)) {
+    var sb = parseFloat(d.start_balance), pub = parseFloat(pubv('start')), adj = parseFloat(d.adjustment) || 0, padj = parseFloat(pubv('adj')) || 0;
+    if (sb > 0 && pub > 0 && (Math.abs(sb - pub) >= 0.005 || Math.abs(adj - padj) >= 0.005)) {
       var n = document.createElement('p'); n.className = 'card stale';
       n.textContent = 'You saved new account numbers: a starting balance of $' + sb.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' and $' + adj.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' before the ledger. The figures on this page update at the next run, after the close or before the open.';
       var h = document.querySelector('header'); h.parentNode.insertBefore(n, h.nextSibling);
     }
-  }).catch(function () {});
+  }).catch(function () {}); });
   window.addEventListener('beforeunload', function (ev) { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 })();
 </script></body></html>

@@ -48,9 +48,13 @@ Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 wit
 | The user guide: how to read the daily page and turn a call into an order | `docs/guide.html`, published at `https://second-formation.github.io/wildhorse-daily/guide.html` |
 | The rule on a prop firm evaluation (10% target, 10% overall drawdown, 5% daily drawdown), started on every trading day in the history | `docs/eval.html`, published at `https://second-formation.github.io/wildhorse-daily/eval.html` |
 | The mood picture on the daily page: an original cartoon horse in five moods, set by the rule's total over the last five sessions | `wildhorse_daily/mood.py` |
+| The exchange calendar: holidays and short sessions through 2028. The plays are built for full sessions only | `wildhorse_daily/market_calendar.py` |
+| The day check on the daily page: a preview on any day but the plays' own, steps locked until that day, a question before a tick is removed, and a self reload when a newer build exists | `DAY_JS` in `wildhorse_daily/run.py`, `docs/build.json` |
+| The ledger in two views: published in percent and R only, with the dollars kept in the private ledger repository | `docs/ledger.json`, `docs/ledger.html`; `summary.json` and `ledger_view.html` in the private repository |
+| The rule and you: the scored trades of the ledger against the page's calls for the same days | `compare` in `wildhorse_daily/ledger_page.py` |
 | The question page: a Claude artifact that answers questions about these pages from a written brief | `https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T` (set in `wildhorse_daily/run.py` as `ASK_URL`) |
 | Your trade ledger: each step you tick on the daily page, scored the next morning from your own fill | `trades.csv` in the private repository `second-formation/wildhorse-ledger`. The page reads and writes it with a key pasted once on each device. The jobs score it with the `LEDGER_TOKEN` secret (`wildhorse_daily/ledger.py`) |
-| Your results: balance, progress against the prop firm rules, every day and every trade, readable on any device without a key | `docs/ledger.html` and `docs/ledger.json`, published at `https://second-formation.github.io/wildhorse-daily/ledger.html` (`wildhorse_daily/ledger_page.py`) |
+| Your results: progress against the prop firm rules, every day and every trade. Any device reads them without a key, in percent of the starting balance and in R. A device with the ledger key also shows the balance and the dollars | `docs/ledger.html` and `docs/ledger.json`, published at `https://second-formation.github.io/wildhorse-daily/ledger.html` (`wildhorse_daily/ledger_page.py`) |
 | Today's plays | This page, the block above |
 | The same as a web page | `docs/index.html` |
 | The same as data | `today.json` |
@@ -62,7 +66,7 @@ Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 wit
 1. **Download.** `scripts/download.sh` fetches the last 420 days of 15 minute bid and ask prices with dukascopy-node.
 2. **Score.** Every finished session that is not yet in `history/` is scored: all seven plays, with a stop of 1 day ATR and a close at 16:00 New York.
 3. **Refit.** On the first run of a month the three tables are refit from all earlier days in `history/`.
-4. **Call.** For each index, yesterday's fade and follow give the state, and the table gives today's play.
+4. **Call.** For each index, yesterday's fade and follow give the state, and the table gives the play for the next full session. Weekends, exchange holidays and short sessions are skipped.
 5. **Publish.** The block above, the web page, `today.json` and the call log are updated and saved to the repository.
 
 The job runs at 11:17 UTC and again at 12:47 UTC, Monday to Friday, and once more at 21:37 UTC after the close to score the day's ledger. That is before the 09:30 New York open in winter and in summer. It can also be started by hand from the Actions tab.

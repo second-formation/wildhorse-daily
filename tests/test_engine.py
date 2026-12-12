@@ -160,6 +160,79 @@ class DailyPage(unittest.TestCase):
         self.assertIn("It is not a forecast", page)
 
 
+class Calendar(unittest.TestCase):
+    def test_kinds(self):
+        from wildhorse_daily import market_calendar as C
+        self.assertEqual(C.kind(date(2026, 12, 12)), "weekend")
+        self.assertEqual(C.kind(date(2026, 12, 14)), "full")
+        self.assertEqual(C.kind(date(2026, 12, 24)), "short")
+        self.assertEqual(C.kind(date(2026, 12, 25)), "holiday")
+        self.assertEqual(C.name(date(2026, 12, 25)), "Christmas Day")
+        self.assertEqual(C.kind(date(2027, 1, 1)), "holiday")
+        self.assertEqual(C.kind(date(2028, 1, 3)), "full")              # no New Year holiday is observed in 2028
+        self.assertEqual(C.next_full(date(2026, 12, 23)), date(2026, 12, 28))
+        self.assertEqual(C.last_full_on_or_before(date(2026, 12, 27)), date(2026, 12, 23))
+        for iso in list(C.HOLIDAYS) + list(C.SHORT):
+            self.assertLess(date.fromisoformat(iso).weekday(), 5, iso)   # every closure in the list is a weekday
+        page = C.for_page(date(2026, 12, 14))
+        self.assertIn("2026-12-25", page["holidays"])
+        self.assertIn("2026-11-27", page["short"])
+        self.assertNotIn("2026-09-07", page["holidays"])
+
+    def test_the_session_the_plays_are_for(self):
+        from wildhorse_daily import run as R
+        ny = lambda y, m, d, hh, mm: datetime(y, m, d, hh, mm, tzinfo=timezone.utc) + timedelta(hours=5)      # winter time
+        self.assertEqual(R.target_day(ny(2026, 12, 14, 6, 17)), date(2026, 12, 14))      # a full session, before the close
+        self.assertEqual(R.target_day(ny(2026, 12, 14, 16, 37)), date(2026, 12, 15))     # after the close
+        self.assertEqual(R.target_day(ny(2026, 12, 12, 10, 0)), date(2026, 12, 14))      # a Saturday
+        self.assertEqual(R.target_day(ny(2026, 12, 23, 16, 37)), date(2026, 12, 28))     # the next two days are a short session and a holiday
+        self.assertEqual(R.target_day(ny(2026, 12, 24, 6, 17)), date(2026, 12, 28))      # short session: no trade today
+        self.assertEqual(R.target_day(ny(2026, 12, 25, 6, 17)), date(2026, 12, 28))      # holiday
+        self.assertEqual(R.target_day(ny(2026, 12, 31, 16, 37)), date(2027, 1, 4))       # New Year's Day is a Friday
+        self.assertEqual(R.target_day(ny(2026, 11, 27, 6, 17)), date(2026, 11, 30))      # the day after Thanksgiving is short
+
+
+class PageParts(unittest.TestCase):
+    def test_table_changes_and_forward_record(self):
+        import json, tempfile, shutil
+        from wildhorse_daily import run as R
+        cfg = json.load(open(os.path.join(ROOT, "config.json")))
+        tc = R.table_changes(ROOT, cfg, date(2026, 12, 14))
+        self.assertEqual((tc["month"], tc["previous_month"]), ("December 2026", "November"))
+        now_t = {name: E.fit_tables(history(name), date(2026, 12, 1))[0] for name in cfg["indexes"]}
+        was_t = {name: E.fit_tables(history(name), date(2026, 11, 1))[0] for name in cfg["indexes"]}
+        want = sum(1 for name in cfg["indexes"] for st in range(6) if now_t[name].get(st) != was_t[name].get(st))
+        self.assertEqual(len(tc["changes"]), want)
+        for x in tc["changes"]:
+            self.assertEqual(x["now"], E.PLAY_NAME.get(now_t[x["index"]].get(x["state"]), "No trade"))
+        self.assertEqual(R.table_changes(ROOT, cfg, date(2027, 1, 4))["previous_month"], "December")
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "log"))
+            with open(os.path.join(d, "log", "calls.csv"), "w") as f:
+                f.write("date,index,state,play,stop_points,result\n2026-12-11,US500,0,P6,1,0.5\n2026-12-11,US30,1,P1,1,-0.2\n2026-12-14,US500,4,P3,1,no trade\n"
+                        "2026-12-14,NAS100,0,P2,1,1.0\n2026-12-15,US500,4,P3,1,\n")
+            fw = R.forward_record(d)
+        self.assertEqual((fw["calls"], fw["wins"], fw["total_R"], fw["first"], fw["last"]), (3, 2, 1.3, "2026-12-11", "2026-12-14"))
+        self.assertEqual(fw["points"], [["2026-12-10", 0.0], ["2026-12-11", 0.3], ["2026-12-14", 1.3]])
+
+    def test_day_lock_is_on_the_page(self):
+        import json, tempfile
+        from wildhorse_daily import run as R
+        o = json.load(open(os.path.join(ROOT, "today.json")))
+        cfg = json.load(open(os.path.join(ROOT, "config.json")))
+        R.add_derived(o, ROOT, cfg)
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            R.write_build_stamp(o, os.path.join(d, "docs", "build.json"))
+            page = open(out).read()
+            stamp = json.load(open(os.path.join(d, "docs", "build.json")))
+        self.assertEqual(stamp, dict(date=o["date"], stamp=o["generated_utc"]))
+        for piece in ("id='daybar'", "Remove this trade from the ledger?", "Mark this step done?", "Preview for ", "has not been built", "id='backtest'", 'id="record" open', "build.json"):
+            self.assertIn(piece, page, piece)
+        self.assertNotIn("<details class='fold curve' id='backtest' open", page)
+
+
 class Evaluation(unittest.TestCase):
     def test_one_evaluation(self):
         from datetime import date, timedelta
