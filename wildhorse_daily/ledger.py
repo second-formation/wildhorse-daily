@@ -1,0 +1,161 @@
+"""The private trade ledger: scores the trades the reader ticked on the daily page.
+
+The daily page writes one row to trades.csv in the private ledger repository for each step the reader ticks.
+Each morning the job clones that repository, scores every finished session that has no result yet, and pushes it back.
+A trade is scored from the reader's own fill price, side, lots and stop, on the same 15 minute bid and ask prices the
+engine uses: a buy is stopped when the bid low reaches the stop, a sell when the ask high reaches it, and anything
+not stopped closes at 16:00 (a buy at the bid, a sell at the ask).
+
+Nothing from the ledger is printed in detail, because the Actions log of the public repository can be read by anyone.
+"""
+import argparse
+import csv
+import json
+import os
+import sys
+from datetime import date, datetime, timedelta, timezone
+
+from . import engine as E
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FIELDS = ["date", "index", "label", "play", "side", "lots", "fill", "stop_points", "dollars_per_point_1lot", "ticked_ny",
+          "status", "fill_source", "entry", "exit", "exit_reason", "points", "dollars", "R", "scored_utc"]
+SLOT = {"P1": E.S0930, "P2": E.S0930, "P5": E.S0930, "P6": E.S0930, "P3": E.S1000, "P4": E.S1000}
+
+
+def num(x):
+    try:
+        v = float(str(x).replace(",", "").replace("$", "").strip())
+        return v if v == v else None
+    except (TypeError, ValueError):
+        return None
+
+
+def read(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, newline="") as f:
+        return [dict(r) for r in csv.DictReader(f)]
+
+
+def write(path, rows):
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: r.get(k, "") for k in FIELDS})
+
+
+def entry_slot(ix, day, row):
+    """The 15 minute slot the trade was entered at. Fade the first stretch uses the stretch the engine found,
+    or the time the reader ticked the step when the engine found none."""
+    if row["play"] in SLOT:
+        return SLOT[row["play"]]
+    if row["play"] == "P7":
+        if day in ix.stretch:
+            return ix.stretch[day]
+        t = (row.get("ticked_ny") or "").strip()
+        if len(t) >= 4 and ":" in t:
+            hh, mm = t.split(":")[:2]
+            s = (int(hh) * 60 + int(mm) - 480) // 15
+            return min(max(s, 7), 28)
+    return None
+
+
+def score(ix, day, row):
+    """Fills the result fields of one row. Returns True when the row was scored."""
+    g = ix.grid.get(day)
+    s = entry_slot(ix, day, row)
+    d = 1 if row.get("side") == "buy" else -1 if row.get("side") == "sell" else 0
+    if not g or s is None or d == 0 or s not in g or E.S1600 not in g or g[s][3] is None or g[E.S1600][3] is None:
+        row["status"] = "no data" if g else "no session"
+        return False
+    stop_pts = num(row.get("stop_points")) or ix.atr_prev.get(day)
+    if not stop_pts:
+        row["status"] = "no data"
+        return False
+    fill = num(row.get("fill"))
+    if fill is None:
+        fill = g[s][0] + g[s][3] if d > 0 else g[s][0]
+        row["fill_source"] = "model"
+    else:
+        row["fill_source"] = "typed"
+    stop = fill - d * stop_pts
+    exit_px, reason, last_sp = None, "16:00 close", None
+    for k in range(0, 33):
+        if k in g and g[k][3] is not None:
+            last_sp = g[k][3]
+        if k <= s or k not in g:
+            continue
+        c, h, l, sp, _ = g[k]
+        if d > 0 and l <= stop:
+            exit_px, reason = stop, "stop"
+            break
+        if d < 0 and h + (last_sp or 0.0) >= stop:
+            exit_px, reason = stop, "stop"
+            break
+    if exit_px is None:
+        exit_px = g[E.S1600][0] if d > 0 else g[E.S1600][0] + g[E.S1600][3]
+    pts = d * (exit_px - fill)
+    lots = num(row.get("lots")) or 0.0
+    pv = num(row.get("dollars_per_point_1lot")) or 1.0
+    row.update(status="scored", entry=f"{fill:.2f}", exit=f"{exit_px:.2f}", exit_reason=reason, points=f"{pts:.2f}",
+               dollars=f"{pts * pv * lots:.2f}", R=f"{pts / stop_pts:.4f}",
+               scored_utc=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"))
+    return True
+
+
+def score_ledger(rows, idx, today):
+    """Scores every trade row of a finished session that has no result yet. idx: index name to engine.Index."""
+    counts = dict(scored=0, waiting=0, no_data=0)
+    for row in rows:
+        if row.get("index") == "CLOSE":
+            row["status"] = "step"
+            continue
+        if row.get("status") == "scored":
+            continue
+        try:
+            day = date.fromisoformat(row["date"])
+        except (KeyError, ValueError):
+            continue
+        ix = idx.get(row.get("index"))
+        if ix is None or day >= today:
+            counts["waiting"] += 1
+            continue
+        last = ix.dates[-1] if ix.dates else None
+        if day not in ix.grid and (last is None or day > last):
+            counts["waiting"] += 1
+            continue
+        if score(ix, day, row):
+            counts["scored"] += 1
+        else:
+            counts["no_data"] += 1
+    rows.sort(key=lambda r: (r.get("date", ""), r.get("ticked_ny", ""), r.get("index", "")))
+    return counts
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--ledger", required=True, help="path of trades.csv in the clone of the private ledger repository")
+    ap.add_argument("--root", default=HERE)
+    a = ap.parse_args(argv)
+    rows = read(a.ledger)
+    if not rows:
+        print("Ledger: no trades yet.")
+        return 0
+    cfg = json.load(open(os.path.join(a.root, "config.json")))
+    idx = {}
+    for name, c in cfg["indexes"].items():
+        bid = E.read_bars(os.path.join(a.data, f"{name}_M15_bid.csv"))
+        ask = E.read_bars(os.path.join(a.data, f"{name}_M15_ask.csv"))
+        idx[name] = E.Index(name, bid, ask, c.get("spread"))
+    today = E.to_ny(datetime.now(timezone.utc)).date()
+    counts = score_ledger(rows, idx, today)
+    write(a.ledger, rows)
+    print(f"Ledger: {counts['scored']} trades scored, {counts['waiting']} waiting, {counts['no_data']} without prices.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

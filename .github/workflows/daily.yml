@@ -53,6 +53,26 @@ jobs:
             git commit -m "Wild Horse plays for $(date -u +%F)"
             git push
           fi
+      # The private ledger: the trades ticked on the daily page, kept in a private repository.
+      # It runs only when the LEDGER_TOKEN secret is set. Its log prints counts only, because this repository's logs are public.
+      - name: Score the private ledger
+        continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+          LEDGER_REPO: second-formation/wildhorse-ledger
+        run: |
+          if [ -z "$LEDGER_TOKEN" ]; then echo "Ledger: no LEDGER_TOKEN secret, skipped."; exit 0; fi
+          git clone --quiet --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ../ledger
+          if [ ! -f ../ledger/trades.csv ]; then echo "Ledger: no trades yet."; exit 0; fi
+          python -m wildhorse_daily.ledger --data data --ledger ../ledger/trades.csv
+          cd ../ledger
+          git config user.name "wildhorse-daily"
+          git config user.email "wildhorse-daily@users.noreply.github.com"
+          git add trades.csv
+          if ! git diff --cached --quiet; then
+            git commit --quiet -m "Score trades $(date -u +%F)"
+            git push --quiet
+          fi
       - name: Show today's plays
         run: python -c "import json; o=json.load(open('today.json')); print(o['date']); [print(c['label'], '|', c['play_name'], '|', c.get('stop_points')) for c in o['calls']]; print('problems:', o['problems'])" >> "$GITHUB_STEP_SUMMARY"
       - name: See whether the public page is switched on

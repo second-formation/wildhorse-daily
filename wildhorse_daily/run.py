@@ -21,6 +21,7 @@ from . import guide_page
 from . import eval_page
 from . import mood
 
+LEDGER_REPO = "second-formation/wildhorse-ledger"   # the private trade ledger, read and written by the page with the reader's key
 ASK_URL = "https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T"      # the question page, a Claude artifact
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -345,11 +346,271 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a em { color:var(--accent); }
 .sched li { display:flex; align-items:flex-start; gap:12px; } .sched li > a, .sched li > .row { flex:1 1 auto; min-width:0; }
 .sched input.done { flex:0 0 auto; width:26px; height:26px; margin:11px 0 0; padding:0; accent-color:var(--accent); cursor:pointer; }
-.sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; } .card.is-done { opacity:.5; align-self:start; padding-bottom:12px; } .card.is-done > *:not(.when):not(h2):not(.play) { display:none; } .card.is-done .play { margin:0; text-decoration:line-through; } .card.is-done::after { content:'Done. Untick it in the list above to open it again.'; display:block; margin-top:6px; color:var(--soft); font-size:.85rem; }
+.sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; } .card.is-done { opacity:.5; align-self:start; padding-bottom:12px; } .card.is-done > *:not(.when):not(h2):not(.play):not(.ticket) { display:none; } .card.is-done > .ticket { border-top:0; margin-top:8px; padding-top:0; } .card.is-done .ticket > *:not(.tk-row-fill) { display:none; } .card.is-done .play { margin:0; text-decoration:line-through; } .card.is-done::after { content:'Done. Untick it in the list above to open it again.'; display:block; margin-top:6px; color:var(--soft); font-size:.85rem; }
+.ledger-conn { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
+.ledger-conn summary { cursor:pointer; font-weight:700; } .ledger-conn summary span { font-weight:400; color:var(--soft); }
+.ledger-conn label { font-size:.78rem; color:var(--soft); display:block; margin-top:10px; } .lg-row { display:flex; gap:8px; } .lg-row input { flex:1 1 auto; margin-top:0; }
+#lg-forget { margin-top:10px; }
+.ledger-panel { margin-top:18px; } .ledger-panel h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 6px; }
+.lg-day { font-weight:700; margin:0 0 4px; } .lg-list { list-style:none; margin:0; padding:0; } .lg-list li { border-top:1px solid var(--line); padding:8px 0; }
+.lg-list li:first-child { border-top:0; } .lg-list span { display:block; } .lg-res { font-weight:600; } .lg-list li.win .lg-res { color:var(--accent); }
+.lg-total { font-weight:700; margin:6px 0 10px; } .lg-table { margin-top:6px; } .lg-table td, .lg-table th { font-variant-numeric:tabular-nums; white-space:nowrap; } .lg-table tbody th { font-weight:600; } .lg-table td, .lg-table th { padding:6px 4px; font-size:.86rem; } .lg-table td:nth-child(n+4) { text-align:right; } .lg-table thead th:nth-child(n+4) { text-align:right; }
 .mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
 .mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
 .about { margin-top:14px; max-width:640px; } .about summary { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border:1.5px solid var(--accent); border-radius:12px; color:var(--accent); font-weight:700; cursor:pointer; list-style:none; } .about summary::-webkit-details-marker { display:none; } .about summary::after { content:'+'; font-size:1.2rem; line-height:1; } .about[open] summary::after { content:'\\2212'; } .about summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; } .about p { margin:10px 0 0; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:12px 16px; color:var(--ink); }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
+"""
+
+LEDGER_JS = """
+(function () {
+  var data = JSON.parse(document.getElementById('wh-data').textContent);
+  var REPO = data.ledger_repo, KEYNAME = 'wildhorse-ledger-key';
+  var API = 'https://api.github.com/repos/' + REPO;
+  var FIELDS = ['date', 'index', 'label', 'play', 'side', 'lots', 'fill', 'stop_points', 'dollars_per_point_1lot', 'ticked_ny',
+                'status', 'fill_source', 'entry', 'exit', 'exit_reason', 'points', 'dollars', 'R', 'scored_utc'];
+  function $(id) { return document.getElementById(id); }
+  var conn = $('ledger-conn'), panel = $('ledger-panel');
+  if (!conn || !panel || !REPO) return;
+  var stateEl = $('lg-state'), statusEl = $('lg-status'), form = $('lg-form'), keyIn = $('lg-key'), forget = $('lg-forget'), help = $('lg-help');
+  var key = '';
+  try { key = localStorage.getItem(KEYNAME) || ''; } catch (err) {}
+  var rowsCache = null, queue = Promise.resolve(), timers = {};
+
+  function say(t) { statusEl.textContent = t; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function nyNow() {
+    try { return new Intl.DateTimeFormat('en-GB', {timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false}).format(new Date()); }
+    catch (err) { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  }
+  function clean(v) { var x = parseFloat(String(v || '').replace(/[,$ ]/g, '')); return isFinite(x) && x > 0 ? String(x) : ''; }
+  function fmt(v, d) { return Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); }
+  function money(v) { return (v < 0 ? '\\u2212$' : '$') + fmt(Math.abs(v), 2); }
+  function signedR(v) { return (v < 0 ? '\\u2212' : '') + fmt(Math.abs(v), 2) + 'R'; }
+
+  // CSV with quotes, enough for this ledger
+  function parse(text) {
+    var out = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\\n' || ch === '\\r') { if (ch === '\\r' && text[i + 1] === '\\n') i++; row.push(cell); out.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); out.push(row); }
+    out = out.filter(function (r) { return r.length > 1 || r[0] !== ''; });
+    if (!out.length) return [];
+    var head = out[0];
+    return out.slice(1).map(function (r) { var o = {}; head.forEach(function (h, j) { o[h] = r[j] || ''; }); return o; });
+  }
+  function cellOut(v) { v = v == null ? '' : String(v); return /[",\\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function toText(rows) {
+    return [FIELDS.join(',')].concat(rows.map(function (r) { return FIELDS.map(function (f) { return cellOut(r[f]); }).join(','); })).join('\\n') + '\\n';
+  }
+  function dec(b64) { var bin = atob(b64.replace(/\\s/g, '')), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+  function enc(text) { var u = new TextEncoder().encode(text), bin = ''; for (var i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]); return btoa(bin); }
+
+  function call(path, method, body) {
+    return fetch(API + path, {method: method || 'GET', cache: 'no-store',
+      headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined});
+  }
+  function failWith(res) {
+    var e = new Error('http ' + res.status); e.status = res.status;
+    if (res.status === 401) e.words = 'GitHub did not accept the ledger key. It may have expired. Paste a new key.';
+    else if (res.status === 403) e.words = 'The ledger key cannot write to the ledger. Give it Contents read and write on ' + REPO + '.';
+    else if (res.status === 404) e.words = 'The ledger key cannot see ' + REPO + '. Check that the repository exists and the key has access to it.';
+    else e.words = 'GitHub answered with error ' + res.status + '. Try again in a minute.';
+    return e;
+  }
+  function load() {
+    return call('/contents/trades.csv').then(function (res) {
+      if (res.status === 404) {
+        return call('').then(function (r2) { if (!r2.ok) throw failWith(r2); return {rows: [], sha: null}; });
+      }
+      if (!res.ok) throw failWith(res);
+      return res.json().then(function (j) { return {rows: parse(dec(j.content || '')), sha: j.sha}; });
+    });
+  }
+  function save(rows, sha, msg) {
+    var body = {message: msg, content: enc(toText(rows))};
+    if (sha) body.sha = sha;
+    return call('/contents/trades.csv', 'PUT', body).then(function (res) {
+      if (res.status === 409 || res.status === 422) { var e = new Error('conflict'); e.conflict = true; throw e; }
+      if (!res.ok) throw failWith(res);
+    });
+  }
+  function report(err) {
+    say(err && err.words ? err.words : 'Could not reach GitHub. The tick is kept on this device only. Check the connection and tick it again.');
+    if (err && (err.status === 401 || err.status === 404)) showForm(true);
+  }
+  function mutate(fn, msg) {
+    function attempt(n) {
+      return load().then(function (cur) {
+        fn(cur.rows);
+        return save(cur.rows, cur.sha, msg).then(function () { rowsCache = cur.rows; render(); say('Saved to your ledger at ' + nyNow() + ' New York time.'); });
+      }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); report(err); });
+    }
+    queue = queue.then(function () { say('Saving to your ledger.'); return attempt(0); });
+    return queue;
+  }
+  function find(rows, id) {
+    var ix = id === 'close' ? 'CLOSE' : id;
+    for (var i = 0; i < rows.length; i++) if (rows[i].date === data.date && rows[i].index === ix) return i;
+    return -1;
+  }
+  function rowFor(id) {
+    if (id === 'close') return {date: data.date, index: 'CLOSE', label: 'All three', play: 'close', ticked_ny: nyNow()};
+    var t = document.querySelector('.ticket[data-index="' + id + '"]');
+    var card = $('card-' + id);
+    if (!t) return {date: data.date, index: id, label: card ? (card.querySelector('h2') || {}).textContent || id : id, play: '', ticked_ny: nyNow()};
+    var pv = $('acct-pv-' + id), fill = t.querySelector('.tk-fill');
+    return {date: data.date, index: id, label: t.dataset.label, play: t.dataset.play || '', side: t._side || '',
+            lots: (t._lots !== null && t._lots !== undefined) ? Number(t._lots).toFixed(2) : '', fill: clean(fill ? fill.value : ''),
+            stop_points: t.dataset.stop || '', dollars_per_point_1lot: clean(pv ? pv.value : ''), ticked_ny: nyNow()};
+  }
+  function upsert(rows, row) {
+    var i = find(rows, row.index === 'CLOSE' ? 'close' : row.index);
+    if (i < 0) { rows.push(row); return; }
+    if (rows[i].status === 'scored') return;
+    row.ticked_ny = rows[i].ticked_ny || row.ticked_ny;
+    rows[i] = row;
+  }
+  function remove(rows, id) { var i = find(rows, id); if (i >= 0 && rows[i].status !== 'scored') rows.splice(i, 1); }
+
+  var lis = Array.prototype.slice.call(document.querySelectorAll('.sched li[data-step]'));
+  function boxOf(id) { for (var i = 0; i < lis.length; i++) if (lis[i].getAttribute('data-step') === id) return lis[i].querySelector('input.done'); return null; }
+  lis.forEach(function (li) {
+    var id = li.getAttribute('data-step'), box = li.querySelector('input.done');
+    box.addEventListener('change', function () {
+      if (!key) return;
+      if (box.checked) { var r = rowFor(id); mutate(function (rows) { upsert(rows, r); }, 'Tick ' + id + ' ' + data.date); }
+      else mutate(function (rows) { remove(rows, id); }, 'Untick ' + id + ' ' + data.date);
+    });
+  });
+  // a ticked trade follows later changes to its ticket: the fill, the side, the account numbers
+  function later(id) {
+    if (!key) return;
+    var box = boxOf(id);
+    if (!box || !box.checked) return;
+    clearTimeout(timers[id]);
+    timers[id] = setTimeout(function () { var r = rowFor(id); mutate(function (rows) { upsert(rows, r); }, 'Update ' + id + ' ' + data.date); }, 1500);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.ticket'), function (t) {
+    var id = t.dataset.index;
+    Array.prototype.forEach.call(t.querySelectorAll('.tk-fill, .tk-a, .tk-b'), function (el) { el.addEventListener('input', function () { later(id); }); });
+    Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (b) { b.addEventListener('click', function () { later(id); }); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.acct input'), function (el) {
+    el.addEventListener('input', function () { Array.prototype.forEach.call(document.querySelectorAll('.ticket'), function (t) { later(t.dataset.index); }); });
+  });
+
+  function dayWords(iso) {
+    var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return d.toLocaleDateString('en-US', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC'});
+  }
+  function weekStart(iso) {
+    var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])), wd = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - wd);
+    return d.toISOString().slice(0, 10);
+  }
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
+  function render() {
+    panel.textContent = '';
+    if (!key || !rowsCache) { panel.hidden = true; return; }
+    panel.hidden = false;
+    var trades = rowsCache.filter(function (r) { return r.index !== 'CLOSE' && r.play; });
+    panel.appendChild(el('h3', null, 'Your ledger'));
+    var before = trades.filter(function (r) { return r.date < data.date; });
+    if (!before.length) {
+      panel.appendChild(el('p', 'note', 'Connected. Tick a step after you place the trade and it is saved to your ledger. Its result shows here the next morning.'));
+    } else {
+      var last = before.reduce(function (m, r) { return r.date > m ? r.date : m; }, '');
+      var day = before.filter(function (r) { return r.date === last; });
+      panel.appendChild(el('p', 'lg-day', 'Your trades on ' + dayWords(last)));
+      var ul = el('ul', 'lg-list'), tot = 0, totR = 0, done = 0;
+      day.forEach(function (r) {
+        var li = el('li');
+        li.appendChild(el('b', null, r.label + ': ' + (data.play_names[r.play] || r.play)));
+        var side = r.side === 'buy' ? 'Bought' : r.side === 'sell' ? 'Sold' : 'Side not recorded,';
+        var how = side + (r.lots ? ' ' + fmt(r.lots, 2) + ' lots' : '');
+        var entry = r.entry || r.fill;
+        if (entry) how += ' at ' + fmt(entry, 1) + (r.fill_source === 'model' ? ', the page price, because no fill was typed' : '');
+        li.appendChild(el('span', null, how + '.'));
+        var res;
+        if (r.status === 'scored') {
+          var dv = parseFloat(r.dollars), rv = parseFloat(r.R);
+          tot += dv; totR += rv; done++;
+          res = (r.exit_reason === 'stop' ? 'Stopped out at ' : 'Closed at 16:00 at ') + fmt(r.exit, 1) + ': ' + (dv >= 0 ? 'a gain of ' : 'a loss of ') + money(Math.abs(dv)) + ', ' + signedR(rv) + '.';
+          li.className = dv >= 0 ? 'win' : 'loss';
+        } else if (r.status === 'no data' || r.status === 'no session') {
+          res = 'Not scored: the price files have no usable prices for this session.';
+        } else {
+          res = 'Not scored yet. The morning job scores it before the open.';
+        }
+        li.appendChild(el('span', 'lg-res', res));
+        ul.appendChild(li);
+      });
+      panel.appendChild(ul);
+      if (done) panel.appendChild(el('p', 'lg-total', 'Day total: ' + money(tot) + ', ' + signedR(totR) + ', from ' + done + (done === 1 ? ' trade.' : ' trades.')));
+    }
+    var scored = trades.filter(function (r) { return r.status === 'scored'; });
+    if (scored.length) {
+      var wk = weekStart(data.date), mo = data.date.slice(0, 7);
+      var groups = [['This week', function (r) { return r.date >= wk; }], ['This month', function (r) { return r.date.slice(0, 7) === mo; }], ['All time', function () { return true; }]];
+      var tb = el('table', 'lg-table'), head = el('tr');
+      ['', 'Trades', 'Won', 'Dollars', 'R'].forEach(function (h) { head.appendChild(el('th', null, h)); });
+      var thead = el('thead'); thead.appendChild(head); tb.appendChild(thead);
+      var body = el('tbody');
+      groups.forEach(function (g) {
+        var s = scored.filter(g[1]), dv = 0, rv = 0, w = 0;
+        s.forEach(function (r) { dv += parseFloat(r.dollars); rv += parseFloat(r.R); if (parseFloat(r.dollars) > 0) w++; });
+        var tr = el('tr');
+        [g[0], String(s.length), String(w), money(dv), signedR(rv)].forEach(function (v, j) { tr.appendChild(el(j ? 'td' : 'th', null, v)); });
+        body.appendChild(tr);
+      });
+      tb.appendChild(body);
+      panel.appendChild(tb);
+    }
+    var a = el('a', 'lg-link', 'Open the full ledger on GitHub');
+    a.href = 'https://github.com/' + REPO + '/blob/main/trades.csv'; a.target = '_blank'; a.rel = 'noopener';
+    var p = el('p', 'note'); p.appendChild(a); panel.appendChild(p);
+  }
+
+  function showForm(on) {
+    form.hidden = !on; forget.hidden = on;
+    stateEl.textContent = on ? 'not connected on this device' : 'connected';
+    help.textContent = on ? 'Paste your ledger key once and this device remembers it. Ticks are then saved to your private ledger, and your results show at the top of this page.'
+                          : 'This device saves your ticks to your private ledger. Type your fill price in the order ticket when you are filled, then tick the step. A ticked card keeps its fill box, so you can still correct the fill.';
+  }
+  function start() {
+    showForm(false);
+    say('Reading your ledger.');
+    return load().then(function (cur) {
+      rowsCache = cur.rows;
+      lis.forEach(function (li) {
+        var id = li.getAttribute('data-step'), on = find(cur.rows, id) >= 0;
+        if (window.whDone) window.whDone.set(id, on);
+      });
+      render();
+      say('Ledger read at ' + nyNow() + ' New York time.');
+    }).catch(function (err) { report(err); });
+  }
+  $('lg-save').addEventListener('click', function () {
+    var v = (keyIn.value || '').trim();
+    if (!v) { say('Paste the key first.'); return; }
+    key = v; keyIn.value = '';
+    try { localStorage.setItem(KEYNAME, key); } catch (err) {}
+    start();
+  });
+  forget.addEventListener('click', function () {
+    key = ''; rowsCache = null;
+    try { localStorage.removeItem(KEYNAME); } catch (err) {}
+    showForm(true); render(); say('The key was removed from this device.');
+  });
+  if (key) start(); else showForm(true);
+})();
 """
 
 DONE_JS = """
@@ -358,7 +619,7 @@ DONE_JS = """
   var KEY = 'wildhorse-done-' + data.date;
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { return {}; } }
   function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {} }
-  var done = load();
+  var done = load(), setters = {};
   try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0 && k !== KEY) localStorage.removeItem(k); } } catch (err) {}
   Array.prototype.forEach.call(document.querySelectorAll('.sched li[data-step]'), function (li) {
     var box = li.querySelector('input.done'), id = li.getAttribute('data-step');
@@ -366,7 +627,9 @@ DONE_JS = """
     function show() { li.classList.toggle('is-done', box.checked); if (card) card.classList.toggle('is-done', box.checked); }
     box.checked = !!done[id]; show();
     box.addEventListener('change', function () { done[id] = box.checked; save(done); show(); });
+    setters[id] = function (on) { box.checked = !!on; done[id] = !!on; save(done); show(); };
   });
+  window.whDone = { set: function (id, on) { if (setters[id]) setters[id](on); } };
 })();
 """
 
@@ -505,7 +768,7 @@ def write_page(o, path):
                       f"data-play='{e(c['play'])}' data-ref='{ref if ref is not None else ''}'>"
                       f"<h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter {tm}<span class='tk-local'></span>. Market order.</p>{ask}"
                       f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
-                      f"<div class='tk-row'><label for='fill-{ix}'>Your fill price</label><input id='fill-{ix}' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
+                      f"<div class='tk-row tk-row-fill'><label for='fill-{ix}'>Your fill price</label><input id='fill-{ix}' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
                       f"<div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
                       f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
         after = ""
@@ -555,7 +818,7 @@ def write_page(o, path):
                      "<p class='mood-note'>The mood looks back at the last five sessions. It is not a forecast. "
                      "In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>")
     day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
-    scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"])) + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS + "</script>"
+    scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"], ledger_repo=LEDGER_REPO, play_names=E.PLAY_NAME)) + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS + "</script><script>" + LEDGER_JS + "</script>"
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
@@ -587,8 +850,14 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {mood_html}
 <nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></header>
 {warn}
+<section class='ledger-panel card' id='ledger-panel' aria-live='polite' hidden></section>
 {sched}
 {acct}
+<details class='ledger-conn' id='ledger-conn'><summary>Trade ledger: <span id='lg-state'>not connected on this device</span></summary>
+<p class='note' id='lg-help'></p>
+<div id='lg-form'><label for='lg-key'>Ledger key</label><div class='lg-row'><input id='lg-key' type='password' autocomplete='off' autocapitalize='off' spellcheck='false'><button type='button' id='lg-save'>Connect</button></div></div>
+<button type='button' id='lg-forget' hidden>Remove the key from this device</button>
+<p class='note' id='lg-status' role='status'></p></details>
 <div class="grid">{''.join(cards)}</div>
 {curve}
 <section class="rules"><h3>Every day</h3>
