@@ -98,11 +98,12 @@ def run(data, root=HERE, target=None, now=None):
     cfg = json.load(open(os.path.join(root, "config.json")))
     now = now or datetime.now(timezone.utc)
     target = target or target_day(now)
-    problems, idx, hist = [], {}, {}
+    problems, idx, hist, last_px = [], {}, {}, {}
     for name, c in cfg["indexes"].items():
         bid = E.read_bars(os.path.join(data, f"{name}_M15_bid.csv"))
         ask = E.read_bars(os.path.join(data, f"{name}_M15_ask.csv"))
         ix = idx[name] = E.Index(name, bid, ask, c.get("spread"))
+        last_px[name] = bid[ix.last_bar][3] if ix.last_bar in bid else None
         h = hist[name] = load_history(os.path.join(root, "history", f"{name}.csv"))
         known = {r["date"]: r for r in h}
         bars_before = {d: n for n, d in enumerate(ix.daily_keys)}
@@ -168,6 +169,7 @@ def run(data, root=HERE, target=None, now=None):
                     instruction=instruction(play, last16), day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
                     dollars_per_point=round(risk_dollars / atr, 2) if atr else None, risk_dollars=round(risk_dollars, 0),
                     yesterday_close=round(last16, 1) if last16 is not None else None,
+                    last_price=round(last_px[name], 1) if last_px.get(name) is not None else None,
                     last_bar_new_york=E.to_ny(ix.last_bar + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M"))
         calls.append(call)
 
@@ -245,8 +247,9 @@ def md_block(o):
     lines = [f"## Plays for {d.strftime('%A')} {d.day} {d.strftime('%B %Y')}", ""]
     if o["problems"]:
         lines += ["**Check the data before trading:**", ""] + [f"1. {p}" for p in o["problems"]] + [""]
-    for c in o["calls"]:
-        lines += [f"### {c['label']}: {c['play_name']}", "", c["instruction"], ""]
+    for c in in_order(o["calls"]):
+        t = when_words(c.get("play")) if c.get("play") else ""
+        lines += [f"### {t + ' New York. ' if t else ''}{c['label']}: {c['play_name']}", "", c["instruction"], ""]
         if c.get("play") and c.get("stop_points"):
             lines += [f"**Stop:** {c['stop_points']:,.1f} points from the fill. **Size:** ${c['dollars_per_point']:,.2f} a point.", ""]
         if "state" in c:
@@ -273,6 +276,18 @@ def write_readme_block(o, path):
         open(path, "w").write(text)
 
 
+WHEN = {"P1": "09:30", "P2": "09:30", "P5": "09:30", "P6": "09:30", "P7": "09:45", "P3": "10:00", "P4": "10:00"}
+
+
+def in_order(calls):
+    """The calls in the order they are acted on: 09:30 plays, then the stretch watch from 09:45, then 10:00 plays, then no trade."""
+    return sorted(calls, key=lambda c: WHEN.get(c.get("play"), "99:99"))
+
+
+def when_words(play):
+    return "09:45 to 15:00" if play == "P7" else WHEN.get(play, "")
+
+
 TICKET_CSS = """
 .acct { margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px 12px; }
 .acct h3, .ticket h3, .curve h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 8px; }
@@ -284,7 +299,7 @@ input { width:100%; margin-top:3px; padding:8px 10px; font:inherit; color:var(--
 .tk-when { margin:0 0 8px; font-size:.92rem; } .tk-row { margin-bottom:8px; }
 .tk-sum { font-size:1.2rem; font-weight:700; margin:0 0 6px; } .tk-sum small { display:block; font-size:.95rem; font-weight:600; }
 .tk-two { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; } .tk-how { margin:0 0 8px; font-size:.9rem; color:var(--soft); }
-details.acct summary { cursor:pointer; } details.acct summary span { color:var(--soft); margin-left:8px; font-size:.9rem; } details.acct[open] summary { margin-bottom:10px; }
+
 .seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:3px; }
 button { font:inherit; padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
 .seg button[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:600; }
@@ -293,6 +308,15 @@ button:disabled { opacity:.35; cursor:default; }
 .tk-out span { display:block; font-size:.75rem; color:var(--soft); text-transform:uppercase; letter-spacing:.06em; } .tk-out b { font-variant-numeric: tabular-nums; }
 .tk-copy { width:100%; } .tk-copied { display:block; font-size:.8rem; color:var(--soft); min-height:1.1em; margin-top:4px; }
 .curve { margin-top:22px; } .curve .chart { max-width: 660px; }
+.acct input { border:1.5px solid var(--soft); background:var(--card); font-weight:600; } .acct input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+.when { margin:0 0 8px; display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; } .when b { font-size:2rem; font-weight:800; line-height:1; letter-spacing:.01em; }
+.when span { color:var(--soft); font-size:.85rem; }
+.sched { margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px 8px; }
+.sched h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 6px; }
+.sched ol { list-style:none; margin:0; padding:0; } .sched li { border-top:1px solid var(--line); } .sched li:first-child { border-top:0; }
+.sched a, .sched .row { display:grid; grid-template-columns:minmax(74px, auto) minmax(84px, auto) 1fr; gap:4px 14px; align-items:baseline; padding:9px 0; color:var(--ink); text-decoration:none; }
+.sched b { font-size:1.35rem; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; } .sched span { color:var(--soft); } .sched em { font-style:normal; font-weight:600; }
+.sched a em { color:var(--accent); }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 """
 
@@ -335,6 +359,11 @@ TICKET_JS = """
     }
   });
   function flip(x) { return x === 'buy' ? 'sell' : x === 'sell' ? 'buy' : x; }
+  Array.prototype.forEach.call(document.querySelectorAll('.when-local'), function (el) {
+    if (!el.dataset.nytime) return;
+    var p = el.dataset.nytime.split(':'), d = nyTime(Number(p[0]), Number(p[1]));
+    if (d) { var local = pad(d.getHours()) + ':' + pad(d.getMinutes()); if (local !== el.dataset.nytime) el.textContent = local + ' on this device'; }
+  });
   function calc() {
     var b = num(bal), r = num(risk), keep = {bal: bal.value, risk: risk.value, pv: {}};
     var sumEl = document.getElementById('acct-sum');
@@ -374,7 +403,6 @@ TICKET_JS = """
     return s + 'Close at 16:00 New York.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.acct input, .tk-fill, .tk-a, .tk-b'), function (el) { el.addEventListener('input', calc); });
-  var box = document.getElementById('acct'); if (box && !(st.bal || st.risk || st.pv)) box.open = true;
   tickets.forEach(function (t) {
     Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (bt) {
       bt.addEventListener('click', function () { if (!bt.disabled) { t._side = bt.dataset.side; calc(); } });
@@ -394,7 +422,7 @@ def write_page(o, path):
     e = html.escape
     d = datetime.fromisoformat(o["date"])
     cards = []
-    for c in o["calls"]:
+    for c in in_order(o["calls"]):
         has = bool(c.get("play"))
         nums = ""
         if has and c.get("stop_points"):
@@ -426,18 +454,35 @@ def write_page(o, path):
                       f"<div class='tk-row'><label for='fill-{ix}'>Your fill price</label><input id='fill-{ix}' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
                       f"<div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
                       f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
-        why = (f"<p class='why'>Yesterday the fade {e(c['fade'])} and the follow {e(c['follow'])}. State: {e(c['state_name'])}.</p>" if "state" in c else "")
-        cards.append(f"<section class='card{'' if has else ' none'}'><h2>{e(c['label'])}</h2><p class='play'>{e(c['play_name'])}</p>"
+        after = ""
+        lp, yc, lb = c.get("last_price"), c.get("yesterday_close"), c.get("last_bar_new_york")
+        if lp is not None and yc is not None and lb and c.get("previous_session") and lb > c["previous_session"] + " 16:00":
+            diff = lp - yc
+            where = "level with" if abs(diff) < 0.05 else f"{abs(diff):,.1f} points {'above' if diff > 0 else 'below'}"
+            after = f" After hours: the last price in the data is {lp:,.1f} at {e(lb[11:])} New York on {e(lb[:10])}, {where} yesterday's 16:00 close of {yc:,.1f}."
+        why = (f"<p class='why'>Yesterday the fade {e(c['fade'])} and the follow {e(c['follow'])}. State: {e(c['state_name'])}.{after}</p>" if "state" in c else "")
+        wt = when_words(c.get("play")) if has else ""
+        badge = (f"<p class='when'><b>{wt}</b><span>New York{', at the first stretch' if c.get('play') == 'P7' else ''}</span>"
+                 f"<span class='when-local' data-nytime='{WHEN.get(c.get('play'), '')}'></span></p>" if wt else "")
+        cards.append(f"<section class='card{'' if has else ' none'}' id='card-{e(c['index'])}'>{badge}<h2>{e(c['label'])}</h2><p class='play'>{e(c['play_name'])}</p>"
                      f"<p class='do'>{e(c['instruction'])}</p>{nums}{ticket}{why}</section>")
     warn = ""
     if o["problems"]:
         warn = "<section class='warn'><h2>Check the data before trading</h2><ol>" + "".join(f"<li>{e(p)}</li>" for p in o["problems"]) + "</ol></section>"
     pv = "".join(f"<label>$ a point for 1 lot, {e(c['label'])}<input id='acct-pv-{e(c['index'])}' inputmode='decimal' autocomplete='off' value='1'></label>" for c in o["calls"])
-    acct = (f"<details class='acct' id='acct'><summary><b>Your account</b><span id='acct-sum'></span></summary><div class='acct-grid'>"
+    acct = (f"<section class='acct' id='acct'><h3>Your account. Tap a number to change it</h3><div class='acct-grid'>"
             f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
             f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
-            "<p class='note'>Set these once and this browser remembers them. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
-            "Each order ticket below turns them into a size in lots and a stop loss price. Size is rounded down, so the risk stays inside your number.</p></details>")
+            "<p class='note'>The order tickets below use these numbers at once, and this browser remembers them. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
+            "Size is rounded down, so the risk stays inside your number.</p></section>")
+    rows_s = ""
+    for c in in_order(o["calls"]):
+        if c.get("play"):
+            rows_s += (f"<li><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
+    quiet = [c["label"] for c in o["calls"] if not c.get("play")]
+    sched = ("<section class='sched'><h3>Today in order. New York time</h3><ol>" + rows_s
+             + "<li class='close'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
+             + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if rows_s else ""
     curve, scripts = "", ""
     cv = o.get("curve")
     if cv:
@@ -480,6 +525,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.</p>
 <nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a></nav></header>
 {warn}
+{sched}
 {acct}
 <div class="grid">{''.join(cards)}</div>
 {curve}

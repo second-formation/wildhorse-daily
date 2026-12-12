@@ -5,15 +5,7 @@ Every weekday morning this repository downloads the latest 15 minute prices for 
 <!-- TODAY:START -->
 ## Plays for Monday 14 December 2026
 
-### S&P 500: Follow the first half hour
-
-At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below.
-
-**Stop:** 143.3 points from the fill. **Size:** $6.98 a point.
-
-Yesterday the fade gained 0.19R and the follow lost 0.20R.
-
-### Nasdaq 100: Sell the open
+### 09:30 New York. Nasdaq 100: Sell the open
 
 At 09:30, sell.
 
@@ -21,7 +13,15 @@ At 09:30, sell.
 
 Yesterday the fade lost under 0.01R and the follow lost 0.40R.
 
-### Dow 30: Follow the first half hour
+### 10:00 New York. S&P 500: Follow the first half hour
+
+At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below.
+
+**Stop:** 143.3 points from the fill. **Size:** $6.98 a point.
+
+Yesterday the fade gained 0.19R and the follow lost 0.20R.
+
+### 10:00 New York. Dow 30: Follow the first half hour
 
 At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below.
 
