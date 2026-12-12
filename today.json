@@ -1,8 +1,8 @@
 {
  "date": "2026-12-14",
  "weekday": "Monday",
- "generated_utc": "2026-12-12 03:32",
- "generated_new_york": "2026-12-11 22:32",
+ "generated_utc": "2026-12-12 03:51",
+ "generated_new_york": "2026-12-11 22:51",
  "balance": 100000,
  "risk": 0.01,
  "tables_month": "2026-12",
@@ -1111,9 +1111,17 @@
   "sessions": 250,
   "trades": 739,
   "total_R": 11.58,
+  "last5_R": -0.0207,
   "first": "2025-12-11",
   "last": "2026-12-11",
   "start": 100000,
   "end": 111368
+ },
+ "mood": {
+  "level": 2,
+  "key": "steady",
+  "name": "Steady",
+  "last5_R": -0.02,
+  "text": "A flat five sessions. The rule came out flat over them."
  }
 }
