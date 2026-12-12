@@ -1,0 +1,196 @@
+"""The reader's own results: a summary of the scored trades in the private ledger, published as docs/ledger.json
+and the page docs/ledger.html. The daily page shows the last session and the progress from docs/ledger.json.
+
+The progress is measured against the same prop firm rules as the evaluation page: a 10% profit target and a 10%
+overall loss limit on the starting balance, and a 5% daily loss limit on the balance the day starts with.
+Standard library only.
+"""
+import html
+import json
+import os
+from datetime import date, timedelta
+
+from . import charts
+from . import engine as E
+
+TARGET, OVERALL, DAILY = 0.10, 0.10, 0.05
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def f(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def summarize(rows, start_balance, labels, now_ny):
+    """rows: the ledger rows. Returns the summary that the pages read."""
+    scored = [r for r in rows if r.get("status") == "scored" and r.get("index") != "CLOSE"]
+    pending = [r for r in rows if r.get("index") != "CLOSE" and r.get("play") and r.get("status") in ("", None)]
+    unscorable = [r for r in rows if r.get("index") != "CLOSE" and r.get("status") in ("no data", "no session")]
+    trades = [dict(date=r["date"], index=r["index"], label=r.get("label") or labels.get(r["index"], r["index"]), play=r.get("play", ""),
+                   play_name=E.PLAY_NAME.get(r.get("play", ""), r.get("play", "")), side=r.get("side", ""), lots=f(r.get("lots")),
+                   entry=f(r.get("entry")), exit=f(r.get("exit")), exit_reason=r.get("exit_reason", ""), fill_source=r.get("fill_source", ""),
+                   points=f(r.get("points")), dollars=round(f(r.get("dollars")), 2), R=round(f(r.get("R")), 4)) for r in scored]
+    trades.sort(key=lambda t: (t["date"], t["index"]))
+    days, bal, peak, max_dd, worst_daily_pct = [], start_balance, start_balance, 0.0, 0.0
+    for d in sorted({t["date"] for t in trades}):
+        ts = [t for t in trades if t["date"] == d]
+        dv = round(sum(t["dollars"] for t in ts), 2)
+        day_start = bal
+        bal = round(bal + dv, 2)
+        peak = max(peak, bal)
+        max_dd = max(max_dd, peak - bal)
+        if dv < 0 and day_start > 0:
+            worst_daily_pct = max(worst_daily_pct, -dv / day_start)
+        days.append(dict(date=d, trades=len(ts), wins=sum(1 for t in ts if t["dollars"] > 0), dollars=dv,
+                         R=round(sum(t["R"] for t in ts), 4), balance=bal))
+    streak, kind = 0, ""
+    for dd in reversed(days):
+        k = "green" if dd["dollars"] > 0 else "red" if dd["dollars"] < 0 else "flat"
+        if not kind:
+            kind = k
+        if k != kind:
+            break
+        streak += 1
+    months = {}
+    for t in trades:
+        m = months.setdefault(t["date"][:7], dict(month=t["date"][:7], trades=0, wins=0, dollars=0.0, R=0.0))
+        m["trades"] += 1; m["wins"] += t["dollars"] > 0; m["dollars"] = round(m["dollars"] + t["dollars"], 2); m["R"] = round(m["R"] + t["R"], 4)
+    by_index = {}
+    for t in trades:
+        m = by_index.setdefault(t["index"], dict(index=t["index"], label=t["label"], trades=0, wins=0, dollars=0.0, R=0.0))
+        m["trades"] += 1; m["wins"] += t["dollars"] > 0; m["dollars"] = round(m["dollars"] + t["dollars"], 2); m["R"] = round(m["R"] + t["R"], 4)
+    total = round(bal - start_balance, 2)
+    n = len(trades)
+    return dict(
+        updated_new_york=now_ny.strftime("%Y-%m-%d %H:%M"), start_balance=start_balance, balance=bal, total_dollars=total,
+        total_R=round(sum(t["R"] for t in trades), 4), trades=n, wins=sum(1 for t in trades if t["dollars"] > 0),
+        average_R=round(sum(t["R"] for t in trades) / n, 4) if n else None,
+        target=dict(pct=TARGET, dollars=round(start_balance * TARGET, 2), reached_pct=round(total / (start_balance * TARGET), 4) if start_balance else 0),
+        overall=dict(pct=OVERALL, floor=round(start_balance * (1 - OVERALL), 2), room=round(bal - start_balance * (1 - OVERALL), 2)),
+        daily=dict(pct=DAILY, worst_day_pct=round(worst_daily_pct, 4)),
+        max_drawdown=round(max_dd, 2), peak=round(peak, 2), streak=dict(days=streak, kind=kind or "none"),
+        best_day=max(days, key=lambda x: x["dollars"]) if days else None, worst_day=min(days, key=lambda x: x["dollars"]) if days else None,
+        days=days, months=sorted(months.values(), key=lambda m: m["month"]), by_index=sorted(by_index.values(), key=lambda m: m["index"]),
+        trades_list=trades, pending=[dict(date=r["date"], label=r.get("label") or r["index"], play_name=E.PLAY_NAME.get(r.get("play", ""), "")) for r in pending],
+        unscorable=len(unscorable))
+
+
+def e(x):
+    return html.escape(str(x), quote=True)
+
+
+def money(v, signed=False):
+    s = f"${abs(v):,.2f}"
+    if v < 0:
+        return "−" + s
+    return ("+" + s) if signed and v > 0 else s
+
+
+def rr(v):
+    return ("−" if v < 0 else "") + f"{abs(v):.2f}R"
+
+
+def long_date(iso):
+    d = date.fromisoformat(iso)
+    return f"{d.strftime('%A')} {d.day} {MONTHS[d.month - 1]}"
+
+
+def short(iso):
+    d = date.fromisoformat(iso)
+    return f"{d.strftime('%a')} {d.day} {MONTHS[d.month - 1][:3]}"
+
+
+def bar(frac, cls=""):
+    w = max(0.0, min(1.0, frac)) * 100
+    return f"<div class='bar {cls}' role='presentation'><span style='width:{w:.1f}%'></span></div>"
+
+
+def write_ledger_page(s, path):
+    tiles = (f"<div class='tiles'>"
+             f"<div><span>Balance</span><b>{money(s['balance'])}</b><small>started at {money(s['start_balance'])}</small></div>"
+             f"<div><span>Profit</span><b class='{'pos' if s['total_dollars'] >= 0 else 'neg'}'>{money(s['total_dollars'], True)}</b><small>{rr(s['total_R'])} in total</small></div>"
+             f"<div><span>Trades</span><b>{s['trades']}</b><small>{s['wins']} won" + (f", {s['wins'] / s['trades'] * 100:.0f}%" if s['trades'] else "") + "</small></div>"
+             f"<div><span>Average trade</span><b>{rr(s['average_R']) if s['average_R'] is not None else 'none yet'}</b><small>in R</small></div></div>")
+    t, o, dl = s["target"], s["overall"], s["daily"]
+    lost_frac = max(0.0, -s["total_dollars"]) / (s["start_balance"] * o["pct"]) if s["start_balance"] else 0
+    prog = (f"<section class='card'><h3>Progress against the prop firm rules</h3>"
+            f"<p><b>Profit target, {t['pct'] * 100:.0f}%:</b> {money(max(0, s['total_dollars']))} of {money(t['dollars'])}, {max(0.0, t['reached_pct']) * 100:.0f}% of the way.</p>{bar(t['reached_pct'], 'good')}"
+            f"<p><b>Overall loss limit, {o['pct'] * 100:.0f}%:</b> the balance must stay above {money(o['floor'])}. Room left: {money(o['room'])}.</p>{bar(lost_frac, 'warn')}"
+            f"<p><b>Daily loss limit, {dl['pct'] * 100:.0f}%:</b> worst day so far lost {dl['worst_day_pct'] * 100:.2f}% of the balance it started with.</p>{bar(dl['worst_day_pct'] / dl['pct'], 'warn')}"
+            f"<p class='note'>Largest drop from a high: {money(s['max_drawdown'])}. "
+            + (f"Current run: {s['streak']['days']} {s['streak']['kind']} {'day' if s['streak']['days'] == 1 else 'days'} in a row." if s['streak']['days'] else "")
+            + "</p></section>")
+    chart, scripts = "", ""
+    if len(s["days"]) >= 2:
+        pts = [[s["days"][0]["date"], s["start_balance"]]] + [[d["date"], d["balance"]] for d in s["days"]]
+        pts[0][0] = (date.fromisoformat(s["days"][0]["date"]) - timedelta(days=1)).isoformat()
+        svg, hp = charts.line_svg(pts, "lg", "Your balance after each trading day", refs=[(s["start_balance"], "Start", "below")])
+        chart = f"<section class='card'><h3>Your balance after each trading day</h3><div class='chart'>{svg}<div id='lg-tip' class='c-tip'></div></div></section>"
+        scripts = "<script>" + charts.JS + "whChart('lg', " + json.dumps(hp, separators=(",", ":")) + ");</script>"
+    last = ""
+    if s["days"]:
+        d = s["days"][-1]
+        rows = "".join(f"<li><b>{e(x['label'])}: {e(x['play_name'])}</b><span>{'Bought' if x['side'] == 'buy' else 'Sold'} {x['lots']:.2f} lots at {x['entry']:,.1f}"
+                       f"{', the page price' if x['fill_source'] == 'model' else ''}. {'Stopped out' if x['exit_reason'] == 'stop' else 'Closed at 16:00'} at {x['exit']:,.1f}.</span>"
+                       f"<span class='{'pos' if x['dollars'] >= 0 else 'neg'}'>{money(x['dollars'], True)}, {rr(x['R'])}</span></li>"
+                       for x in s["trades_list"] if x["date"] == d["date"])
+        last = (f"<section class='card'><h3>Last session: {e(long_date(d['date']))}</h3><ul class='tl'>{rows}</ul>"
+                f"<p class='tot'>Day total: {money(d['dollars'], True)}, {rr(d['R'])}. Balance after: {money(d['balance'])}.</p></section>")
+    pend = ""
+    if s["pending"]:
+        pend = ("<p class='note'>Waiting to be scored: " + e("; ".join(f"{p['label']} {p['play_name']} on {p['date']}" for p in s["pending"]))
+                + ". Trades are scored after the 16:00 close, in the evening or the next morning.</p>")
+    def table(rows, first):
+        body = "".join(f"<tr><th>{e(first(m))}</th><td>{m['trades']}</td><td>{m['wins']}</td><td class='{'pos' if m['dollars'] >= 0 else 'neg'}'>{money(m['dollars'], True)}</td><td>{rr(m['R'])}</td></tr>" for m in rows)
+        return f"<table><thead><tr><th></th><th>Trades</th><th>Won</th><th>Dollars</th><th>R</th></tr></thead><tbody>{body}</tbody></table>"
+    months = (f"<section class='card'><h3>By month</h3>{table(reversed(s['months']), lambda m: MONTHS[int(m['month'][5:]) - 1] + ' ' + m['month'][:4])}</section>") if s["months"] else ""
+    idx = (f"<section class='card'><h3>By index</h3>{table(s['by_index'], lambda m: m['label'])}</section>") if s["by_index"] else ""
+    days = ""
+    if s["days"]:
+        body = "".join(f"<tr><th>{e(short(d['date']))}</th><td class='{'pos' if d['dollars'] >= 0 else 'neg'}'>{money(d['dollars'], True)}</td><td>{rr(d['R'])}</td><td>${d['balance']:,.0f}</td></tr>" for d in reversed(s["days"]))
+        days = f"<section class='card'><h3>Every trading day</h3><table><thead><tr><th>Day</th><th>Dollars</th><th>R</th><th>Balance</th></tr></thead><tbody>{body}</tbody></table></section>"
+    alltr = ""
+    if s["trades_list"]:
+        body = "".join(f"<tr><th>{e(short(x['date']))}</th><td>{e(x['label'])}<br><small>{e(x['play_name'])}, {e(x['side'])} {x['lots']:.2f}</small></td>"
+                       f"<td>{x['entry']:,.1f}<br><small>{'stop' if x['exit_reason'] == 'stop' else '16:00'} {x['exit']:,.1f}</small></td>"
+                       f"<td class='{'pos' if x['dollars'] >= 0 else 'neg'}'>{money(x['dollars'], True)}<br><small>{rr(x['R'])}</small></td></tr>" for x in reversed(s["trades_list"]))
+        alltr = f"<section class='card'><h3>Every trade</h3><table class='trades'><thead><tr><th>Day</th><th>Trade</th><th>In and out</th><th>Result</th></tr></thead><tbody>{body}</tbody></table></section>"
+    empty = "" if s["trades"] else "<section class='card'><p>No scored trades yet. Tick a step on the daily page after you place the trade. It is scored after the 16:00 close.</p></section>"
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>My Wild Horse ledger</title>
+<style>
+:root {{ color-scheme: light dark; --bg:#f6f5f1; --card:#ffffff; --ink:#1c1b19; --soft:#6b675f; --line:#e3e0d8; --accent:#8a4b12; --good:#2f6b3a; --bad:#9c2b1b; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --bg:#16150f; --card:#201f18; --ink:#f1eee6; --soft:#a8a397; --line:#35332a; --accent:#cc8d49; --good:#7fbf86; --bad:#f08a78; }} }}
+* {{ box-sizing:border-box; }} body {{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
+main {{ max-width:760px; margin:0 auto; padding:26px 18px 60px; }} a {{ color:var(--accent); }}
+header h1 {{ font-size:1.7rem; margin:0 0 4px; }} header p {{ margin:0; color:var(--soft); }}
+.back {{ display:inline-flex; align-items:center; min-height:44px; padding:8px 16px; margin-top:12px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; }}
+.tiles {{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }} .tiles div {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }}
+.tiles span {{ display:block; font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); }} .tiles b {{ display:block; font-size:1.45rem; font-variant-numeric:tabular-nums; }} .tiles small {{ color:var(--soft); }}
+.card {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-top:16px; }}
+.card h3 {{ font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 8px; }} .card p {{ margin:10px 0 4px; }}
+.bar {{ height:12px; border-radius:6px; background:var(--line); overflow:hidden; }} .bar span {{ display:block; height:100%; border-radius:6px; background:var(--accent); }}
+.bar.good span {{ background:var(--good); }} .bar.warn span {{ background:var(--bad); }}
+.pos {{ color:var(--good); }} .neg {{ color:var(--bad); }} .note {{ color:var(--soft); font-size:.88rem; }}
+.tl {{ list-style:none; margin:0; padding:0; }} .tl li {{ border-top:1px solid var(--line); padding:8px 0; }} .tl li:first-child {{ border-top:0; }} .tl span {{ display:block; }} .tl span:last-child {{ font-weight:700; }}
+.tot {{ font-weight:700; }}
+table {{ width:100%; border-collapse:collapse; font-size:.88rem; }} td, th {{ text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; vertical-align:top; }}
+tbody th {{ font-weight:600; white-space:nowrap; }} td.pos, td.neg, td:last-child {{ white-space:nowrap; }} td small {{ color:var(--soft); }}
+footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
+{charts.CSS}</style></head><body><main>
+<header><h1>My Wild Horse ledger</h1><p>Updated {e(s['updated_new_york'])} New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+{tiles}
+{empty}{last}{pend}
+{prog}
+{chart}
+{days}{months}{idx}{alltr}
+<footer><p>Trades come from the steps ticked on the daily page. Each is scored from your fill price on Dukascopy 15 minute prices: stopped when the price reached the stop, otherwise closed at 16:00. Your broker's prices can differ by a few points and commissions are not included, so your broker statement is the final record.</p>
+<p>The progress section uses a {t['pct'] * 100:.0f}% target, a {o['pct'] * 100:.0f}% overall loss limit and a {dl['pct'] * 100:.0f}% daily loss limit on a starting balance of {money(s['start_balance'])}.</p></footer>
+</main>{scripts}</body></html>
+"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(page)

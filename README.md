@@ -49,7 +49,8 @@ Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 wit
 | The rule on a prop firm evaluation (10% target, 10% overall drawdown, 5% daily drawdown), started on every trading day in the history | `docs/eval.html`, published at `https://second-formation.github.io/wildhorse-daily/eval.html` |
 | The mood picture on the daily page: an original cartoon horse in five moods, set by the rule's total over the last five sessions | `wildhorse_daily/mood.py` |
 | The question page: a Claude artifact that answers questions about these pages from a written brief | `https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T` (set in `wildhorse_daily/run.py` as `ASK_URL`) |
-| Your trade ledger: each step you tick on the daily page, scored the next morning from your own fill | `trades.csv` in the private repository `second-formation/wildhorse-ledger`. The page reads and writes it with a key pasted once on each device. The morning job scores it with the `LEDGER_TOKEN` secret (`wildhorse_daily/ledger.py`) |
+| Your trade ledger: each step you tick on the daily page, scored the next morning from your own fill | `trades.csv` in the private repository `second-formation/wildhorse-ledger`. The page reads and writes it with a key pasted once on each device. The jobs score it with the `LEDGER_TOKEN` secret (`wildhorse_daily/ledger.py`) |
+| Your results: balance, progress against the prop firm rules, every day and every trade, readable on any device without a key | `docs/ledger.html` and `docs/ledger.json`, published at `https://second-formation.github.io/wildhorse-daily/ledger.html` (`wildhorse_daily/ledger_page.py`) |
 | Today's plays | This page, the block above |
 | The same as a web page | `docs/index.html` |
 | The same as data | `today.json` |
@@ -64,7 +65,7 @@ Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 wit
 4. **Call.** For each index, yesterday's fade and follow give the state, and the table gives today's play.
 5. **Publish.** The block above, the web page, `today.json` and the call log are updated and saved to the repository.
 
-The job runs at 11:17 UTC and again at 12:47 UTC, Monday to Friday. That is before the 09:30 New York open in winter and in summer. It can also be started by hand from the Actions tab.
+The job runs at 11:17 UTC and again at 12:47 UTC, Monday to Friday, and once more at 21:37 UTC after the close to score the day's ledger. That is before the 09:30 New York open in winter and in summer. It can also be started by hand from the Actions tab.
 
 ## Settings
 

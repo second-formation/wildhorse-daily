@@ -63,8 +63,14 @@ button:disabled { opacity:.35; cursor:default; }
 .ledger-conn label { font-size:.78rem; color:var(--soft); display:block; margin-top:10px; } .lg-row { display:flex; gap:8px; } .lg-row input { flex:1 1 auto; margin-top:0; }
 #lg-forget { margin-top:10px; }
 .ledger-panel { margin-top:18px; } .ledger-panel h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--soft); margin:0 0 6px; }
-.lg-day { font-weight:700; margin:0 0 4px; } .lg-list { list-style:none; margin:0; padding:0; } .lg-list li { border-top:1px solid var(--line); padding:8px 0; }
-.lg-list li:first-child { border-top:0; } .lg-list span { display:block; } .lg-res { font-weight:600; } .lg-list li.win .lg-res { color:var(--accent); }
+.lg-head { display:flex; justify-content:space-between; align-items:baseline; } .lg-open { font-weight:700; }
+.lg-tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 8px; } .lg-tiles div { border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+.lg-tiles span { display:block; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); } .lg-tiles b { display:block; font-size:1.3rem; font-variant-numeric:tabular-nums; } .lg-tiles small { color:var(--soft); font-size:.8rem; }
+.pos { color:#2f6b3a; } .neg { color:var(--warn); } @media (prefers-color-scheme: dark) { .pos { color:#7fbf86; } }
+.lg-prog { margin:6px 0 6px; font-size:.92rem; } .lg-bar { height:10px; border-radius:5px; background:var(--line); overflow:hidden; } .lg-bar span { display:block; height:100%; background:#2f6b3a; }
+.lg-list li.loss .lg-res { color:var(--warn); } .lg-list li.win .lg-res { color:#2f6b3a; }
+.lg-day { margin-top:12px; font-weight:700; margin:0 0 4px; } .lg-list { list-style:none; margin:0; padding:0; } .lg-list li { border-top:1px solid var(--line); padding:8px 0; }
+.lg-list li:first-child { border-top:0; } .lg-list span { display:block; } .lg-res { font-weight:600; } 
 .lg-total { font-weight:700; margin:6px 0 10px; } .lg-table { margin-top:6px; } .lg-table td, .lg-table th { font-variant-numeric:tabular-nums; white-space:nowrap; } .lg-table tbody th { font-weight:600; } .lg-table td, .lg-table th { padding:6px 4px; font-size:.86rem; } .lg-table td:nth-child(n+4) { text-align:right; } .lg-table thead th:nth-child(n+4) { text-align:right; }
 .mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
 .mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
@@ -75,7 +81,7 @@ button:disabled { opacity:.35; cursor:default; }
 <p>Updated 2026-12-12 00:07 New York time. Tables in force: 2026-12. Sizes use the numbers under "Your account".</p>
 <details class="about"><summary>The strategy in plain words</summary><p>Wild Horse is a set of fixed rules for day trading three big US stock indexes: the S&amp;P 500, the Nasdaq 100 and the Dow. Each morning it checks how two simple test trades did in each index yesterday, then picks the play that has done best after days like that in the past. Some plays go with the market's early move and some go against it, and on some days the answer is no trade. Every trade has a stop that caps the loss, risks the same small share of the account, and closes by 16:00 New York time, so nothing is held overnight. The rules come from a backtest on past prices. They had losing years in that test, and past results do not promise future ones.</p></details>
 <div class='mood'><svg class='mood-svg' viewBox='0 0 120 120' width='84' height='84' role='img' aria-label='Mood: Steady'><defs><clipPath id='mood-clip-2'><circle cx='60' cy='60' r='57'/></clipPath></defs><circle cx='60' cy='60' r='57' fill='#dbe5d3'/><g clip-path='url(#mood-clip-2)'><g transform=''><path d='M38 124 Q40 96 46 84 H74 Q80 96 82 124 Z' fill='#9a5f2a'/><path d='M80 31 Q94 44 92 64 Q96 84 90 104 L77 108 Q85 86 82 66 Q84 48 76 37 Z' fill='#3a2313'/><g transform='translate(44 31) rotate(-4) scale(1 1)'><path d='M-7 3 Q-12 -19 -1 -25 Q9 -17 8 2 Z' fill='#b9773c' stroke='#9a5f2a' stroke-width='1.5' stroke-linejoin='round'/><path d='M-3 0 Q-6 -13 -1 -18 Q4 -12 4 0 Z' fill='#ecd3b1'/></g><g transform='translate(76 31) rotate(4) scale(-1 1)'><path d='M-7 3 Q-12 -19 -1 -25 Q9 -17 8 2 Z' fill='#b9773c' stroke='#9a5f2a' stroke-width='1.5' stroke-linejoin='round'/><path d='M-3 0 Q-6 -13 -1 -18 Q4 -12 4 0 Z' fill='#ecd3b1'/></g><ellipse cx='60' cy='55' rx='26' ry='30' fill='#b9773c' stroke='#9a5f2a' stroke-width='1.5'/><path d='M56 30 Q60 25 64 30 L63.2 71 Q60 75 56.8 71 Z' fill='#f8ecd9'/><ellipse cx='60' cy='86' rx='19.5' ry='15.5' fill='#ecd3b1' stroke='#9a5f2a' stroke-width='1.5'/><ellipse cx='53' cy='82.5' rx='2.1' ry='3' fill='#3a2313' transform='rotate(14 53 82.5)'/><ellipse cx='67' cy='82.5' rx='2.1' ry='3' fill='#3a2313' transform='rotate(-14 67 82.5)'/><ellipse cx='47' cy='52' rx='6.6' ry='7.4' fill='#fff' stroke='#1c1b19' stroke-width='1.2'/><circle cx='47.0' cy='52.5' r='3.7' fill='#1c1b19'/><circle cx='48.3' cy='51.0' r='1.25' fill='#fff'/><ellipse cx='73' cy='52' rx='6.6' ry='7.4' fill='#fff' stroke='#1c1b19' stroke-width='1.2'/><circle cx='73.0' cy='52.5' r='3.7' fill='#1c1b19'/><circle cx='74.3' cy='51.0' r='1.25' fill='#fff'/><path d='M53 93 Q60 96.5 67 93' fill='none' stroke='#1c1b19' stroke-width='2.4' stroke-linecap='round'/><path d='M48 30 Q51 14 61 13 Q72 16 72 31 Q67 27 63 36 Q60 27 56 34 Q53 27 48 30 Z' fill='#3a2313'/></g></g><circle cx='60' cy='60' r='57' fill='none' stroke='#9a5f2a' stroke-width='2'/></svg><div><p class='mood-name'>Mood: Steady</p><p class='mood-text'>A flat five sessions. The rule came out flat over them.</p><p class='mood-note'>The mood looks back at the last five sessions. It is not a forecast. In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>
-<nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T" target="_blank" rel="noopener">Ask a question</a></nav></header>
+<nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="ledger.html">My ledger</a><a href="https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T" target="_blank" rel="noopener">Ask a question</a></nav></header>
 
 <section class='ledger-panel card' id='ledger-panel' aria-live='polite' hidden></section>
 <section class='sched'><h3>Today in order. New York time</h3><ol><li data-step='NAS100'><input type='checkbox' class='done' aria-label='Mark 09:30 Nasdaq 100 done'><a href='#card-NAS100'><b>09:30</b><span>Nasdaq 100</span><em>Sell the open</em></a></li><li data-step='US500'><input type='checkbox' class='done' aria-label='Mark 10:00 S&amp;P 500 done'><a href='#card-US500'><b>10:00</b><span>S&amp;P 500</span><em>Follow the first half hour</em></a></li><li data-step='US30'><input type='checkbox' class='done' aria-label='Mark 10:00 Dow 30 done'><a href='#card-US30'><b>10:00</b><span>Dow 30</span><em>Follow the first half hour</em></a></li><li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol></section>
@@ -317,7 +323,7 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
     function attempt(n) {
       return load().then(function (cur) {
         fn(cur.rows);
-        return save(cur.rows, cur.sha, msg).then(function () { rowsCache = cur.rows; render(); say('Saved to your ledger at ' + nyNow() + ' New York time.'); });
+        return save(cur.rows, cur.sha, msg).then(function () { rowsCache = cur.rows; say('Saved to your ledger at ' + nyNow() + ' New York time.'); });
       }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); report(err); });
     }
     queue = queue.then(function () { say('Saving to your ledger.'); return attempt(0); });
@@ -385,65 +391,42 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
   }
   function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
   function render() {
-    panel.textContent = '';
-    if (!key || !rowsCache) { panel.hidden = true; return; }
-    panel.hidden = false;
-    var trades = rowsCache.filter(function (r) { return r.index !== 'CLOSE' && r.play; });
-    panel.appendChild(el('h3', null, 'Your ledger'));
-    var before = trades.filter(function (r) { return r.date < data.date; });
-    if (!before.length) {
-      panel.appendChild(el('p', 'note', 'Connected. Tick a step after you place the trade and it is saved to your ledger. Its result shows here the next morning.'));
-    } else {
-      var last = before.reduce(function (m, r) { return r.date > m ? r.date : m; }, '');
-      var day = before.filter(function (r) { return r.date === last; });
-      panel.appendChild(el('p', 'lg-day', 'Your trades on ' + dayWords(last)));
-      var ul = el('ul', 'lg-list'), tot = 0, totR = 0, done = 0;
-      day.forEach(function (r) {
-        var li = el('li');
-        li.appendChild(el('b', null, r.label + ': ' + (data.play_names[r.play] || r.play)));
-        var side = r.side === 'buy' ? 'Bought' : r.side === 'sell' ? 'Sold' : 'Side not recorded,';
-        var how = side + (r.lots ? ' ' + fmt(r.lots, 2) + ' lots' : '');
-        var entry = r.entry || r.fill;
-        if (entry) how += ' at ' + fmt(entry, 1) + (r.fill_source === 'model' ? ', the page price, because no fill was typed' : '');
-        li.appendChild(el('span', null, how + '.'));
-        var res;
-        if (r.status === 'scored') {
-          var dv = parseFloat(r.dollars), rv = parseFloat(r.R);
-          tot += dv; totR += rv; done++;
-          res = (r.exit_reason === 'stop' ? 'Stopped out at ' : 'Closed at 16:00 at ') + fmt(r.exit, 1) + ': ' + (dv >= 0 ? 'a gain of ' : 'a loss of ') + money(Math.abs(dv)) + ', ' + signedR(rv) + '.';
-          li.className = dv >= 0 ? 'win' : 'loss';
-        } else if (r.status === 'no data' || r.status === 'no session') {
-          res = 'Not scored: the price files have no usable prices for this session.';
-        } else {
-          res = 'Not scored yet. The morning job scores it before the open.';
-        }
-        li.appendChild(el('span', 'lg-res', res));
-        ul.appendChild(li);
-      });
-      panel.appendChild(ul);
-      if (done) panel.appendChild(el('p', 'lg-total', 'Day total: ' + money(tot) + ', ' + signedR(totR) + ', from ' + done + (done === 1 ? ' trade.' : ' trades.')));
-    }
-    var scored = trades.filter(function (r) { return r.status === 'scored'; });
-    if (scored.length) {
-      var wk = weekStart(data.date), mo = data.date.slice(0, 7);
-      var groups = [['This week', function (r) { return r.date >= wk; }], ['This month', function (r) { return r.date.slice(0, 7) === mo; }], ['All time', function () { return true; }]];
-      var tb = el('table', 'lg-table'), head = el('tr');
-      ['', 'Trades', 'Won', 'Dollars', 'R'].forEach(function (h) { head.appendChild(el('th', null, h)); });
-      var thead = el('thead'); thead.appendChild(head); tb.appendChild(thead);
-      var body = el('tbody');
-      groups.forEach(function (g) {
-        var s = scored.filter(g[1]), dv = 0, rv = 0, w = 0;
-        s.forEach(function (r) { dv += parseFloat(r.dollars); rv += parseFloat(r.R); if (parseFloat(r.dollars) > 0) w++; });
-        var tr = el('tr');
-        [g[0], String(s.length), String(w), money(dv), signedR(rv)].forEach(function (v, j) { tr.appendChild(el(j ? 'td' : 'th', null, v)); });
-        body.appendChild(tr);
-      });
-      tb.appendChild(body);
-      panel.appendChild(tb);
-    }
-    var a = el('a', 'lg-link', 'Open the full ledger on GitHub');
-    a.href = 'https://github.com/' + REPO + '/blob/main/trades.csv'; a.target = '_blank'; a.rel = 'noopener';
-    var p = el('p', 'note'); p.appendChild(a); panel.appendChild(p);
+    fetch('ledger.json', {cache: 'no-store'}).then(function (res) { return res.ok ? res.json() : null; }).then(function (L) {
+      panel.textContent = '';
+      if (!L) { panel.hidden = true; return; }
+      panel.hidden = false;
+      var head = el('div', 'lg-head');
+      head.appendChild(el('h3', null, 'My results'));
+      var open = el('a', 'lg-open', 'Full ledger'); open.href = 'ledger.html'; head.appendChild(open);
+      panel.appendChild(head);
+      var tiles = el('div', 'lg-tiles');
+      function tile(name, value, cls, small) { var d = el('div'); d.appendChild(el('span', null, name)); d.appendChild(el('b', cls, value)); if (small) d.appendChild(el('small', null, small)); tiles.appendChild(d); }
+      tile('Balance', money(L.balance), null, 'from ' + money(L.start_balance));
+      tile('Profit', (L.total_dollars > 0 ? '+' : '') + money(L.total_dollars), L.total_dollars >= 0 ? 'pos' : 'neg', signedR(L.total_R) + ', ' + L.trades + (L.trades === 1 ? ' trade' : ' trades'));
+      panel.appendChild(tiles);
+      var t = L.target, frac = Math.max(0, Math.min(1, t.reached_pct || 0));
+      panel.appendChild(el('p', 'lg-prog', 'Profit target: ' + money(Math.max(0, L.total_dollars)) + ' of ' + money(t.dollars) + ', ' + Math.round(Math.max(0, t.reached_pct) * 100) + '% of the way. Room to the loss limit: ' + money(L.overall.room) + '.'));
+      var bar = el('div', 'lg-bar'), fill = el('span'); fill.style.width = (frac * 100).toFixed(1) + '%'; bar.appendChild(fill); panel.appendChild(bar);
+      if (L.days && L.days.length) {
+        var d = L.days[L.days.length - 1];
+        panel.appendChild(el('p', 'lg-day', 'Last session, ' + dayWords(d.date)));
+        var ul = el('ul', 'lg-list');
+        L.trades_list.filter(function (x) { return x.date === d.date; }).forEach(function (x) {
+          var li = el('li', x.dollars >= 0 ? 'win' : 'loss');
+          li.appendChild(el('b', null, x.label + ': ' + x.play_name));
+          li.appendChild(el('span', null, (x.side === 'buy' ? 'Bought ' : 'Sold ') + fmt(x.lots, 2) + ' lots at ' + fmt(x.entry, 1) + (x.fill_source === 'model' ? ', the page price' : '') + '. ' + (x.exit_reason === 'stop' ? 'Stopped out at ' : 'Closed at 16:00 at ') + fmt(x.exit, 1) + '.'));
+          li.appendChild(el('span', 'lg-res', (x.dollars > 0 ? '+' : '') + money(x.dollars) + ', ' + signedR(x.R)));
+          ul.appendChild(li);
+        });
+        panel.appendChild(ul);
+        panel.appendChild(el('p', 'lg-total', 'Day total: ' + (d.dollars > 0 ? '+' : '') + money(d.dollars) + ', ' + signedR(d.R) + '.'
+          + (L.streak && L.streak.days > 1 ? ' ' + L.streak.days + ' ' + L.streak.kind + ' days in a row.' : '')));
+      } else {
+        panel.appendChild(el('p', 'note', 'No scored trades yet. Tick a step after you place the trade. It is scored after the 16:00 close.'));
+      }
+      if (L.pending && L.pending.length) panel.appendChild(el('p', 'note', L.pending.length + (L.pending.length === 1 ? ' trade is' : ' trades are') + ' waiting to be scored after the close.'));
+      panel.appendChild(el('p', 'note', 'Updated ' + L.updated_new_york + ' New York time.'));
+    }).catch(function () { panel.hidden = true; });
   }
 
   function showForm(on) {
@@ -461,7 +444,6 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
         var id = li.getAttribute('data-step'), on = find(cur.rows, id) >= 0;
         if (window.whDone) window.whDone.set(id, on);
       });
-      render();
       say('Ledger read at ' + nyNow() + ' New York time.');
     }).catch(function (err) { report(err); });
   }
@@ -475,8 +457,9 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
   forget.addEventListener('click', function () {
     key = ''; rowsCache = null;
     try { localStorage.removeItem(KEYNAME); } catch (err) {}
-    showForm(true); render(); say('The key was removed from this device.');
+    showForm(true); say('The key was removed from this device.');
   });
+  render();
   if (key) start(); else showForm(true);
 })();
 </script></body></html>

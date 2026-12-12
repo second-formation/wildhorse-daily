@@ -68,14 +68,35 @@ class LedgerScoring(unittest.TestCase):
 
     def test_waiting_and_close_rows(self):
         today = self.days[-1]
+        later = today + timedelta(days=1)
         rows = [self.row(today, "P1", "buy"), dict(date=today.isoformat(), index="CLOSE", play="close"),
-                self.row(self.days[-2], "P1", "buy")]
+                self.row(self.days[-2], "P1", "buy"), dict(self.row(today, "P1", "buy"), date=later.isoformat())]
         counts = L.score_ledger(rows, {"TEST": self.ix}, today)
-        self.assertEqual(counts["scored"], 1)
+        self.assertEqual(counts["scored"], 2)          # yesterday, and today because its 16:00 close is in the prices
         self.assertEqual(counts["waiting"], 1)
         by = {(r["date"], r["index"]): r for r in rows}
         self.assertEqual(by[(today.isoformat(), "CLOSE")]["status"], "step")
-        self.assertEqual(by[(today.isoformat(), "TEST")].get("status", ""), "")
+        self.assertEqual(by[(later.isoformat(), "TEST")].get("status", ""), "")
+
+    def test_summary_tracks_the_balance_and_the_rules(self):
+        from wildhorse_daily import ledger_page as P
+        from datetime import datetime
+        rows = [dict(date="2026-12-14", index="NAS100", label="Nasdaq 100", play="P2", side="sell", status="scored", dollars="500", R="0.5", lots="1", entry="100", exit="90", exit_reason="16:00 close"),
+                dict(date="2026-12-14", index="US500", label="S&P 500", play="P3", side="buy", status="scored", dollars="-1000", R="-1", lots="1", entry="100", exit="90", exit_reason="stop"),
+                dict(date="2026-12-15", index="US30", label="Dow 30", play="P6", side="buy", status="scored", dollars="2000", R="2", lots="1", entry="100", exit="120", exit_reason="16:00 close"),
+                dict(date="2026-12-16", index="US30", label="Dow 30", play="P6", side="buy", status="", lots="1"),
+                dict(date="2026-12-16", index="CLOSE", play="close", status="step")]
+        s = P.summarize(rows, 100000.0, {}, datetime(2026, 12, 16, 8, 0))
+        self.assertEqual(s["trades"], 3)
+        self.assertEqual(s["balance"], 101500.0)
+        self.assertEqual(s["total_dollars"], 1500.0)
+        self.assertAlmostEqual(s["target"]["reached_pct"], 0.15)
+        self.assertEqual(s["overall"]["room"], 11500.0)
+        self.assertAlmostEqual(s["daily"]["worst_day_pct"], 0.005)
+        self.assertEqual(s["max_drawdown"], 500.0)
+        self.assertEqual(s["streak"], dict(days=1, kind="green"))
+        self.assertEqual(len(s["pending"]), 1)
+        self.assertEqual([d["balance"] for d in s["days"]], [99500.0, 101500.0])
 
     def test_scored_rows_are_left_alone(self):
         day = self.days[-3]

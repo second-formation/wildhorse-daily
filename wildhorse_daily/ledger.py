@@ -6,7 +6,8 @@ A trade is scored from the reader's own fill price, side, lots and stop, on the 
 engine uses: a buy is stopped when the bid low reaches the stop, a sell when the ask high reaches it, and anything
 not stopped closes at 16:00 (a buy at the bid, a sell at the ask).
 
-Nothing from the ledger is printed in detail, because the Actions log of the public repository can be read by anyone.
+The log prints counts only. The results themselves are published on purpose, in docs/ledger.json and docs/ledger.html,
+so the daily page can show them on any device without a key. The raw trades.csv stays in the private repository.
 """
 import argparse
 import csv
@@ -119,12 +120,15 @@ def score_ledger(rows, idx, today):
         except (KeyError, ValueError):
             continue
         ix = idx.get(row.get("index"))
-        if ix is None or day >= today:
+        if ix is None or day > today:
             counts["waiting"] += 1
             continue
         last = ix.dates[-1] if ix.dates else None
         if day not in ix.grid and (last is None or day > last):
             counts["waiting"] += 1
+            continue
+        if day == today and E.S1600 not in ix.grid.get(day, {}):
+            counts["waiting"] += 1          # today's session has not closed yet in the price files
             continue
         if score(ix, day, row):
             counts["scored"] += 1
@@ -134,26 +138,42 @@ def score_ledger(rows, idx, today):
     return counts
 
 
+def publish(rows, cfg, out_dir, now_utc=None):
+    """Writes the reader's results to out_dir/ledger.json and out_dir/ledger.html."""
+    from . import ledger_page
+    now_ny = E.to_ny(now_utc or datetime.now(timezone.utc))
+    labels = {k: v["label"] for k, v in cfg["indexes"].items()}
+    s = ledger_page.summarize(rows, float(cfg.get("ledger_start_balance", cfg["balance"])), labels, now_ny)
+    with open(os.path.join(out_dir, "ledger.json"), "w") as f:
+        json.dump(s, f, indent=1)
+    ledger_page.write_ledger_page(s, os.path.join(out_dir, "ledger.html"))
+    return s
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True)
+    ap.add_argument("--data", default=None, help="the price files. Without them the ledger is published as it stands, without scoring")
     ap.add_argument("--ledger", required=True, help="path of trades.csv in the clone of the private ledger repository")
     ap.add_argument("--root", default=HERE)
+    ap.add_argument("--publish", default=None, help="folder to write ledger.json and ledger.html to, normally docs")
     a = ap.parse_args(argv)
     rows = read(a.ledger)
-    if not rows:
-        print("Ledger: no trades yet.")
-        return 0
     cfg = json.load(open(os.path.join(a.root, "config.json")))
-    idx = {}
-    for name, c in cfg["indexes"].items():
-        bid = E.read_bars(os.path.join(a.data, f"{name}_M15_bid.csv"))
-        ask = E.read_bars(os.path.join(a.data, f"{name}_M15_ask.csv"))
-        idx[name] = E.Index(name, bid, ask, c.get("spread"))
-    today = E.to_ny(datetime.now(timezone.utc)).date()
-    counts = score_ledger(rows, idx, today)
-    write(a.ledger, rows)
-    print(f"Ledger: {counts['scored']} trades scored, {counts['waiting']} waiting, {counts['no_data']} without prices.")
+    if rows and a.data:
+        idx = {}
+        for name, c in cfg["indexes"].items():
+            bid = E.read_bars(os.path.join(a.data, f"{name}_M15_bid.csv"))
+            ask = E.read_bars(os.path.join(a.data, f"{name}_M15_ask.csv"))
+            idx[name] = E.Index(name, bid, ask, c.get("spread"))
+        today = E.to_ny(datetime.now(timezone.utc)).date()
+        counts = score_ledger(rows, idx, today)
+        write(a.ledger, rows)
+        print(f"Ledger: {counts['scored']} trades scored, {counts['waiting']} waiting, {counts['no_data']} without prices.")
+    else:
+        print("Ledger: no trades yet." if not rows else "Ledger: published without scoring.")
+    if a.publish:
+        s = publish(rows, cfg, a.publish)
+        print(f"Ledger: results published, {s['trades']} scored trades in total.")
     return 0
 
 
