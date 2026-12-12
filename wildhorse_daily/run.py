@@ -368,6 +368,10 @@ TICKET_JS = """
     var b = num(bal), r = num(risk), keep = {bal: bal.value, risk: risk.value, pv: {}};
     var sumEl = document.getElementById('acct-sum');
     if (sumEl) sumEl.textContent = (b && r) ? '$' + fmt(b, 0) + ' at ' + r + '% risk a trade' : 'fill in your account';
+    Array.prototype.forEach.call(document.querySelectorAll('.nums'), function (nm) {
+      var stp = parseFloat(nm.dataset.stop), sz = nm.querySelector('.n-size'), rk = nm.querySelector('.n-risk');
+      if (b && r && stp && sz && rk) { sz.textContent = '$' + fmt(b * r / 100 / stp, 2) + ' a point'; rk.textContent = '$' + fmt(b * r / 100, 0); }
+    });
     tickets.forEach(function (t) {
       var pvEl = document.getElementById('acct-pv-' + t.dataset.index), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
       if (pvEl) keep.pv[t.dataset.index] = pvEl.value;
@@ -426,9 +430,9 @@ def write_page(o, path):
         has = bool(c.get("play"))
         nums = ""
         if has and c.get("stop_points"):
-            nums = (f"<div class='nums'><div><span>Stop</span><b>{c['stop_points']:,.1f} points</b></div>"
-                    f"<div><span>Size</span><b>${c['dollars_per_point']:,.2f} a point</b></div>"
-                    f"<div><span>Risk</span><b>${c['risk_dollars']:,.0f}</b></div></div>")
+            nums = (f"<div class='nums' data-stop='{c['stop_points']}'><div><span>Stop</span><b>{c['stop_points']:,.1f} points</b></div>"
+                    f"<div><span>Size</span><b class='n-size'>${c['dollars_per_point']:,.2f} a point</b></div>"
+                    f"<div><span>Risk</span><b class='n-risk'>${c['risk_dollars']:,.0f}</b></div></div>")
         ticket = ""
         if has and c.get("stop_points"):
             side = {"P1": "buy", "P2": "sell"}.get(c["play"], "")
@@ -522,7 +526,7 @@ table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ te
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {charts.CSS}{TICKET_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
-<p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.</p>
+<p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Sizes use the numbers under "Your account".</p>
 <nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a></nav></header>
 {warn}
 {sched}
