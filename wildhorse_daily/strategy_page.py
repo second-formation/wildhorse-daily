@@ -102,10 +102,13 @@ def write_strategy(o, tabs, path, backtest_path=BACKTEST):
     ))
     q = dict(bt["quarters"])
     qrows = "".join(f"<tr><th scope='row'>{y}</th>" + "".join(f"<td>{e(r_words(q[f'{y} Q{k}']))}</td>" for k in (1, 2, 3, 4)) + "</tr>" for y in ("2025", "2026"))
-    gains = [v for _, v in bt["earlier_years"] if v > 0]
-    losses = [(y, v) for y, v in bt["earlier_years"] if v < 0]
-    earlier = (f"On {bt['earlier_years'][0][0]} to {bt['earlier_years'][-1][0]}, each year started at $100,000, the same rule gained in {len(gains)} of {len(bt['earlier_years'])} years, "
-               f"between {money(min(gains))} and {money(max(gains))} a year. " + " ".join(f"It lost {money(-v)} in {y}." for y, v in losses))
+    ya = bt["years_all"]
+    half = (len(ya) + 1) // 2
+    ytabs = "".join("<table><thead><tr><th>Year</th><th>Result</th><th>Drawdown</th></tr></thead><tbody>"
+                    + "".join(f"<tr><th scope='row'>{e(r['label'])}</th><td>{e(gain_words(r['profit']))}</td><td>{r['drawdown']}%</td></tr>" for r in part)
+                    + "</tbody></table>" for part in (ya[:half], ya[half:]))
+    won = sum(1 for r in ya if r["profit"] > 0)
+    ysum = f"{won} of the {len(ya)} years gained and {len(ya) - won} lost."
 
     ex = next((c for c in o["calls"] if c.get("stop_points")), None)
     example = ""
@@ -116,7 +119,7 @@ def write_strategy(o, tabs, path, backtest_path=BACKTEST):
     page = TEMPLATE
     for k, v in {
         "@@PLAYS@@": plays, "@@THEAD@@": head, "@@TROWS@@": trows, "@@MONTH@@": e(month_words), "@@TILES@@": tiles, "@@SVG@@": svg,
-        "@@POINTS@@": json.dumps(pts, separators=(",", ":")), "@@QROWS@@": qrows, "@@EARLIER@@": e(earlier), "@@EXAMPLE@@": example,
+        "@@POINTS@@": json.dumps(pts, separators=(",", ":")), "@@QROWS@@": qrows, "@@YTABS@@": ytabs, "@@YSUM@@": e(ysum), "@@EXAMPLE@@": example,
         "@@THROUGH@@": e(long_date(bt["through"])), "@@END@@": money(bt["end_balance"]),
         "@@UPDATED@@": e(o["generated_new_york"]),
     }.items():
@@ -136,6 +139,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 24px 18px 48px; }
 a { color: var(--accent); }
 header h1 { font-size: 1.7rem; margin: 0 0 2px; } header p { margin: 0; color: var(--soft); }
 .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin-top: 18px; align-items: start; }
+.years { display: grid; gap: 0 22px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 6px; } .years td, .years th { white-space: nowrap; }
 .two { display: grid; gap: 8px 28px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-items: start; }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; }
 section.wide { margin-top: 16px; }
@@ -155,12 +159,12 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 .note { color: var(--soft); font-size: .85rem; } footer { margin-top: 18px; color: var(--soft); font-size: .82rem; }
 @media (min-width: 760px) { .plays th { white-space: nowrap; } }
 @page { size: letter; margin: 9mm; }
-@media print { html { font-size: 9.8px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
+@media print { html { font-size: 9.6px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
   .cols, .two { grid-template-columns: 1fr 1fr; } .cols { gap: 8px; margin-top: 8px; } .two { gap: 4px 18px; }
   section { padding: 8px 11px 5px; border-radius: 8px; } section.wide { margin-top: 8px; break-inside: avoid; } #tip, #hairline, #hairdot { display: none; }
   header h1 { font-size: 1.6rem; margin: 0; } h2 { margin-bottom: 5px; } h3 { margin: 7px 0 3px; } p { margin-bottom: 5px; } li { margin-bottom: 2px; } ol { margin-bottom: 4px; }
   th, td { padding: 2px 6px 2px 0; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; } .tile { padding: 4px 7px; } .tile b { font-size: 1.1rem; }
-  .chart { width: 78%; } .plays th { white-space: nowrap; } footer { margin-top: 7px; } }
+  .chart { width: 72%; } .years { grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 3px; } .plays th { white-space: nowrap; } footer { margin-top: 7px; } }
 </style></head><body><main>
 <header><h1>Wild Horse: the strategy on one page</h1>
 <p>A same day rule for the S&amp;P 500, the Nasdaq 100 and the Dow 30. <a href="./">Today's plays are on the daily page.</a></p></header>
@@ -186,11 +190,10 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <h3>By quarter</h3>
 <table><thead><tr><th>Year</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>@@QROWS@@</tbody></table>
 <p class="note">1R is the risk on one trade, 1% of the balance.</p>
-<h3>Earlier years and costs</h3>
-<ul>
-<li>@@EARLIER@@</li>
-<li>The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</li>
-</ul>
+<h3>Every year from 2015</h3>
+<div class="years">@@YTABS@@</div>
+<p class="note">@@YSUM@@ Each year starts at $100,000. 2015 starts in May, when the first tables had enough days, and 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
+<p class="note">The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</p>
 </section>
 </div>
 

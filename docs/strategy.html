@@ -9,6 +9,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 24px 18px 48px; }
 a { color: var(--accent); }
 header h1 { font-size: 1.7rem; margin: 0 0 2px; } header p { margin: 0; color: var(--soft); }
 .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin-top: 18px; align-items: start; }
+.years { display: grid; gap: 0 22px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 6px; } .years td, .years th { white-space: nowrap; }
 .two { display: grid; gap: 8px 28px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-items: start; }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; }
 section.wide { margin-top: 16px; }
@@ -28,12 +29,12 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 .note { color: var(--soft); font-size: .85rem; } footer { margin-top: 18px; color: var(--soft); font-size: .82rem; }
 @media (min-width: 760px) { .plays th { white-space: nowrap; } }
 @page { size: letter; margin: 9mm; }
-@media print { html { font-size: 9.8px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
+@media print { html { font-size: 9.6px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
   .cols, .two { grid-template-columns: 1fr 1fr; } .cols { gap: 8px; margin-top: 8px; } .two { gap: 4px 18px; }
   section { padding: 8px 11px 5px; border-radius: 8px; } section.wide { margin-top: 8px; break-inside: avoid; } #tip, #hairline, #hairdot { display: none; }
   header h1 { font-size: 1.6rem; margin: 0; } h2 { margin-bottom: 5px; } h3 { margin: 7px 0 3px; } p { margin-bottom: 5px; } li { margin-bottom: 2px; } ol { margin-bottom: 4px; }
   th, td { padding: 2px 6px 2px 0; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 6px; } .tile { padding: 4px 7px; } .tile b { font-size: 1.1rem; }
-  .chart { width: 78%; } .plays th { white-space: nowrap; } footer { margin-top: 7px; } }
+  .chart { width: 72%; } .years { grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 3px; } .plays th { white-space: nowrap; } footer { margin-top: 7px; } }
 </style></head><body><main>
 <header><h1>Wild Horse: the strategy on one page</h1>
 <p>A same day rule for the S&amp;P 500, the Nasdaq 100 and the Dow 30. <a href="./">Today's plays are on the daily page.</a></p></header>
@@ -59,11 +60,10 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <h3>By quarter</h3>
 <table><thead><tr><th>Year</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody><tr><th scope='row'>2025</th><td>7.5R</td><td>10.6R</td><td>11.7R</td><td>3.4R</td></tr><tr><th scope='row'>2026</th><td>4.3R</td><td>3.0R</td><td>0.4R loss</td><td>6.0R</td></tr></tbody></table>
 <p class="note">1R is the risk on one trade, 1% of the balance.</p>
-<h3>Earlier years and costs</h3>
-<ul>
-<li>On 2018 to 2024, each year started at $100,000, the same rule gained in 6 of 7 years, between $4,016 and $25,835 a year. It lost $11,828 in 2022.</li>
-<li>The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</li>
-</ul>
+<h3>Every year from 2015</h3>
+<div class="years"><table><thead><tr><th>Year</th><th>Result</th><th>Drawdown</th></tr></thead><tbody><tr><th scope='row'>2015</th><td>$1,791 loss</td><td>20.3%</td></tr><tr><th scope='row'>2016</th><td>$4,147 loss</td><td>22.2%</td></tr><tr><th scope='row'>2017</th><td>$29,600 loss</td><td>29.9%</td></tr><tr><th scope='row'>2018</th><td>$8,321 gain</td><td>12.8%</td></tr><tr><th scope='row'>2019</th><td>$16,731 gain</td><td>6.2%</td></tr><tr><th scope='row'>2020</th><td>$25,599 gain</td><td>6.6%</td></tr></tbody></table><table><thead><tr><th>Year</th><th>Result</th><th>Drawdown</th></tr></thead><tbody><tr><th scope='row'>2021</th><td>$25,835 gain</td><td>9.1%</td></tr><tr><th scope='row'>2022</th><td>$11,828 loss</td><td>17.2%</td></tr><tr><th scope='row'>2023</th><td>$4,016 gain</td><td>18.0%</td></tr><tr><th scope='row'>2024</th><td>$14,556 gain</td><td>7.7%</td></tr><tr><th scope='row'>2025</th><td>$37,629 gain</td><td>8.6%</td></tr><tr><th scope='row'>2026</th><td>$12,897 gain</td><td>7.1%</td></tr></tbody></table></div>
+<p class="note">8 of the 12 years gained and 4 lost. Each year starts at $100,000. 2015 starts in May, when the first tables had enough days, and 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
+<p class="note">The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</p>
 </section>
 </div>
 

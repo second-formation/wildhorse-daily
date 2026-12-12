@@ -117,6 +117,8 @@ class StrategyPage(unittest.TestCase):
         bt = json.load(open(strategy_page.BACKTEST))
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
+        self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
+        self.assertIn("$29,600 loss", page)
 
 
 
