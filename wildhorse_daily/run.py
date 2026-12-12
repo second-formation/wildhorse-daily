@@ -18,6 +18,10 @@ from . import engine as E
 from . import strategy_page
 from . import charts
 from . import guide_page
+from . import eval_page
+from . import mood
+
+ASK_URL = "https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T"      # the question page, a Claude artifact
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIN_DAILY_BARS = 200          # daily bars needed before a session so that the day ATR has settled
@@ -202,25 +206,21 @@ def run(data, root=HERE, target=None, now=None):
     out = dict(date=target.isoformat(), weekday=target.strftime("%A"), generated_utc=now.strftime("%Y-%m-%d %H:%M"), generated_new_york=E.to_ny(now).strftime("%Y-%m-%d %H:%M"),
                balance=cfg["balance"], risk=cfg["risk"], tables_month=tabs["month"], calls=calls, problems=problems, record=record,
                recent=[r for r in log if r["date"] != target.isoformat()][-15:])
-    out["curve"] = recent_curve(root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]))
+    series = add_derived(out, root, cfg)
     json.dump(out, open(os.path.join(root, "today.json"), "w"), indent=1)
-    write_page(out, os.path.join(root, "docs", "index.html"))
-    strategy_page.write_strategy(out, tabs, os.path.join(root, "docs", "strategy.html"))
-    guide_page.write_guide(os.path.join(root, "docs", "guide.html"))
-    write_readme_block(out, os.path.join(root, "README.md"))
-    write_today(out, os.path.join(root, "TODAY.md"))
+    write_pages(out, tabs, root, series)
     return out
 
 
-def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01):
-    """The balance of the rule over the last sessions in the history: what the table in force each month would have called.
-    It is a backtest. Every month's table is fitted on the days before that month only."""
+def daily_series(root, names):
+    """Every session in the history from the first trade on: [(date, total R of the day, number of trades)].
+    It is what the table in force each month would have called. Every month's table is fitted on the days before that month only."""
     by_day = {}
     for name in names:
         h = load_history(os.path.join(root, "history", f"{name}.csv"))
         rows = [(r["date"], r["state"], r["R"]) for r in h]
         table, cur = None, None
-        for r in h[-(sessions + 40):]:
+        for r in h:
             d = r["date"]
             if (d.year, d.month) != cur:
                 cur = (d.year, d.month)
@@ -231,15 +231,41 @@ def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01):
             if took:
                 cell[0] += r["R"][E.PLAYS.index(play)]
                 cell[1] += 1
-    days = sorted(by_day)[-sessions:]
-    if len(days) < 20:
+    days = sorted(by_day)
+    first = next((i for i, d in enumerate(days) if by_day[d][1]), len(days))
+    return [(d, by_day[d][0], by_day[d][1]) for d in days[first:]]
+
+
+def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01, series=None):
+    """The balance of the rule over the last sessions in the history. It is a backtest."""
+    series = daily_series(root, names) if series is None else series
+    tail = series[-sessions:]
+    if len(tail) < 20:
         return None
-    bal, pts = start, [[(days[0] - timedelta(days=1)).isoformat(), round(start)]]
-    for d in days:
-        bal *= 1 + risk * by_day[d][0]
+    bal, pts = start, [[(tail[0][0] - timedelta(days=1)).isoformat(), round(start)]]
+    for d, r, _ in tail:
+        bal *= 1 + risk * r
         pts.append([d.isoformat(), round(bal)])
-    return dict(points=pts, sessions=len(days), trades=sum(by_day[d][1] for d in days), total_R=round(sum(by_day[d][0] for d in days), 2),
-                first=days[0].isoformat(), last=days[-1].isoformat(), start=round(start), end=round(bal))
+    return dict(points=pts, sessions=len(tail), trades=sum(n for _, _, n in tail), total_R=round(sum(r for _, r, _ in tail), 2),
+                last5_R=round(sum(r for _, r, _ in tail[-5:]), 4),
+                first=tail[0][0].isoformat(), last=tail[-1][0].isoformat(), start=round(start), end=round(bal))
+
+
+def add_derived(o, root, cfg):
+    """The chart and the mood, both from the history files. Returns the full daily series for the evaluation page."""
+    series = daily_series(root, list(cfg["indexes"]))
+    o["curve"] = recent_curve(root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]), series=series)
+    o["mood"] = mood.describe(o["curve"]["last5_R"]) if o["curve"] else None
+    return series
+
+
+def write_pages(o, tabs, root, series):
+    write_page(o, os.path.join(root, "docs", "index.html"))
+    strategy_page.write_strategy(o, tabs, os.path.join(root, "docs", "strategy.html"))
+    guide_page.write_guide(os.path.join(root, "docs", "guide.html"))
+    eval_page.write_eval(series, os.path.join(root, "docs", "eval.html"), ASK_URL)
+    write_readme_block(o, os.path.join(root, "README.md"))
+    write_today(o, os.path.join(root, "TODAY.md"))
 
 
 def md_block(o):
@@ -317,6 +343,8 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a, .sched .row { display:grid; grid-template-columns:minmax(74px, auto) minmax(84px, auto) 1fr; gap:4px 14px; align-items:baseline; padding:9px 0; color:var(--ink); text-decoration:none; }
 .sched b { font-size:1.35rem; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; } .sched span { color:var(--soft); } .sched em { font-style:normal; font-weight:600; }
 .sched a em { color:var(--accent); }
+.mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
+.mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 """
 
@@ -498,6 +526,12 @@ def write_page(o, path):
                  f"with the spread taken out: {cv['trades']} trades, {tr}. The calls this page has published are under \"Recent calls\". "
                  f"<a href='strategy.html'>Every year from 2015 is on the strategy page.</a></p></section>")
         scripts += "<script>" + charts.JS + "whChart('c1', " + json.dumps(pts, separators=(",", ":")) + ");</script>"
+    md = o.get("mood")
+    mood_html = ""
+    if md:
+        mood_html = (f"<div class='mood'>{mood.svg(md['level'], 84)}<div><p class='mood-name'>Mood: {e(md['name'])}</p><p class='mood-text'>{e(md['text'])}</p>"
+                     "<p class='mood-note'>The mood looks back at the last five sessions. It is not a forecast. "
+                     "In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>")
     day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
     scripts += "<script id='wh-data' type='application/json'>" + json.dumps(dict(day=day_words, date=o["date"])) + "</script><script>" + TICKET_JS + "</script>"
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
@@ -527,7 +561,8 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {charts.CSS}{TICKET_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Sizes use the numbers under "Your account".</p>
-<nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a></nav></header>
+{mood_html}
+<nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></header>
 {warn}
 {sched}
 {acct}
@@ -563,12 +598,8 @@ def main(argv=None):
     if a.render_only:
         o = json.load(open(os.path.join(a.root, "today.json")))
         cfg = json.load(open(os.path.join(a.root, "config.json")))
-        o["curve"] = recent_curve(a.root, list(cfg["indexes"]), start=float(cfg["balance"]), risk=float(cfg["risk"]))
-        write_page(o, os.path.join(a.root, "docs", "index.html"))
-        strategy_page.write_strategy(o, json.load(open(os.path.join(a.root, "tables", "tables.json"))), os.path.join(a.root, "docs", "strategy.html"))
-        guide_page.write_guide(os.path.join(a.root, "docs", "guide.html"))
-        write_readme_block(o, os.path.join(a.root, "README.md"))
-        write_today(o, os.path.join(a.root, "TODAY.md"))
+        series = add_derived(o, a.root, cfg)
+        write_pages(o, json.load(open(os.path.join(a.root, "tables", "tables.json"))), a.root, series)
         print(md_block(o))
         return 0
     if not a.data:

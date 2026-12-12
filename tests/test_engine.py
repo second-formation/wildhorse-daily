@@ -138,6 +138,60 @@ class DailyPage(unittest.TestCase):
         self.assertEqual(page.count("class='ticket'"), sum(1 for c in o["calls"] if c.get("play") and c.get("stop_points")))
         self.assertIn("This chart is a backtest", page)
         self.assertIn('href="guide.html"', page)
+        self.assertIn('href="eval.html"', page)
+        self.assertIn('Ask a question', page)
+
+    def test_mood_on_the_page(self):
+        import json, os, tempfile
+        from wildhorse_daily import run as R, mood as M
+        self.assertEqual([M.level(x) for x in (-3, -1.5, -1, -0.25, 0, 1.0, 2, 2.5, 9)], [0, 1, 1, 2, 2, 3, 3, 4, 4])
+        self.assertEqual(len({M.svg(k) for k in range(5)}), 5)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        o = json.load(open(os.path.join(root, "today.json")))
+        cfg = json.load(open(os.path.join(root, "config.json")))
+        series = R.add_derived(o, root, cfg)
+        self.assertAlmostEqual(o["curve"]["last5_R"], sum(r for _, r, _ in series[-5:]), places=3)
+        self.assertEqual(o["mood"]["level"], M.level(o["curve"]["last5_R"]))
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            page = open(out).read()
+        self.assertIn("Mood: " + o["mood"]["name"], page)
+        self.assertIn("It is not a forecast", page)
+
+
+class Evaluation(unittest.TestCase):
+    def test_one_evaluation(self):
+        from datetime import date, timedelta
+        from wildhorse_daily import eval_page as EV
+        day = lambda k: date(2020, 1, 1) + timedelta(days=k)
+        up = [(day(k), 2.0, 3) for k in range(10)]                       # 2% a day at 1% risk: past 10% on the fifth day
+        self.assertEqual(EV.run_one(up, 0, 0.01)[:3], ("passed", 5, ""))
+        down = [(day(k), -3.0, 3) for k in range(10)]                    # 3% a day: under 90% of the start on the fourth day
+        self.assertEqual(EV.run_one(down, 0, 0.01)[:3], ("failed", 4, "overall"))
+        self.assertEqual(EV.run_one(down, 0, 0.02)[:3], ("failed", 1, "daily"))      # 6% in one day is past the 5% daily limit
+        flat = [(day(k), 0.0, 3) for k in range(10)]
+        self.assertEqual(EV.run_one(flat, 0, 0.01)[:3], ("open", 10, ""))
+        self.assertEqual(EV.run_one(flat, 0, 0.02, worst=True)[:3], ("failed", 1, "daily"))   # three open trades at 2% could show 6%
+        near = [(day(0), -2.9, 3), (day(1), -2.9, 3), (day(2), -2.9, 3), (day(3), 0.0, 3)]    # 91.6% of the start after three days
+        self.assertEqual(EV.run_one(near, 0, 0.01)[:3], ("open", 4, ""))
+        self.assertEqual(EV.run_one(near, 0, 0.01, worst=True)[:3], ("failed", 4, "overall"))  # three stops from there would cross 90%
+
+    def test_page_builds_from_the_history(self):
+        import os, tempfile
+        from wildhorse_daily import run as R, eval_page as EV
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        series = R.daily_series(root, ["US500", "NAS100", "US30"])
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "eval.html")
+            r = EV.write_eval(series, out, "https://example.com/ask")
+            page = open(out).read()
+        a = r["at_1"]
+        self.assertEqual(a["passed"] + a["failed"] + a["open"], len(series))
+        self.assertEqual(sum(b["starts"] for b in r["by_year"].values()), len(series))
+        self.assertEqual(a["failed_daily"], 0)                           # three stops at 1% are 3%, inside the 5% daily limit
+        self.assertNotIn("@@", page)
+        self.assertIn("It is a backtest", page)
         self.assertIn('href="strategy.html"', page)
         from wildhorse_daily import guide_page
         with tempfile.TemporaryDirectory() as d2:

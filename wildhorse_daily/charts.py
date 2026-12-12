@@ -9,6 +9,7 @@ CSS = """
 .c-grid { stroke: var(--line); stroke-width: 1; } .c-tick { fill: var(--soft); font-size: 12px; } .c-end { fill: var(--ink); font-size: 13px; font-weight: 600; }
 .c-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .c-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .c-hair { stroke: var(--soft); stroke-width: 1; }
+.c-ref { stroke: var(--soft); stroke-width: 1.2; stroke-dasharray: 5 4; } .c-reft { fill: var(--soft); font-size: 11px; }
 .c-tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
 """
 
@@ -44,12 +45,13 @@ def nice_step(span, n=4):
     return 10 * mag
 
 
-def line_svg(points, uid, aria):
-    """points: [[iso date, dollars], ...] in date order. Returns (svg, hover points)."""
+def line_svg(points, uid, aria, refs=None, include=()):
+    """points: [[iso date, dollars], ...] in date order. Returns (svg, hover points).
+    refs: [(dollars, label, "above" or "below")] dashed reference lines. include: values the scale must cover."""
     W, H, L, R, T, B = 470, 210, 48, 72, 12, 26
     d0, d1 = date.fromisoformat(points[0][0]), date.fromisoformat(points[-1][0])
     span = max(1, (d1 - d0).days)
-    vals = [v for _, v in points]
+    vals = [v for _, v in points] + list(include) + [r[0] for r in (refs or [])]
     step = nice_step(max(vals) - min(vals))
     lo, hi = math.floor(min(vals) / step) * step, math.ceil(max(vals) / step) * step
     if hi == lo:
@@ -69,6 +71,9 @@ def line_svg(points, uid, aria):
         return f"${k:.0f}k" if abs(k - round(k)) < 1e-9 else f"${k:.1f}k"
     grid = "".join(f"<line class='c-grid' x1='{L}' x2='{W - R}' y1='{Y(t):.1f}' y2='{Y(t):.1f}'/>"
                    f"<text class='c-tick' x='{L - 7}' y='{Y(t) + 4:.1f}' text-anchor='end'>{money(t)}</text>" for t in ticks)
+    for rv, rl, side in (refs or []):
+        grid += (f"<line class='c-ref' x1='{L}' x2='{W - R}' y1='{Y(rv):.1f}' y2='{Y(rv):.1f}'/>"
+                 + (f"<text class='c-reft' x='{L + 6}' y='{Y(rv) + (13 if side == 'below' else -5):.1f}'>{rl}</text>" if rl else ""))
     months, y, m = [], d0.year, d0.month
     while (y, m) <= (d1.year, d1.month):
         first = date(y, m, 1)
