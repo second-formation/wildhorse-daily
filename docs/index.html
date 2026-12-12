@@ -57,7 +57,7 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a em { color:var(--accent); }
 .sched li { display:flex; align-items:flex-start; gap:12px; } .sched li > a, .sched li > .row { flex:1 1 auto; min-width:0; }
 .sched input.done { flex:0 0 auto; width:26px; height:26px; margin:11px 0 0; padding:0; accent-color:var(--accent); cursor:pointer; }
-.sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; }
+.sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; } .card.is-done { opacity:.5; align-self:start; padding-bottom:12px; } .card.is-done > *:not(.when):not(h2):not(.play) { display:none; } .card.is-done .play { margin:0; text-decoration:line-through; } .card.is-done::after { content:'Done. Untick it in the list above to open it again.'; display:block; margin-top:6px; color:var(--soft); font-size:.85rem; }
 .mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
 .mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
 .about { margin-top:14px; max-width:640px; } .about summary { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border:1.5px solid var(--accent); border-radius:12px; color:var(--accent); font-weight:700; cursor:pointer; list-style:none; } .about summary::-webkit-details-marker { display:none; } .about summary::after { content:'+'; font-size:1.2rem; line-height:1; } .about[open] summary::after { content:'\2212'; } .about summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; } .about p { margin:10px 0 0; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:12px 16px; color:var(--ink); }
@@ -207,7 +207,8 @@ whChart('c1', [[48.0,141.0,"2025-12-10",100000],[49.0,146.2,"2025-12-11",99399],
   try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0 && k !== KEY) localStorage.removeItem(k); } } catch (err) {}
   Array.prototype.forEach.call(document.querySelectorAll('.sched li[data-step]'), function (li) {
     var box = li.querySelector('input.done'), id = li.getAttribute('data-step');
-    function show() { li.classList.toggle('is-done', box.checked); }
+    var card = document.getElementById('card-' + id);
+    function show() { li.classList.toggle('is-done', box.checked); if (card) card.classList.toggle('is-done', box.checked); }
     box.checked = !!done[id]; show();
     box.addEventListener('change', function () { done[id] = box.checked; save(done); show(); });
   });
