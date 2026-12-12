@@ -1,0 +1,69 @@
+# Wild Horse daily
+
+Every weekday morning this repository downloads the latest 15 minute prices for the S&P 500, the Nasdaq 100 and the Dow 30, scores yesterday, and writes the day's three Wild Horse plays with their stops and sizes.
+
+<!-- TODAY:START -->
+## Plays for Friday 11 December 2026
+
+| Index | Play | What to do | Stop | Size |
+| --- | --- | --- | --- | --- |
+| S&P 500 | **Fade the gap** | At 09:30, trade against the gap. Sell if price is above yesterday's 16:00 close of 7,045.1. Buy if it is below. | 143.7 points | $6.96 a point |
+| Nasdaq 100 | **Follow the first half hour** | At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below. | 808.9 points | $1.24 a point |
+| Dow 30 | **Buy the open** | At 09:30, buy. | 860.8 points | $1.16 a point |
+
+Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. Size is for $100,000 at 1% risk a trade.
+
+| Index | Yesterday's fade | Yesterday's follow | State |
+| --- | --- | --- | --- |
+| S&P 500 | Lost 0.84R | Lost 1.00R | Fade lost, follow did not gain |
+| Nasdaq 100 | Gained 1.19R | Lost 1.00R | Fade gained, follow did not gain |
+| Dow 30 | Lost 1.00R | Gained 1.23R | Fade lost, follow gained |
+
+Tables in force: 2026-12. Updated 2026-12-11 06:17 New York time.
+Record of the calls made by this page: none scored yet.
+<!-- TODAY:END -->
+
+## Where to look
+
+| What | Where |
+| --- | --- |
+| Today's plays | This page, the block above |
+| The same as a web page | `docs/index.html` |
+| The same as data | `today.json` |
+| Every call made and how it turned out | `log/calls.csv` |
+| The tables in force this month | `tables/tables.json` |
+
+## What happens each morning
+
+1. **Download.** `scripts/download.sh` fetches the last 420 days of 15 minute bid and ask prices with dukascopy-node.
+2. **Score.** Every finished session that is not yet in `history/` is scored: all seven plays, with a stop of 1 day ATR and a close at 16:00 New York.
+3. **Refit.** On the first run of a month the three tables are refit from all earlier days in `history/`.
+4. **Call.** For each index, yesterday's fade and follow give the state, and the table gives today's play.
+5. **Publish.** The block above, the web page, `today.json` and the call log are updated and saved to the repository.
+
+The job runs at 11:17 UTC and again at 12:47 UTC, Monday to Friday. That is before the 09:30 New York open in winter and in summer. It can also be started by hand from the Actions tab.
+
+## Settings
+
+`config.json` holds the account balance, the risk a trade and the spread used for each index. The S&P 500 uses a fixed 0.4 points. The other two use the spread in the price files.
+
+## What it does not do
+
+1. It places no trades.
+2. It does not know market holidays. On a holiday, ignore the page.
+3. Its price levels come from Dukascopy. A broker's prices can differ by a small amount.
+4. If the price files are behind or incomplete, the page says so at the top. Do not trade from a page with a warning.
+
+## If the download fails on GitHub
+
+The price source may refuse requests from GitHub's servers. In that case run the same job from a Windows computer where the download works:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\run_daily.ps1
+```
+
+It needs Node.js, Python 3.9 or later and git on that computer.
+
+## Checks
+
+`python -m unittest discover -s tests` checks the clock, the trade arithmetic and that the history reproduces the December 2026 tables. The engine in `wildhorse_daily/engine.py` is the plain loop code that matched every trade of the backtest.

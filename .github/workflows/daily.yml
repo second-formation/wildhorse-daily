@@ -1,0 +1,52 @@
+name: Wild Horse daily
+
+# Runs every weekday morning before the New York open, and on demand from the Actions tab.
+# 11:17 UTC is 06:17 in New York in winter and 07:17 in summer. 12:47 UTC is a second run in case the first had stale data.
+on:
+  schedule:
+    - cron: "17 11 * * 1-5"
+    - cron: "47 12 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wildhorse-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Keep the price cache between runs
+        uses: actions/cache@v4
+        with:
+          path: data/.dukascopy-cache
+          key: dukascopy-${{ github.run_id }}
+          restore-keys: dukascopy-
+      - name: Download prices
+        run: bash scripts/download.sh
+      - name: Check the engine
+        run: python -m unittest discover -s tests -v
+      - name: Build today's plays
+        run: python -m wildhorse_daily.run --data data
+      - name: Save the result
+        run: |
+          git config user.name "wildhorse-daily"
+          git config user.email "wildhorse-daily@users.noreply.github.com"
+          git add README.md docs today.json history tables log
+          if ! git diff --cached --quiet; then
+            git commit -m "Wild Horse plays for $(date -u +%F)"
+            git push
+          fi
+      - name: Show today's plays
+        run: python -c "import json; o=json.load(open('today.json')); print(o['date']); [print(c['label'], '|', c['play_name'], '|', c.get('stop_points')) for c in o['calls']]; print('problems:', o['problems'])" >> "$GITHUB_STEP_SUMMARY"

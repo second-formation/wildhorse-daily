@@ -1,0 +1,110 @@
+{
+ "month": "2026-12",
+ "fitted_on_days_before": "2026-12-01",
+ "tables": {
+  "US500": {
+   "0": "P6",
+   "1": "P7",
+   "2": "P4",
+   "3": "P3",
+   "4": "P3",
+   "5": "P6"
+  },
+  "NAS100": {
+   "0": "P2",
+   "1": "P4",
+   "2": "P1",
+   "3": "P4",
+   "4": "P3",
+   "5": "P3"
+  },
+  "US30": {
+   "0": "P7",
+   "1": "P1",
+   "2": "P4",
+   "3": "P7",
+   "4": "P3",
+   "5": "P6"
+  }
+ },
+ "detail": {
+  "US500": {
+   "0": {
+    "days": 322,
+    "best_average_R": 0.0557
+   },
+   "1": {
+    "days": 969,
+    "best_average_R": 0.0416
+   },
+   "2": {
+    "days": 311,
+    "best_average_R": 0.0165
+   },
+   "3": {
+    "days": 123,
+    "best_average_R": 0.0426
+   },
+   "4": {
+    "days": 896,
+    "best_average_R": 0.0356
+   },
+   "5": {
+    "days": 301,
+    "best_average_R": 0.0427
+   }
+  },
+  "NAS100": {
+   "0": {
+    "days": 325,
+    "best_average_R": 0.0446
+   },
+   "1": {
+    "days": 1019,
+    "best_average_R": 0.0207
+   },
+   "2": {
+    "days": 263,
+    "best_average_R": 0.0351
+   },
+   "3": {
+    "days": 132,
+    "best_average_R": 0.0529
+   },
+   "4": {
+    "days": 903,
+    "best_average_R": 0.046
+   },
+   "5": {
+    "days": 289,
+    "best_average_R": 0.0261
+   }
+  },
+  "US30": {
+   "0": {
+    "days": 314,
+    "best_average_R": 0.0669
+   },
+   "1": {
+    "days": 939,
+    "best_average_R": 0.023
+   },
+   "2": {
+    "days": 292,
+    "best_average_R": 0.0224
+   },
+   "3": {
+    "days": 141,
+    "best_average_R": 0.065
+   },
+   "4": {
+    "days": 914,
+    "best_average_R": 0.0032
+   },
+   "5": {
+    "days": 330,
+    "best_average_R": 0.1068
+   }
+  }
+ }
+}

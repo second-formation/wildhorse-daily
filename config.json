@@ -1,0 +1,21 @@
+{
+ "balance": 100000,
+ "risk": 0.01,
+ "indexes": {
+  "US500": {
+   "label": "S&P 500",
+   "instrument": "usa500idxusd",
+   "spread": 0.4
+  },
+  "NAS100": {
+   "label": "Nasdaq 100",
+   "instrument": "usatechidxusd",
+   "spread": null
+  },
+  "US30": {
+   "label": "Dow 30",
+   "instrument": "usa30idxusd",
+   "spread": null
+  }
+ }
+}

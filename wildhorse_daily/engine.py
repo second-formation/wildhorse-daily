@@ -1,0 +1,196 @@
+"""Wild Horse daily engine. Standard library only.
+
+It reads 15 minute bid and ask files, rebuilds the day ATR, the stretch reading and the seven plays of every session,
+and reads the state of a day from the two reference trades of the session before. The rules are the ones in the
+Wild Horse playbook. The trade logic is the plain loop code that matched every trade of the backtest.
+
+Time: a bar is named by its close. All clock times are New York. Slot 0 is the 08:00 close, slot 6 is 09:30,
+slot 8 is 10:00 and slot 32 is 16:00.
+"""
+import csv
+import gzip
+from datetime import datetime, timedelta, timezone, date
+
+PLAYS = ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]
+PLAY_NAME = {"P1": "Buy the open", "P2": "Sell the open", "P3": "Follow the first half hour", "P4": "Fade the first half hour",
+             "P5": "Follow the gap", "P6": "Fade the gap", "P7": "Fade the first stretch"}
+STATE_NAME = {0: "Fade lost, follow did not gain", 1: "Fade lost, follow gained", 2: "Fade did not trade, follow did not gain",
+              3: "Fade did not trade, follow gained", 4: "Fade gained, follow did not gain", 5: "Fade gained, follow gained"}
+S0930, S1000, S1600 = 6, 8, 32
+
+
+def _nth_sunday(year, month, n):
+    d = date(year, month, 1)
+    d += timedelta(days=(6 - d.weekday()) % 7)
+    return d + timedelta(days=7 * (n - 1))
+
+
+def ny_offset_hours(utc_dt):
+    """Hours to add to UTC for New York clock time. US rule since 2007: summer time from the second Sunday of March
+    at 07:00 UTC to the first Sunday of November at 06:00 UTC."""
+    y = utc_dt.year
+    start = datetime(y, 3, 1, 7, tzinfo=timezone.utc).replace(day=_nth_sunday(y, 3, 2).day)
+    end = datetime(y, 11, 1, 6, tzinfo=timezone.utc).replace(day=_nth_sunday(y, 11, 1).day)
+    return -4 if start <= utc_dt < end else -5
+
+
+def to_ny(utc_dt):
+    """New York clock time, without a time zone attached."""
+    return (utc_dt + timedelta(hours=ny_offset_hours(utc_dt))).replace(tzinfo=None)
+
+
+def read_bars(path):
+    """A 15 minute file from dukascopy-node: timestamp (milliseconds, UTC, the bar's open), open, high, low, close."""
+    rows = {}
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt", newline="") as f:
+        for r in csv.DictReader(f):
+            t0 = datetime.fromtimestamp(int(float(r["timestamp"])) / 1000, tz=timezone.utc)
+            if t0 not in rows:
+                rows[t0] = (float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]))
+    return rows
+
+
+def sign(x):
+    return 1 if x > 0 else -1 if x < 0 else 0
+
+
+class Index:
+    """One index: its session grid, its day ATR and the result of every play on every session."""
+
+    def __init__(self, name, bid, ask, fixed_spread=None):
+        self.name = name
+        times = sorted(bid)
+        self.first_bar, self.last_bar = (times[0], times[-1]) if times else (None, None)
+        # daily bars: a new day starts at 17:00 New York, by the bar's open time
+        day_hi, day_lo, day_cl, order = {}, {}, {}, []
+        for t0 in times:
+            key = (to_ny(t0) + timedelta(hours=7)).date()
+            o, h, l, c = bid[t0]
+            if key not in day_hi:
+                day_hi[key], day_lo[key] = h, l
+                order.append(key)
+            else:
+                day_hi[key], day_lo[key] = max(day_hi[key], h), min(day_lo[key], l)
+            day_cl[key] = c
+        self.atr_prev, self.atr_after, atr, pc = {}, {}, None, None
+        for n, key in enumerate(order):
+            self.atr_prev[key] = atr if n >= 31 else None          # ATR(14) through the day before, empty for the first 30 daily bars
+            tr = day_hi[key] - day_lo[key]
+            if pc is not None:
+                tr = max(tr, abs(day_hi[key] - pc), abs(day_lo[key] - pc))
+            atr = tr if atr is None else atr + (tr - atr) / 14.0
+            self.atr_after[key] = atr if n >= 30 else None
+            pc = day_cl[key]
+        self.daily_keys = order
+        # the stretch reading on the continuous 15 minute series
+        z, a15, pc, closes = {}, None, None, []
+        for n, t0 in enumerate(times):
+            o, h, l, c = bid[t0]
+            tr = h - l if pc is None else max(h - l, abs(h - pc), abs(l - pc))
+            a15 = tr if a15 is None else a15 + (tr - a15) / 14.0
+            closes.append(c)
+            pc = c
+            z[t0] = (c - sum(closes[-20:]) / 20.0) / a15 if n >= 30 and a15 > 0 else None
+        # the session grid: 15 minute closes from 08:00 to 16:00 New York
+        self.grid = {}
+        for t0 in times:
+            end = to_ny(t0 + timedelta(minutes=15))
+            mins = end.hour * 60 + end.minute
+            if mins == 0:
+                continue
+            if 480 <= mins <= 960 and mins % 15 == 0:
+                o, h, l, c = bid[t0]
+                sp = (fixed_spread if fixed_spread is not None else ask[t0][3] - c) if t0 in ask else None
+                self.grid.setdefault(end.date(), {})[(mins - 480) // 15] = (c, h, l, sp, z[t0])
+        self.dates = sorted(self.grid)
+        self._score()
+
+    def trade(self, day, s, d, A):
+        """R of a trade entered at slot s in direction d, closed at 16:00, stop 1 day ATR. None if a fill price is missing."""
+        g = self.grid[day]
+        if s not in g or S1600 not in g or g[s][3] is None or g[S1600][3] is None:
+            return None
+        entry = g[s][0] + g[s][3] if d > 0 else g[s][0]
+        stop = entry - d * A
+        last_sp = None
+        for k in range(0, 33):
+            if k in g and g[k][3] is not None:
+                last_sp = g[k][3]
+            if k <= s or k not in g:
+                continue
+            c, h, l, sp, _ = g[k]
+            if d > 0 and l <= stop:
+                return (stop - entry) / A
+            if d < 0 and h + (last_sp if last_sp is not None else 0.0) >= stop:
+                return -(stop - entry) / A
+        exit_px = g[S1600][0] if d > 0 else g[S1600][0] + g[S1600][3]
+        return d * (exit_px - entry) / A
+
+    def _score(self):
+        self.res, self.valid, self.last16, self.state, self.stretch = {}, {}, {}, {}, {}
+        last16 = None
+        for day in self.dates:
+            g, A = self.grid[day], self.atr_prev.get(day)
+            r = [None] * 7
+            self.last16[day] = last16
+            if A is not None and A > 0 and S1600 in g:
+                if S0930 in g:
+                    r[0] = self.trade(day, S0930, 1, A)
+                    r[1] = self.trade(day, S0930, -1, A)
+                    if last16 is not None:
+                        d5 = sign(g[S0930][0] - last16)
+                        if d5 != 0:
+                            r[4] = self.trade(day, S0930, d5, A)
+                            r[5] = self.trade(day, S0930, -d5, A)
+                if S0930 in g and S1000 in g:
+                    d3 = sign(g[S1000][0] - g[S0930][0])
+                    if d3 != 0:
+                        r[2] = self.trade(day, S1000, d3, A)
+                        r[3] = self.trade(day, S1000, -d3, A)
+                for s in range(7, 29):
+                    if s in g and g[s][4] is not None and abs(g[s][4]) > 2.0:
+                        r[6] = self.trade(day, s, -sign(g[s][4]), A)
+                        self.stretch[day] = s
+                        break
+            self.res[day] = r
+            self.valid[day] = bool(A is not None and A > 0 and S0930 in g and S1000 in g and S1600 in g and r[0] is not None)
+            if S1600 in g:
+                last16 = g[S1600][0]
+        self.last16_now = last16
+        for n, day in enumerate(self.dates):
+            self.state[day] = self.state_after(self.dates[n - 1]) if n > 0 else 2
+
+    def state_after(self, prev_day):
+        """The state of the session that follows prev_day: from prev_day's fade (P7) and follow (P3)."""
+        r = self.res.get(prev_day, [None] * 7)
+        l7, l3 = r[6] or 0.0, r[2] or 0.0
+        return (2 if l7 > 0 else 0 if l7 < 0 else 1) * 2 + (1 if l3 > 0 else 0)
+
+    def atr_for(self, target):
+        """The day ATR to use on the target day: ATR(14) through the daily bar that ended at 17:00 the day before."""
+        if self.atr_prev.get(target) is not None:
+            return self.atr_prev[target]
+        done = [k for k in self.daily_keys if k < target]
+        return self.atr_after.get(done[-1]) if done else None
+
+
+def fit_tables(rows, before):
+    """The table of one index: for each state, the play with the best average over all earlier days.
+    rows: (date, state, [seven results, 0 when a play had no trade]) of valid days. before: the first day not used."""
+    sums, cnt = [[0.0] * 7 for _ in range(6)], [0] * 6
+    for d, st, r in rows:
+        if d < before:
+            cnt[st] += 1
+            for j in range(7):
+                sums[st][j] += r[j]
+    table, avg = {}, {}
+    for st in range(6):
+        if cnt[st] >= 15:
+            mu = [sums[st][j] / cnt[st] for j in range(7)]
+            best = max(range(7), key=lambda j: (mu[j], -j))
+            table[st] = PLAYS[best] if mu[best] > 0 else None
+            avg[st] = dict(days=cnt[st], best_average_R=round(mu[best], 4))
+        else:
+            table[st], avg[st] = None, dict(days=cnt[st], best_average_R=None)
+    return table, avg
