@@ -1,0 +1,38 @@
+{
+ "updated_new_york": "2026-12-12 00:13",
+ "start_balance": 100000.0,
+ "balance": 100000.0,
+ "total_dollars": 0.0,
+ "total_R": 0,
+ "trades": 0,
+ "wins": 0,
+ "average_R": null,
+ "target": {
+  "pct": 0.1,
+  "dollars": 10000.0,
+  "reached_pct": 0.0
+ },
+ "overall": {
+  "pct": 0.1,
+  "floor": 90000.0,
+  "room": 10000.0
+ },
+ "daily": {
+  "pct": 0.05,
+  "worst_day_pct": 0.0
+ },
+ "max_drawdown": 0.0,
+ "peak": 100000.0,
+ "streak": {
+  "days": 0,
+  "kind": "none"
+ },
+ "best_day": null,
+ "worst_day": null,
+ "days": [],
+ "months": [],
+ "by_index": [],
+ "trades_list": [],
+ "pending": [],
+ "unscorable": 0
+}
