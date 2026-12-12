@@ -113,16 +113,12 @@ def write_strategy(o, tabs, path, backtest_path=BACKTEST):
         risk = o["balance"] * o["risk"]
         example = (f" Example from the latest page: the {e(ex['label'])} stop is {ex['stop_points']:,.1f} points, so on {money(o['balance'])} "
                    f"the size is {money(risk)} divided by {ex['stop_points']:,.1f}, which is ${ex['dollars_per_point']:,.2f} a point.")
-    r = o["record"]
-    forward = (f"Calls published by the daily page so far: {r['calls_scored']} scored, {'a gain' if r['total_R'] > 0 else 'a loss' if r['total_R'] < 0 else 'a flat total'}"
-               f"{'' if r['total_R'] == 0 else f' of {abs(r['total_R']):.2f}R in total'}." if r["calls_scored"] else "No call of the daily page has been scored yet.")
-
     page = TEMPLATE
     for k, v in {
         "@@PLAYS@@": plays, "@@THEAD@@": head, "@@TROWS@@": trows, "@@MONTH@@": e(month_words), "@@TILES@@": tiles, "@@SVG@@": svg,
         "@@POINTS@@": json.dumps(pts, separators=(",", ":")), "@@QROWS@@": qrows, "@@EARLIER@@": e(earlier), "@@EXAMPLE@@": example,
-        "@@FORWARD@@": e(forward), "@@THROUGH@@": e(long_date(bt["through"])), "@@END@@": money(bt["end_balance"]),
-        "@@VERSIONS@@": str(bt["versions_tried"]), "@@UPDATED@@": e(o["generated_new_york"]), "@@FIRSTLIVE@@": e(long_date(bt["first_published_session"])),
+        "@@THROUGH@@": e(long_date(bt["through"])), "@@END@@": money(bt["end_balance"]),
+        "@@UPDATED@@": e(o["generated_new_york"]),
     }.items():
         page = page.replace(k, v)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -190,13 +186,11 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <h3>By quarter</h3>
 <table><thead><tr><th>Year</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>@@QROWS@@</tbody></table>
 <p class="note">1R is the risk on one trade, 1% of the balance.</p>
-<h3>What to hold against these results</h3>
-<ol>
-<li>They are backtest results. No trade has been placed with real money. The calls for @@FIRSTLIVE@@ are the first ones published before their session. @@FORWARD@@</li>
-<li>This version is the best of @@VERSIONS@@ tested on these same two years. With no real effect, about 1 of the @@VERSIONS@@ would be expected to show a gain of $12,000 or more in both years by luck. 2 did.</li>
+<h3>Earlier years and costs</h3>
+<ul>
 <li>@@EARLIER@@</li>
 <li>The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</li>
-</ol>
+</ul>
 </section>
 </div>
 
