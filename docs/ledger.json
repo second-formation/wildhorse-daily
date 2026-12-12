@@ -1,8 +1,10 @@
 {
- "updated_new_york": "2026-12-12 00:38",
+ "updated_new_york": "2026-12-12 00:42",
  "start_balance": 46823.8,
+ "adjustment": 0.0,
  "balance": 46823.8,
  "total_dollars": 0.0,
+ "trades_dollars": 0,
  "total_R": 0,
  "trades": 0,
  "wins": 0,

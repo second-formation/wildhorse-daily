@@ -25,6 +25,7 @@ tbody th { font-weight:600; white-space:nowrap; } td.pos, td.neg, td:last-child 
 button { font:inherit; padding:9px 14px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
 .ed-save { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:700; } .ed-actions { display:flex; gap:10px; margin:12px 0; } .ed-actions button { flex:1; min-height:44px; }
 .ed-del { margin-top:10px; color:var(--bad); } #ed-key button { margin-top:8px; }
+.stale { border-left:4px solid var(--accent); font-weight:600; }
 footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 
 .chart { position: relative; margin: 4px 0 6px; } .chart svg { display: block; width: 100%; height: auto; }
@@ -34,8 +35,8 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 .c-ref { stroke: var(--soft); stroke-width: 1.2; stroke-dasharray: 5 4; } .c-reft { fill: var(--soft); font-size: 11px; }
 .c-tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
 </style></head><body><main>
-<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-12 00:38 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
-<div class='tiles'><div><span>Balance</span><b>$46,823.80</b><small>started at $46,823.80</small></div><div><span>Profit</span><b class='pos'>$0.00</b><small>0.00R in total</small></div><div><span>Trades</span><b>0</b><small>0 won</small></div><div><span>Average trade</span><b>none yet</b><small>in R</small></div></div>
+<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-12 00:42 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+<div class='tiles'><div><span>Balance</span><b>$46,823.80</b><small>started at $46,823.80</small></div><div><span>Profit</span><b class='pos'>$0.00</b><small>0.00R from the ledger's trades</small></div><div><span>Trades</span><b>0</b><small>0 won</small></div><div><span>Average trade</span><b>none yet</b><small>in R</small></div></div>
 <section class='card'><p>No scored trades yet. Tick a step on the daily page after you place the trade. It is scored after the 16:00 close.</p></section>
 <section class='card'><h3>Progress against the prop firm rules</h3><p><b>Profit target, 10%:</b> $0.00 of $4,682.38, 0% of the way.</p><div class='bar good' role='presentation'><span style='width:0.0%'></span></div><p><b>Overall loss limit, 10%:</b> the balance must stay above $42,141.42. Room left: $4,682.38.</p><div class='bar warn' role='presentation'><span style='width:0.0%'></span></div><p><b>Daily loss limit, 5%:</b> worst day so far lost 0.00% of the balance it started with.</p><div class='bar warn' role='presentation'><span style='width:0.0%'></span></div><p class='note'>Largest drop from a high: $0.00. </p></section>
 
@@ -44,12 +45,13 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 <p class="note">Change any number to match your broker: lots, entry, exit, how it closed, dollars after commission and R. Changing a price or the lots works the dollars and R out again; type over them to set them yourself. Trades you edit are never rescored. You can also add a trade you did not tick, or delete one.</p>
 <div id="ed-key" hidden><label class="ed-f">Ledger key<input id="ed-keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" id="ed-connect">Connect</button></div>
 <div id="ed-body" hidden>
-<label class="ed-f">Starting balance, $<input id="ed-start" inputmode="decimal" autocomplete="off"></label>
+<label class="ed-f">Starting balance, $. The account size the prop firm rules are measured from<input id="ed-start" inputmode="decimal" autocomplete="off"></label>
+<label class="ed-f">Results before this ledger, $. Losses with a minus sign, for example -3176.20<input id="ed-adj" inputmode="decimal" autocomplete="off"></label>
 <div class="ed-actions"><button type="button" id="ed-add">Add a trade</button><button type="button" id="ed-save" class="ed-save">Save</button></div>
 <div id="ed-list"></div>
 <div class="ed-actions"><button type="button" onclick="document.getElementById('ed-save').click()" class="ed-save">Save</button></div>
 </div>
-<p class="note" id="ed-status" role="status"></p><span id="ed-data" data-start="46823.80" hidden></span></details>
+<p class="note" id="ed-status" role="status"></p><span id="ed-data" data-start="46823.80" data-adj="0.00" hidden></span></details>
 <footer><p>Trades come from the steps ticked on the daily page. Each is scored from your fill price on Dukascopy 15 minute prices: stopped when the price reached the stop, otherwise closed at 16:00. Your broker's prices can differ by a few points and commissions are not included, so your broker statement is the final record.</p>
 <p>The progress section uses a 10% target, a 10% overall loss limit and a 5% daily loss limit on a starting balance of $46,823.80.</p></footer>
 </main><script>
@@ -170,6 +172,7 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
         .sort(function (a, b) { return (b.date + b.index).localeCompare(a.date + a.index); })
         .forEach(function (r) { list.appendChild(cardFor(r, false)); });
     startIn.value = settings.start_balance || $('ed-data').dataset.start;
+    $('ed-adj').value = settings.adjustment != null ? settings.adjustment : ($('ed-data').dataset.adj || '0');
   }
   function loadAll() {
     say('Reading your ledger.');
@@ -218,11 +221,13 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
   $('ed-save').addEventListener('click', function () {
     var c = collect();
     if (c.problem) { say(c.problem); return; }
-    var sb = num(startIn.value), jobs = [];
+    var sb = num(startIn.value), adj = num($('ed-adj').value);
+    if ($('ed-adj').value.trim() && adj === null) { say('Results before this ledger is not a number.'); return; }
+    if (adj === null) adj = 0;
     say('Saving.');
     var chain = putFile('trades.csv', toText(c.rows), sha, 'Edit the ledger by hand');
-    if (sb && sb > 0 && String(sb) !== String(settings.start_balance || '')) {
-      chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb}), null, 1) + '\n', setSha, 'Set the starting balance'); });
+    if ((sb && sb > 0 && sb !== num(settings.start_balance)) || adj !== (num(settings.adjustment) || 0)) {
+      chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb && sb > 0 ? sb : settings.start_balance, adjustment: adj}), null, 1) + '\n', setSha, 'Set the starting balance'); });
     }
     chain.then(function () { return publishNow(); }).then(function (ok) {
       return loadAll().then(function () {
@@ -243,6 +248,15 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
   });
   box.addEventListener('toggle', function () { if (box.open && key && !rows.length && body.hidden) loadAll(); });
   if (!key) { keyWrap.hidden = false; say('Editing needs your ledger key on this device.'); }
+  else getFile('settings.json').then(function (f) {
+    var d = {}; try { d = f.text ? JSON.parse(f.text) : {}; } catch (err) {}
+    var sb = parseFloat(d.start_balance), pub = parseFloat($('ed-data').dataset.start), adj = parseFloat(d.adjustment) || 0, padj = parseFloat($('ed-data').dataset.adj) || 0;
+    if (sb > 0 && (Math.abs(sb - pub) >= 0.005 || Math.abs(adj - padj) >= 0.005)) {
+      var n = document.createElement('p'); n.className = 'card stale';
+      n.textContent = 'You saved new account numbers: a starting balance of $' + sb.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' and $' + adj.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' before the ledger. The figures on this page update at the next run, after the close or before the open.';
+      var h = document.querySelector('header'); h.parentNode.insertBefore(n, h.nextSibling);
+    }
+  }).catch(function () {});
   window.addEventListener('beforeunload', function (ev) { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 })();
 </script></body></html>
