@@ -5,28 +5,44 @@ Every weekday morning this repository downloads the latest 15 minute prices for 
 <!-- TODAY:START -->
 ## Plays for Monday 14 December 2026
 
-| Index | Play | What to do | Stop | Size |
-| --- | --- | --- | --- | --- |
-| S&P 500 | **Follow the first half hour** | At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below. | 143.3 points | $6.98 a point |
-| Nasdaq 100 | **Sell the open** | At 09:30, sell. | 814.0 points | $1.23 a point |
-| Dow 30 | **Follow the first half hour** | At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below. | 848.7 points | $1.18 a point |
+### S&P 500: Follow the first half hour
+
+At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below.
+
+**Stop:** 143.3 points from the fill. **Size:** $6.98 a point.
+
+Yesterday the fade gained 0.19R and the follow lost 0.20R.
+
+### Nasdaq 100: Sell the open
+
+At 09:30, sell.
+
+**Stop:** 814.0 points from the fill. **Size:** $1.23 a point.
+
+Yesterday the fade lost 0.00R and the follow lost 0.40R.
+
+### Dow 30: Follow the first half hour
+
+At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below.
+
+**Stop:** 848.7 points from the fill. **Size:** $1.18 a point.
+
+Yesterday the fade gained 0.48R and the follow lost 0.14R.
+
+### Every day
 
 Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. Size is for $100,000 at 1% risk a trade.
 
-| Index | Yesterday's fade | Yesterday's follow | State |
-| --- | --- | --- | --- |
-| S&P 500 | Gained 0.19R | Lost 0.20R | Fade gained, follow did not gain |
-| Nasdaq 100 | Lost 0.00R | Lost 0.40R | Fade lost, follow did not gain |
-| Dow 30 | Gained 0.48R | Lost 0.14R | Fade gained, follow did not gain |
-
 Tables in force: 2026-12. Updated 2026-12-11 21:28 New York time.
-Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 gains.
+
+Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 with a gain.
 <!-- TODAY:END -->
 
 ## Where to look
 
 | What | Where |
 | --- | --- |
+| Today's plays, for a phone | `TODAY.md` |
 | Today's plays | This page, the block above |
 | The same as a web page | `docs/index.html` |
 | The same as data | `today.json` |

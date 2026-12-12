@@ -87,7 +87,8 @@ def cap(s):
 def outcome(r):
     if r is None:
         return "did not trade"
-    return f"gained {r:.2f}R" if r > 0 else f"lost {abs(r):.2f}R" if r < 0 else "ended flat"
+    size = f"{abs(r):.2f}R" if abs(r) >= 0.005 else "under 0.01R"
+    return f"gained {size}" if r > 0 else f"lost {size}" if r < 0 else "ended flat"
 
 
 def run(data, root=HERE, target=None, now=None):
@@ -199,6 +200,7 @@ def run(data, root=HERE, target=None, now=None):
     json.dump(out, open(os.path.join(root, "today.json"), "w"), indent=1)
     write_page(out, os.path.join(root, "docs", "index.html"))
     write_readme_block(out, os.path.join(root, "README.md"))
+    write_today(out, os.path.join(root, "TODAY.md"))
     return out
 
 
@@ -207,20 +209,24 @@ def md_block(o):
     lines = [f"## Plays for {d.strftime('%A')} {d.day} {d.strftime('%B %Y')}", ""]
     if o["problems"]:
         lines += ["**Check the data before trading:**", ""] + [f"1. {p}" for p in o["problems"]] + [""]
-    lines += ["| Index | Play | What to do | Stop | Size |", "| --- | --- | --- | --- | --- |"]
     for c in o["calls"]:
-        stop = f"{c['stop_points']:,.1f} points" if c.get("stop_points") else ""
-        size = f"${c['dollars_per_point']:,.2f} a point" if c.get("dollars_per_point") and c.get("play") else ""
-        lines.append(f"| {c['label']} | **{c['play_name']}** | {c['instruction']} | {stop if c.get('play') else ''} | {size} |")
-    lines += ["", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. "
-              f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "", "| Index | Yesterday's fade | Yesterday's follow | State |", "| --- | --- | --- | --- |"]
-    for c in o["calls"]:
+        lines += [f"### {c['label']}: {c['play_name']}", "", c["instruction"], ""]
+        if c.get("play") and c.get("stop_points"):
+            lines += [f"**Stop:** {c['stop_points']:,.1f} points from the fill. **Size:** ${c['dollars_per_point']:,.2f} a point.", ""]
         if "state" in c:
-            lines.append(f"| {c['label']} | {cap(c['fade'])} | {cap(c['follow'])} | {c['state_name']} |")
+            lines += [f"Yesterday the fade {c['fade']} and the follow {c['follow']}.", ""]
     r = o["record"]
-    lines += ["", f"Tables in force: {o['tables_month']}. Updated {o['generated_new_york']} New York time.",
-              f"Record of the calls made by this page: {r['calls_scored']} scored, {total_words(r['total_R'])}, {r['wins']} gains." if r["calls_scored"] else "Record of the calls made by this page: none scored yet."]
+    lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. "
+              f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "",
+              f"Tables in force: {o['tables_month']}. Updated {o['generated_new_york']} New York time.", "",
+              (f"Record of the calls made by this page: {r['calls_scored']} scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"]
+               else "Record of the calls made by this page: none scored yet.")]
     return "\n".join(lines)
+
+
+def write_today(o, path):
+    """TODAY.md: the day's plays alone, for a phone."""
+    open(path, "w").write("# Wild Horse\n\n" + md_block(o).replace("## Plays for", "## Plays for", 1) + "\n")
 
 
 def write_readme_block(o, path):
@@ -250,7 +256,7 @@ def write_page(o, path):
         warn = "<section class='warn'><h2>Check the data before trading</h2><ol>" + "".join(f"<li>{e(p)}</li>" for p in o["problems"]) + "</ol></section>"
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
-    rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} gains." if r["calls_scored"] else "No calls scored yet.")
+    rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wild Horse plays for {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</title>
@@ -298,10 +304,20 @@ def fmt_result(x):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True)
+    ap.add_argument("--data", default=None)
+    ap.add_argument("--render-only", action="store_true", help="rebuild the pages from today.json without the price files")
     ap.add_argument("--root", default=HERE)
     ap.add_argument("--date", default=None, help="the session to call, YYYY-MM-DD. Default: today before 16:00 New York, otherwise the next weekday")
     a = ap.parse_args(argv)
+    if a.render_only:
+        o = json.load(open(os.path.join(a.root, "today.json")))
+        write_page(o, os.path.join(a.root, "docs", "index.html"))
+        write_readme_block(o, os.path.join(a.root, "README.md"))
+        write_today(o, os.path.join(a.root, "TODAY.md"))
+        print(md_block(o))
+        return 0
+    if not a.data:
+        ap.error("--data is needed unless --render-only is given")
     o = run(a.data, a.root, date.fromisoformat(a.date) if a.date else None)
     print(md_block(o))
     return 0

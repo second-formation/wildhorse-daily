@@ -15,7 +15,7 @@ foreach ($name in $markets.Keys) {
 }
 Pop-Location
 python -m wildhorse_daily.run --data data
-git add README.md docs today.json history tables log
+git add README.md TODAY.md docs today.json history tables log
 git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
   git commit -m "Wild Horse plays, built on this computer"
