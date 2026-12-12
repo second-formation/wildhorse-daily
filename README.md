@@ -3,24 +3,24 @@
 Every weekday morning this repository downloads the latest 15 minute prices for the S&P 500, the Nasdaq 100 and the Dow 30, scores yesterday, and writes the day's three Wild Horse plays with their stops and sizes.
 
 <!-- TODAY:START -->
-## Plays for Friday 11 December 2026
+## Plays for Monday 14 December 2026
 
 | Index | Play | What to do | Stop | Size |
 | --- | --- | --- | --- | --- |
-| S&P 500 | **Fade the gap** | At 09:30, trade against the gap. Sell if price is above yesterday's 16:00 close of 7,045.1. Buy if it is below. | 143.7 points | $6.96 a point |
-| Nasdaq 100 | **Follow the first half hour** | At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below. | 808.9 points | $1.24 a point |
-| Dow 30 | **Buy the open** | At 09:30, buy. | 860.8 points | $1.16 a point |
+| S&P 500 | **Follow the first half hour** | At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below. | 143.3 points | $6.98 a point |
+| Nasdaq 100 | **Sell the open** | At 09:30, sell. | 814.0 points | $1.23 a point |
+| Dow 30 | **Follow the first half hour** | At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below. | 848.7 points | $1.18 a point |
 
 Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. Size is for $100,000 at 1% risk a trade.
 
 | Index | Yesterday's fade | Yesterday's follow | State |
 | --- | --- | --- | --- |
-| S&P 500 | Lost 0.84R | Lost 1.00R | Fade lost, follow did not gain |
-| Nasdaq 100 | Gained 1.19R | Lost 1.00R | Fade gained, follow did not gain |
-| Dow 30 | Lost 1.00R | Gained 1.23R | Fade lost, follow gained |
+| S&P 500 | Gained 0.19R | Lost 0.20R | Fade gained, follow did not gain |
+| Nasdaq 100 | Lost 0.00R | Lost 0.40R | Fade lost, follow did not gain |
+| Dow 30 | Gained 0.48R | Lost 0.14R | Fade gained, follow did not gain |
 
-Tables in force: 2026-12. Updated 2026-12-11 06:17 New York time.
-Record of the calls made by this page: none scored yet.
+Tables in force: 2026-12. Updated 2026-12-11 21:28 New York time.
+Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 gains.
 <!-- TODAY:END -->
 
 ## Where to look
