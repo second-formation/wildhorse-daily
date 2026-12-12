@@ -22,6 +22,7 @@ PLAY_DOES = [
     ("P6", "At 09:30, sell if price is above yesterday's 16:00 close. Buy if it is below."),
     ("P7", "From 09:45 to 15:00, at the first 15 minute close more than 2 ATR(14) from the average of the last 20 closes, "
            "trade back toward the average. No stretch means no trade."),
+    (E.SALE, "At 12:00, sell. Only on sessions from the 16th of the month to the third Friday."),
 ]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -174,9 +175,10 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <div class="cols">
 <section><h2>The strategy</h2>
 <ol>
-<li><b>Three indexes, one trade a day in each at most.</b> Trades are opened in the New York morning and closed at 16:00 New York. Nothing is held overnight.</li>
+<li><b>Three indexes, one trade a day in each at most.</b> Trades are opened in the New York morning, or at 12:00 on noon sale days, and closed at 16:00 New York. Nothing is held overnight.</li>
 <li><b>Read yesterday.</b> In each index two plays are scored every day, whether or not they were traded: the fade (fade the first stretch) and the follow (follow the first half hour). The fade gained, lost or did not trade. The follow gained or did not. That gives six states.</li>
 <li><b>Look up today's play.</b> Each index has its own table from yesterday's state to today's play. For each state the table holds the play with the best average result on all earlier days in that state, with at least 15 such days and an average above zero. A state with no such play has no trade. The tables are refit on the first of each month.</li>
+<li><b>From the 16th to the third Friday, sell at noon.</b> On sessions from the 16th of the month up to the third Friday the table is set aside and all three indexes are sold at 12:00. That is 0 to 5 sessions a month. On every other day the table's play is traded.</li>
 <li><b>Trade it with a fixed risk.</b> The stop is 1 day ATR from the fill (the 14 day ATR of daily bars through the day before). Each trade risks 1% of the balance.</li>
 </ol>
 <h3>The plays</h3>
@@ -195,6 +197,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <h3>Every year from 2015</h3>
 <div class="years">@@YTABS@@</div>
 <p class="note">@@YSUM@@ Each year starts at $100,000. 2015 starts in May, when the first tables had enough days, and 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
+<p class="note">The noon sale joined the plan on 12 December 2026. Every result on this page is a backtest of the plan as it stands now.</p>
 <p class="note">The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</p>
 </section>
 </div>
@@ -203,7 +206,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <ol>
 <li><b>Before the open, read the <a href="./">daily page</a>.</b> It is rebuilt every weekday morning from fresh prices. For each index it gives the play, the stop in points and an order ticket. Type the prices into the ticket and it gives the side, the size in lots and the stop loss price.</li>
 <li><b>Size the trade.</b> Dollars a point = 1% of your balance divided by the stop in points. The daily page shows the size for $100,000.@@EXAMPLE@@</li>
-<li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
+<li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, 12:00 on a noon sale day, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
 <li><b>Place the stop</b> 1 day ATR from your fill, on the losing side. The stop is not moved.</li>
 <li><b>Close at 16:00 New York</b> if the stop has not been hit. One trade in each index a day at most.</li>
 <li><b>Do nothing else.</b> The states, the monthly refit of the tables and the record of every call are kept by the daily page. The page does not know market holidays, so there is no trade on a day the market is closed.</li>

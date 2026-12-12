@@ -36,16 +36,18 @@ def load_history(path):
     if os.path.exists(path):
         with open(path, newline="") as f:
             for r in csv.DictReader(f):
-                rows.append(dict(date=date.fromisoformat(r["date"]), state=int(r["state"]), R=[float(r[p]) for p in E.PLAYS], traded=r["traded"], day_atr=float(r["day_atr"])))
+                rows.append(dict(date=date.fromisoformat(r["date"]), state=int(r["state"]), R=[float(r[p]) for p in E.PLAYS], traded=r["traded"], day_atr=float(r["day_atr"]),
+                                 sale=float(r[E.SALE]) if r.get(E.SALE) not in (None, "") else None))
     return rows
 
 
 def save_history(path, rows):
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr"])
+        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE])
         for r in rows:
-            w.writerow([r["date"].isoformat(), r["state"]] + [repr(float(x)) for x in r["R"]] + [r["traded"], repr(float(r["day_atr"]))])
+            w.writerow([r["date"].isoformat(), r["state"]] + [repr(float(x)) for x in r["R"]] + [r["traded"], repr(float(r["day_atr"])),
+                                                                                          "" if r.get("sale") is None else repr(float(r["sale"]))])
 
 
 def target_day(now_utc):
@@ -74,6 +76,8 @@ def instruction(play, last16):
         return "At 10:00, trade with the move from 09:30 to 10:00. Buy if the 10:00 price is above the 09:30 price. Sell if it is below."
     if play == "P4":
         return "At 10:00, trade against the move from 09:30 to 10:00. Sell if the 10:00 price is above the 09:30 price. Buy if it is below."
+    if play == E.SALE:
+        return "At 12:00, sell."
     ref = f"{last16:,.1f}" if last16 is not None else "yesterday's 16:00 close"
     if play == "P5":
         return f"At 09:30, trade with the gap. Buy if price is above yesterday's 16:00 close of {ref}. Sell if it is below."
@@ -133,7 +137,12 @@ def run(data, root=HERE, target=None, now=None):
                     problems.append(f"{c['label']}: not enough price history before {d} to score it.")
                     continue
                 r = ix.res[d]
-                h.append(dict(date=d, state=ix.state[d], R=[x or 0.0 for x in r], traded="".join("1" if x is not None else "0" for x in r), day_atr=ix.atr_prev[d]))
+                h.append(dict(date=d, state=ix.state[d], R=[x or 0.0 for x in r], traded="".join("1" if x is not None else "0" for x in r), day_atr=ix.atr_prev[d],
+                              sale=ix.sale(d)))
+        # the noon sale of a session already in the history, where it is not yet scored and the prices are in the files
+        for r in h:
+            if r.get("sale") is None and r["date"] in ix.grid and bars_before.get(r["date"], 0) >= MIN_DAILY_BARS:
+                r["sale"] = ix.sale(r["date"])
         save_history(os.path.join(root, "history", f"{name}.csv"), h)
 
     # tables: refit on the first run of a month
@@ -171,13 +180,16 @@ def run(data, root=HERE, target=None, now=None):
             problems.append(f"{c['label']}: the session of {prev} has no 16:00 close. The data is incomplete.")
         r = ix.res[prev]
         st = ix.state_after(prev)
-        play = tabs["tables"][name].get(str(st))
+        table_play = tabs["tables"][name].get(str(st))
+        # from the 16th of the month to the third Friday the plan sells at noon in place of the table's play
+        play = E.SALE if E.sale_window(target) else table_play
         atr = ix.atr_for(target)
         if atr is None:
             problems.append(f"{c['label']}: no day ATR for {target}.")
         last16 = ix.last16_now
         risk_dollars = cfg["balance"] * cfg["risk"]
         call.update(fade=outcome(r[6]), follow=outcome(r[2]), state=st, state_name=E.STATE_NAME[st], play=play, play_name=E.PLAY_NAME.get(play, "No trade"),
+                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"),
                     instruction=instruction(play, last16), day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
                     dollars_per_point=round(risk_dollars / atr, 2) if atr else None, risk_dollars=round(risk_dollars, 0),
                     yesterday_close=round(last16, 1) if last16 is not None else None,
@@ -196,6 +208,8 @@ def run(data, root=HERE, target=None, now=None):
                 if row["play"] in E.PLAYS:
                     j = E.PLAYS.index(row["play"])
                     row["result"] = f"{h[d]['R'][j]:.4f}" if h[d]["traded"][j] == "1" else "no trade"
+                elif row["play"] == E.SALE:
+                    row["result"] = f"{h[d]['sale']:.4f}" if h[d].get("sale") is not None else "no trade"
                 else:
                     row["result"] = "no trade"
             elif hist[row["index"]] and d < hist[row["index"]][-1]["date"]:
@@ -222,7 +236,8 @@ def run(data, root=HERE, target=None, now=None):
 
 def daily_series(root, names):
     """Every session in the history from the first trade on: [(date, total R of the day, number of trades)].
-    It is what the table in force each month would have called. Every month's table is fitted on the days before that month only."""
+    It is what the plan would have called: the noon sale from the 16th of the month to the third Friday, and on every other day
+    the play of the table in force that month. Every month's table is fitted on the days before that month only."""
     by_day = {}
     for name in names:
         h = load_history(os.path.join(root, "history", f"{name}.csv"))
@@ -233,9 +248,14 @@ def daily_series(root, names):
             if (d.year, d.month) != cur:
                 cur = (d.year, d.month)
                 table, _ = E.fit_tables(rows, date(d.year, d.month, 1))
+            cell = by_day.setdefault(d, [0.0, 0])
+            if E.sale_window(d):
+                if r.get("sale") is not None:
+                    cell[0] += r["sale"]
+                    cell[1] += 1
+                continue
             play = table.get(r["state"])
             took = bool(play) and r["traded"][E.PLAYS.index(play)] == "1"
-            cell = by_day.setdefault(d, [0.0, 0])
             if took:
                 cell[0] += r["R"][E.PLAYS.index(play)]
                 cell[1] += 1
@@ -359,7 +379,7 @@ def write_readme_block(o, path):
         open(path, "w").write(text)
 
 
-WHEN = {"P1": "09:30", "P2": "09:30", "P5": "09:30", "P6": "09:30", "P7": "09:45", "P3": "10:00", "P4": "10:00"}
+WHEN = {"P1": "09:30", "P2": "09:30", "P5": "09:30", "P6": "09:30", "P7": "09:45", "P3": "10:00", "P4": "10:00", E.SALE: "12:00"}
 
 
 def in_order(calls):
@@ -1275,8 +1295,8 @@ def write_page(o, path):
                     f"<div><span>Risk</span><b class='n-risk'>${c['risk_dollars']:,.0f}</b></div></div>")
         ticket = ""
         if has and c.get("stop_points"):
-            side = {"P1": "buy", "P2": "sell"}.get(c["play"], "")
-            when = {"P1": "09:30", "P2": "09:30", "P3": "10:00", "P4": "10:00", "P5": "09:30", "P6": "09:30"}.get(c["play"], "")
+            side = {"P1": "buy", "P2": "sell", E.SALE: "sell"}.get(c["play"], "")
+            when = {"P1": "09:30", "P2": "09:30", "P3": "10:00", "P4": "10:00", "P5": "09:30", "P6": "09:30", E.SALE: "12:00"}.get(c["play"], "")
             tm = f"at {when} New York" if when else "at the first stretch, between 09:45 and 15:00 New York"
             ix = e(c["index"])
             ref = c.get("yesterday_close")
@@ -1305,6 +1325,9 @@ def write_page(o, path):
             where = "level with" if abs(diff) < 0.05 else f"{abs(diff):,.1f} points {'above' if diff > 0 else 'below'}"
             after = f" After hours: the last price in the data is {lp:,.1f} at {e(lb[11:])} New York on {e(lb[:10])}, {where} yesterday's 16:00 close of {yc:,.1f}."
         why = (f"<p class='why'>Yesterday the fade {e(c['fade'])} and the follow {e(c['follow'])}. State: {e(c['state_name'])}.{after}</p>" if "state" in c else "")
+        if c.get("play") == E.SALE:
+            why = (f"<p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. "
+                   f"The table's play for today, {e(c.get('table_play_name', 'No trade'))}, is not traded.{after}</p>")
         wt = when_words(c.get("play")) if has else ""
         badge = (f"<p class='when'><b>{wt}</b><span>New York{', at the first stretch' if c.get('play') == 'P7' else ''}</span>"
                  f"<span class='when-local' data-nytime='{WHEN.get(c.get('play'), '')}'></span></p>" if wt else "")

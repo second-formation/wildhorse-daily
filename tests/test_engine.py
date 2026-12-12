@@ -112,13 +112,15 @@ class StrategyPage(unittest.TestCase):
             strategy_page.write_strategy(o, tabs, out)
             page = open(out).read()
         self.assertNotIn("@@", page)
-        self.assertIn("$37,629 gain", page)
+        self.assertIn("$55,213 gain", page)
+        self.assertIn("Sell at noon", page)
+        self.assertIn("From the 16th to the third Friday, sell at noon.", page)
         self.assertIn("not investment advice", page)
         bt = json.load(open(strategy_page.BACKTEST))
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
-        self.assertIn("$29,600 loss", page)
+        self.assertIn("$26,434 loss", page)
 
 class DailyPage(unittest.TestCase):
     def test_curve_and_tickets(self):
@@ -272,6 +274,71 @@ class Evaluation(unittest.TestCase):
             guide_page.write_guide(g)
             self.assertIn("how to use the daily page", open(g).read())
 
+
+
+class NoonSale(unittest.TestCase):
+    """The noon sale: sell at 12:00 on sessions from the 16th of the month to the third Friday, in place of the table's play."""
+
+    def test_the_window(self):
+        self.assertEqual(E.third_friday(2026, 12), date(2026, 12, 18))
+        self.assertEqual(E.third_friday(2027, 1), date(2027, 1, 15))
+        self.assertEqual([d for d in range(1, 32) if E.sale_window(date(2026, 12, d))], [16, 17, 18])
+        self.assertEqual([d for d in range(1, 32) if E.sale_window(date(2027, 1, d))], [])
+        self.assertEqual([d for d in range(1, 32) if E.sale_window(date(2027, 5, d))], [16, 17, 18, 19, 20, 21])
+        self.assertEqual(E.PLAY_NAME[E.SALE], "Sell at noon")
+        self.assertNotIn(E.SALE, E.PLAYS)
+
+    def test_the_sale_is_a_sell_at_the_noon_close(self):
+        bid = flat_bars(datetime(2024, 1, 1, tzinfo=timezone.utc), 420)
+        ix = E.Index("X", bid, {t: (o + 0.5, h + 0.5, l + 0.5, c + 0.5) for t, (o, h, l, c) in bid.items()})
+        day = [d for d in ix.dates if ix.valid.get(d)][-1]
+        self.assertEqual(E.S1200, 16)
+        self.assertEqual(ix.sale(day), ix.trade(day, E.S1200, -1, ix.atr_prev[day]))
+        self.assertIsNotNone(ix.sale(day))
+
+    def test_the_history_holds_the_sale_and_the_series_uses_it_on_window_days(self):
+        import os
+        from wildhorse_daily import run as R
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        names = ["US500", "NAS100", "US30"]
+        hist = {n: {r["date"]: r for r in R.load_history(os.path.join(root, "history", f"{n}.csv"))} for n in names}
+        series = {d: (v, k) for d, v, k in R.daily_series(root, names)}
+        for d in (date(2026, 11, 17), date(2026, 6, 16), date(2025, 12, 19)):
+            self.assertTrue(E.sale_window(d))
+            want = sum(hist[n][d]["sale"] for n in names)
+            self.assertAlmostEqual(series[d][0], want, places=9)
+            self.assertEqual(series[d][1], 3)
+        total = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31) and E.sale_window(d))
+        self.assertAlmostEqual(total, 48.15, places=2)
+
+    def test_the_call_on_a_window_day(self):
+        from wildhorse_daily import run as R
+        self.assertEqual(R.instruction(E.SALE, 7000.0), "At 12:00, sell.")
+        self.assertEqual(R.WHEN[E.SALE], "12:00")
+        calls = [dict(play="P3"), dict(play=E.SALE), dict(play="P1")]
+        self.assertEqual([c["play"] for c in R.in_order(calls)], ["P1", "P3", E.SALE])
+
+    def test_the_ticket_on_a_window_day(self):
+        import json, os, tempfile
+        from wildhorse_daily import run as R
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        o = json.load(open(os.path.join(root, "today.json")))
+        for c in o["calls"]:
+            c.update(play=E.SALE, play_name=E.PLAY_NAME[E.SALE], instruction=R.instruction(E.SALE, None), table_play_name="Buy the open")
+        o["curve"] = R.recent_curve(root, ["US500", "NAS100", "US30"])
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            page = open(out).read()
+        self.assertEqual(page.count("data-play='AS'"), 3)
+        self.assertEqual(page.count("data-side='sell' data-time='12:00'"), 3)
+        self.assertIn("At 12:00, sell.", page)
+        self.assertIn("the plan sells all three indexes at noon", page)
+        self.assertIn("Enter at 12:00 New York", page)
+
+    def test_the_ledger_scores_a_sale_at_noon(self):
+        from wildhorse_daily import ledger as L
+        self.assertEqual(L.SLOT[E.SALE], E.S1200)
 
 
 if __name__ == "__main__":

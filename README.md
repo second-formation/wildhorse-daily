@@ -64,9 +64,9 @@ Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 wit
 ## What happens each morning
 
 1. **Download.** `scripts/download.sh` fetches the last 420 days of 15 minute bid and ask prices with dukascopy-node.
-2. **Score.** Every finished session that is not yet in `history/` is scored: all seven plays, with a stop of 1 day ATR and a close at 16:00 New York.
+2. **Score.** Every finished session that is not yet in `history/` is scored: all seven plays and the noon sale, with a stop of 1 day ATR and a close at 16:00 New York.
 3. **Refit.** On the first run of a month the three tables are refit from all earlier days in `history/`.
-4. **Call.** For each index, yesterday's fade and follow give the state, and the table gives the play for the next full session. Weekends, exchange holidays and short sessions are skipped.
+4. **Call.** For each index, yesterday's fade and follow give the state, and the table gives the play for the next full session. From the 16th of the month to the third Friday the plan sells each index at 12:00 in place of the table's play (the noon sale, added on 12 December 2026). Weekends, exchange holidays and short sessions are skipped.
 5. **Publish.** The block above, the web page, `today.json` and the call log are updated and saved to the repository.
 
 The job runs at 11:17 UTC and again at 12:47 UTC, Monday to Friday, and once more at 21:37 UTC after the close to score the day's ledger. That is before the 09:30 New York open in winter and in summer. It can also be started by hand from the Actions tab.

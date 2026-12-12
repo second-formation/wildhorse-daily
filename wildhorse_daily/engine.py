@@ -5,7 +5,10 @@ and reads the state of a day from the two reference trades of the session before
 Wild Horse playbook. The trade logic is the plain loop code that matched every trade of the backtest.
 
 Time: a bar is named by its close. All clock times are New York. Slot 0 is the 08:00 close, slot 6 is 09:30,
-slot 8 is 10:00 and slot 32 is 16:00.
+slot 8 is 10:00, slot 16 is 12:00 and slot 32 is 16:00.
+
+The noon sale is an eighth play outside the tables: on sessions from the 16th of the month up to the third Friday
+the plan sells each index at 12:00, with the same stop and the same close. It was added on 12 December 2026.
 """
 import csv
 import gzip
@@ -17,6 +20,21 @@ PLAY_NAME = {"P1": "Buy the open", "P2": "Sell the open", "P3": "Follow the firs
 STATE_NAME = {0: "Fade lost, follow did not gain", 1: "Fade lost, follow gained", 2: "Fade did not trade, follow did not gain",
               3: "Fade did not trade, follow gained", 4: "Fade gained, follow did not gain", 5: "Fade gained, follow gained"}
 S0930, S1000, S1600 = 6, 8, 32
+S1200 = 16
+SALE = "AS"                     # the noon sale: sell at 12:00 on sessions from the 16th to the third Friday
+PLAY_NAME[SALE] = "Sell at noon"
+
+
+def third_friday(year, month):
+    d = date(year, month, 15)
+    while d.weekday() != 4:
+        d += timedelta(days=1)
+    return d
+
+
+def sale_window(d):
+    """True on the days the noon sale takes the place of the table's play: the 16th of the month up to the third Friday."""
+    return d.day >= 16 and d <= third_friday(d.year, d.month)
 
 
 def _nth_sunday(year, month, n):
@@ -105,6 +123,13 @@ class Index:
                 self.grid.setdefault(end.date(), {})[(mins - 480) // 15] = (c, h, l, sp, z[t0])
         self.dates = sorted(self.grid)
         self._score()
+
+    def sale(self, day):
+        """The noon sale on one session: sell at the 12:00 close, stop 1 day ATR, out at 16:00. None when it cannot be scored."""
+        A = self.atr_prev.get(day)
+        if day not in self.grid or not A:
+            return None
+        return self.trade(day, S1200, -1, A)
 
     def trade(self, day, s, d, A):
         """R of a trade entered at slot s in direction d, closed at 16:00, stop 1 day ATR. None if a fill price is missing."""
