@@ -39,7 +39,7 @@ def plan_trades(with_sale=True):
             if with_sale and r.get("me"):
                 j = E.PLAYS.index(r["me"])
                 if r["traded"][j] == "1":
-                    trades.append((d, name, r["R"][j]))
+                    trades.append((d, name, r["mx"] if r.get("mx") is not None else r["R"][j]))   # at its own stop, MONTH_END_STOP day ATR
                 continue
             if with_sale and E.sits_out(d):
                 continue

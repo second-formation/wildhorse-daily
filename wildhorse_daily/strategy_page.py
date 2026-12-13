@@ -44,7 +44,10 @@ def chart_svg(curve):
     W, H, L, R, T, B = 470, 220, 44, 70, 12, 26
     d0, d1 = date.fromisoformat(curve[0][0]), date.fromisoformat(curve[-1][0])
     span = (d1 - d0).days
-    lo, hi = 95000, 160000
+    top = max(v for _, v in curve)
+    step = 20000 if top <= 180000 else 50000
+    lo, hi = 95000, step * (int(top // step) + 1)          # the scale follows the curve's high
+    levels = list(range(100000, hi + 1, step))
 
     def X(d):
         return L + (W - L - R) * (date.fromisoformat(d) - d0).days / span
@@ -55,7 +58,7 @@ def chart_svg(curve):
     pts = [(round(X(d), 1), round(Y(v), 1), d, v) for d, v in curve]
     path = "M" + " L".join(f"{x},{y}" for x, y, _, _ in pts)
     grid = "".join(f"<line class='grid' x1='{L}' x2='{W - R}' y1='{Y(v):.1f}' y2='{Y(v):.1f}'/>"
-                   f"<text class='tick' x='{L - 8}' y='{Y(v) + 4:.1f}' text-anchor='end'>${v // 1000}k</text>" for v in (100000, 120000, 140000, 160000))
+                   f"<text class='tick' x='{L - 8}' y='{Y(v) + 4:.1f}' text-anchor='end'>${v // 1000}k</text>" for v in levels)
     ticks = "".join(f"<text class='tick' x='{X(d):.1f}' y='{H - 8}' text-anchor='{a}'>{t}</text>"
                     for d, t, a in (("2025-01-01", "Jan 2025", "start"), ("2025-07-01", "Jul 2025", "middle"), ("2026-01-01", "Jan 2026", "middle"), ("2026-07-01", "Jul 2026", "middle")))
     yx = X("2026-01-01")
@@ -226,7 +229,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <li><b>Size the trade.</b> Dollars a point = 1% of your balance divided by the stop in points. The daily page shows the size for $100,000.@@EXAMPLE@@</li>
 <li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, 12:00 on a noon sale day, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
 <li><b>On days 1 to 15, at 12:00, make the noon buy.</b> Buy each index at half size, unless your trade in it is a sale that is still open. The daily page gives the size.</li>
-<li><b>Place the stop</b> 1 day ATR from your fill, on the losing side. The stop is not moved.</li>
+<li><b>Place the stop</b> 1 day ATR from your fill, on the losing side (0.75 day ATR for the month end trade; the daily page gives it in points). The stop is not moved.</li>
 <li><b>Close at 16:00 New York</b> if the stop has not been hit. One play in each index a day at most, with the noon buy beside it on days 1 to 15.</li>
 <li><b>Do nothing else.</b> The states, the monthly refit of the tables and the record of every call are kept by the daily page. The page does not know market holidays, so there is no trade on a day the market is closed.</li>
 </ol></div>

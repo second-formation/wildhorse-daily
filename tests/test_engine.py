@@ -113,7 +113,7 @@ class StrategyPage(unittest.TestCase):
             strategy_page.write_strategy(o, tabs, out)
             page = open(out).read()
         self.assertNotIn("@@", page)
-        self.assertIn("$64,243 gain", page)
+        self.assertIn("$71,649 gain", page)                # 2025, with the month end trade at 0.75 ATR
         self.assertIn("Sell at noon", page)
         self.assertIn("From the 16th to the third Friday, sell at noon.", page)
         self.assertIn("After the third Friday, no trade.", page)
@@ -122,7 +122,7 @@ class StrategyPage(unittest.TestCase):
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
-        self.assertIn("$11,005 loss", page)
+        self.assertIn("$12,151 loss", page)
         self.assertIn("On days 1 to 15, add the noon buy at half risk.", page)
 
 class DailyPage(unittest.TestCase):
@@ -272,7 +272,7 @@ class Evaluation(unittest.TestCase):
         self.assertNotIn("@@", page)
         self.assertIn("It is a backtest", page)
         self.assertNotIn("@@", page)
-        self.assertIn("It lost in 2 of its 12 years.", page)
+        self.assertIn("It lost in 1 of its 12 years.", page)
         self.assertIn('href="strategy.html"', page)
         from wildhorse_daily import guide_page
         with tempfile.TemporaryDirectory() as d2:
