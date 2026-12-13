@@ -85,15 +85,12 @@ def compute(parts, balance=None, floor=None):
     by_year = {}
     for (d, *_), r in zip(parts, res1):
         by_year.setdefault(d.year, []).append(r)
-    out = dict(first=parts[0][0].isoformat(), last=parts[-1][0].isoformat(), starts=len(parts), at_1=block(res1), at_1_worst=block(tally(parts, 0.01, True)),
-               at_1_nocap=block(tally(parts, 0.01, cap=False)), at_1_nocap_worst=block(tally(parts, 0.01, True, cap=False)),
-               by_year={y: block(v) for y, v in by_year.items()},
-               by_risk={f"{r * 100:g}": dict(end_of_day=block(tally(parts, r)), worst=block(tally(parts, r, True)),
-                                             nocap=block(tally(parts, r, cap=False)), nocap_worst=block(tally(parts, r, True, cap=False))) for r in RISKS}, examples=[])
+    out = dict(first=parts[0][0].isoformat(), last=parts[-1][0].isoformat(), starts=len(parts), at_1=block(res1),
+               at_1_worst=block(tally(parts, 0.01, True)), by_year={y: block(v) for y, v in by_year.items()}, examples=[])
     if balance and floor:
         size = floor / (1 - OVERALL)
-        out["mine"] = dict(balance=balance, floor=floor, size=size, rows={k: block(tally(parts, 0.01, w, cap=c, start=balance, size=size))
-                           for k, w, c in (("cap", False, True), ("cap_worst", True, True), ("nocap", False, False), ("nocap_worst", True, False))})
+        out["mine"] = dict(balance=balance, floor=floor, size=size, plan=block(tally(parts, 0.01, start=balance, size=size)),
+                           plan_worst=block(tally(parts, 0.01, True, start=balance, size=size)))
     last_year = parts[-1][0].year
     for y in sorted({2022, last_year - 1, last_year}):
         i = next((k for k, p in enumerate(parts) if p[0].year == y), None)
@@ -159,27 +156,10 @@ def write_eval(parts, path, ask_url="", balance=None, floor=None):
         open(path, "w").write(page.replace("@@CHARTCSS@@", charts.CSS).replace("@@ASK@@", ask))
         return None
     r = compute(parts, balance, floor)
-    a, w = r["at_1"], r["at_1_worst"]
-    md = a["median_days"]
-    parts_f = [(a["failed_room"], "too close to the floor to trade"), (a["failed_overall"], "on the 10% overall limit"), (a["failed_daily"], "on the daily limit")]
-    fail_note = f"{a['failed']:,} starts: " + ", ".join(f"{k:,} {w}" for k, w in parts_f if k) if a["failed"] else "no starts"
-    tiles = "".join(f"<div class='tile'><span>{e(x)}</span><b>{e(y)}</b><i>{e(z)}</i></div>" for x, y, z in (
-        ("Passed", f"{pct(a['passed'], a['starts']):.0f}%", f"{a['passed']:,} of {a['starts']:,} starts"),
-        ("Failed", f"{pct(a['failed'], a['starts']):.0f}%", fail_note),
-        ("Still open", f"{pct(a['open'], a['starts']):.0f}%", f"{a['open']:,} starts, not decided when the data ends"),
-        ("Median time to pass", f"{md} trading days" if md else "None passed", f"about {md / 21:.0f} months" if md else ""),
-    ))
+    tiles = tiles_of(r["at_1"])
     years = sorted(r["by_year"])
     yrows = [(str(y), r["by_year"][y]["passed"], r["by_year"][y]["failed"], r["by_year"][y]["open"]) for y in years]
     ytable = "".join(f"<tr><th scope='row'>{y}</th><td>{p:,}</td><td>{f:,}</td><td>{o:,}</td><td>{pct(p, p + f + o):.0f}%</td></tr>" for y, p, f, o in yrows)
-    rrows, rtable = [], ""
-    for k in sorted(r["by_risk"], key=float):
-        b, bw = r["by_risk"][k]["end_of_day"], r["by_risk"][k]["worst"]
-        rrows.append((f"{k}%", b["passed"], b["failed"], b["open"]))
-        mdk = f"{b['median_days']} days" if b["median_days"] else "none passed"
-        bn, bnw = r["by_risk"][k]["nocap"], r["by_risk"][k]["nocap_worst"]
-        rtable += (f"<tr><th scope='row'>{k}%</th><td>{pct(b['passed'], b['starts']):.0f}%</td><td>{pct(b['failed'], b['starts']):.0f}%</td>"
-                   f"<td>{mdk}</td><td>{pct(bw['passed'], bw['starts']):.0f}%</td><td>{pct(bn['passed'], bn['starts']):.0f}% and {pct(bnw['passed'], bnw['starts']):.0f}%</td></tr>")
     ex_html, scripts = "", "<script>" + charts.JS + BAR_JS
     for k, ex in enumerate(r["examples"]):
         uid = f"x{k}"
@@ -190,21 +170,19 @@ def write_eval(parts, path, ask_url="", balance=None, floor=None):
                 f"Still open after {ex['days']} trading days. Neither line has been reached.")
         ex_html += (f"<div><h3>Started on {e(long_date(ex['start']))}</h3><div class='chart'>{svg}<div id='{uid}-tip' class='c-tip'></div></div><p class='note'>{e(what)}</p></div>")
         scripts += f"whChart('{uid}', {json.dumps(pts, separators=(',', ':'))});"
-    scripts += "whBars('y1');whBars('r1');</script>"
+    scripts += "whBars('y1');</script>"
     mine = ""
     if r.get("mine"):
         mi = r["mine"]
         data = dict(floor=mi["floor"], size=mi["size"], balance=mi["balance"], parts=[[p[1], p[2], p[3], p[4]] for p in round_parts(parts)])
-        mine = (MINE.replace("@@MROWS@@", mine_rows(mi["rows"])).replace("@@MBAL@@", f"{mi['balance']:.2f}").replace("@@MWHAT@@", e(mine_words(mi["balance"], mi["floor"], mi["size"], 1.0)))
+        mine = (MINE.replace("@@MTILES@@", tiles_of(mi["plan"])).replace("@@MBAL@@", f"{mi['balance']:.2f}").replace("@@MWHAT@@", e(mine_words(mi["balance"], mi["floor"], mi["size"])))
                 .replace("@@MDATA@@", json.dumps(data, separators=(",", ":")).replace("</", "<\\/")))
         scripts += "<script>" + MINE_JS + "</script>"
     page = TEMPLATE.replace("<!--BODY-->", "")
     for k, v in {"@@TILES@@": tiles, "@@YSVG@@": bars_svg(yrows, "y1", "Share of evaluations passed, failed and still open, by the year they were started"),
-                 "@@YTABLE@@": ytable, "@@RSVG@@": bars_svg(rrows, "r1", "Share of evaluations passed, failed and still open, by the risk on each trade"),
-                 "@@RTABLE@@": rtable, "@@EXAMPLES@@": ex_html, "@@SCRIPTS@@": scripts, "@@FIRST@@": e(long_date(r["first"])), "@@LAST@@": e(long_date(r["last"])),
-                 "@@STARTS@@": f"{r['starts']:,}", "@@WORSTPASS@@": f"{pct(w['passed'], w['starts']):.0f}%", "@@WORSTFAIL@@": f"{pct(w['failed'], w['starts']):.0f}%",
-                 "@@CHARTCSS@@": charts.CSS, "@@ASK@@": ask, "@@MINE@@": mine,
-                 "@@NOCAP@@": f"{pct(r['at_1_nocap']['passed'], r['starts']):.0f}%", "@@NOCAPW@@": f"{pct(r['at_1_nocap_worst']['passed'], r['starts']):.0f}%"}.items():
+                 "@@YTABLE@@": ytable, "@@EXAMPLES@@": ex_html, "@@SCRIPTS@@": scripts, "@@FIRST@@": e(long_date(r["first"])), "@@LAST@@": e(long_date(r["last"])),
+                 "@@STARTS@@": f"{r['starts']:,}",
+                 "@@CHARTCSS@@": charts.CSS, "@@ASK@@": ask, "@@MINE@@": mine}.items():
         page = page.replace(k, v)
     ya = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "backtest_2025_2026.json")))["years_all"]
     page = page.replace("@@LOSTYEARS@@", f"It lost in {sum(1 for r in ya if r['profit'] < 0)} of its {len(ya)} years.")
@@ -212,30 +190,31 @@ def write_eval(parts, path, ask_url="", balance=None, floor=None):
     return r
 
 
-MINE_LABELS = (("cap", "The plan, with the daily cap"), ("cap_worst", "With the cap, every open trade at its stop at once"),
-               ("nocap", "Without the cap"), ("nocap_worst", "Without the cap, every open trade at its stop at once"))
+def tiles_of(a):
+    """Four tiles for one set of evaluations: passed, failed (with its reasons), still open, median time to pass."""
+    e = html.escape
+    md = a["median_days"]
+    why = [(a["failed_room"], "too close to the floor to trade"), (a["failed_overall"], "on the 10% overall limit"), (a["failed_daily"], "on the daily limit")]
+    fail_note = f"{a['failed']:,} starts: " + ", ".join(f"{k:,} {w}" for k, w in why if k) if a["failed"] else "no starts"
+    return "".join(f"<div class='tile'><span>{e(x)}</span><b>{e(y)}</b><i>{e(z)}</i></div>" for x, y, z in (
+        ("Passed", f"{pct(a['passed'], a['starts']):.0f}%", f"{a['passed']:,} of {a['starts']:,} starts"),
+        ("Failed", f"{pct(a['failed'], a['starts']):.0f}%", fail_note),
+        ("Still open", f"{pct(a['open'], a['starts']):.0f}%", f"{a['open']:,} starts, not decided when the data ends"),
+        ("Median time to pass", f"{md} trading days" if md else "None passed", f"about {md / 21:.0f} months" if md else ""),
+    ))
 
 
-def mine_rows(rows):
-    out = ""
-    for k, label in MINE_LABELS:
-        b = rows[k]; md = b["median_days"]
-        out += (f"<tr><th scope='row'>{html.escape(label)}</th><td>{pct(b['passed'], b['starts']):.0f}%</td><td>{pct(b['failed'], b['starts']):.0f}%</td>"
-                f"<td>{pct(b['open'], b['starts']):.0f}%</td><td>{f'{md} trading days' if md else 'none passed'}</td></tr>")
-    return out
-
-
-def mine_words(balance, floor, size, risk_pct):
-    return (f"From ${balance:,.2f} on a ${size:,.0f} account at {risk_pct:g}% risk a trade: the target is ${size * (1 + TARGET):,.0f}, "
+def mine_words(balance, floor, size):
+    return (f"From ${balance:,.2f} on a ${size:,.0f} account: the target is ${size * (1 + TARGET):,.0f}, "
             f"${size * (1 + TARGET) - balance:,.0f} away; the floor is ${floor:,.0f}, ${balance - floor:,.0f} below. "
             f"A day fails at ${size * DAILY:,.0f} below its 17:00 balance.")
 
 
 MINE = """<section id="mine"><h2>Your evaluation from today's balance</h2>
-<div class="ev-acct"><label>Balance, $<input id="ev-bal" inputmode="decimal" autocomplete="off" value="@@MBAL@@"></label><label>Risk a trade, %<input id="ev-risk" inputmode="decimal" autocomplete="off" value="1"></label></div>
+<div class="ev-acct"><label>Balance, $<input id="ev-bal" inputmode="decimal" autocomplete="off" value="@@MBAL@@"></label></div>
 <p class="note" id="ev-what">@@MWHAT@@</p>
-<div class="scroll"><table class="wide"><thead><tr><th>Plan</th><th>Passed</th><th>Failed</th><th>Still open</th><th>Median time to pass</th></tr></thead><tbody id="ev-rows">@@MROWS@@</tbody></table></div>
-<p class="note">The same history and the same rules as below, started on each trading day from this balance instead of a new account. The balance is the one saved on this device for the daily page, or the one typed here; it stays on this device. With the cap, a day's total stop risk is at most 90% of the room above the floor and at most 4% of the balance, so a day with every stop hit cannot reach the floor; a start that comes so close to the floor that the cap is under 0.5% of the balance counts as failed, because no position is that small. The truth lies between the end of day rows and the rows with every open trade at its stop.</p>
+<div class="tiles" id="ev-tiles">@@MTILES@@</div>
+<p class="note">The plan as the daily page trades it, at 1% risk a trade with the daily cap, started on each trading day of the history from this balance. The balance is the one saved on this device for the daily page, or the one typed here; it stays on this device. The cap keeps a day's total stop risk under the room above the floor and under the daily limit, so these figures hold whether TX3 checks the limits at the close or at every moment of the day. A start that comes so close to the floor that no position fits counts as failed.</p>
 <script id="ev-data" type="application/json">@@MDATA@@</script>
 </section>
 """
@@ -243,50 +222,49 @@ MINE = """<section id="mine"><h2>Your evaluation from today's balance</h2>
 MINE_JS = """
 (function () {
   var D = JSON.parse(document.getElementById('ev-data').textContent), P = D.parts;
-  var balEl = document.getElementById('ev-bal'), riskEl = document.getElementById('ev-risk');
-  try { var st = JSON.parse(localStorage.getItem('wildhorse-account')) || {}; if (st.bal) balEl.value = st.bal; if (st.risk) riskEl.value = st.risk; } catch (err) {}
+  var balEl = document.getElementById('ev-bal');
+  try { var st = JSON.parse(localStorage.getItem('wildhorse-account')) || {}; if (st.bal) balEl.value = st.bal; } catch (err) {}
   function num(el) { var v = parseFloat(String(el.value).replace(/[,$ ]/g, '')); return isFinite(v) && v > 0 ? v : null; }
   function fmt(v) { return v.toLocaleString('en-US', {maximumFractionDigits: 0}); }
-  // the same arithmetic as eval_page.run_one
-  function one(i0, risk, worst, cap, start, size) {
-    var floor = 0.9 * size, target = 1.1 * size, dloss = 0.05 * size, bal = start;
+  // the same arithmetic as eval_page.run_one, with the daily cap, at 1% risk, end of day
+  function one(i0, start, size) {
+    var risk = 0.01, floor = 0.9 * size, target = 1.1 * size, dloss = 0.05 * size, bal = start;
     for (var j = i0; j < P.length; j++) {
       var mR = P[j][0], mN = P[j][1], nR = P[j][2], nN = P[j][3], mf = 1, nf = 1;
-      if (cap) {
-        var C = Math.min(0.9 * (bal - floor), 0.04 * bal);
-        if (C < 0.005 * bal) return ['failed', j - i0 + 1];
-        var m = mN * risk * bal, n = nN * risk * 0.5 * bal;
-        if (m > C) { mf = C / m; nf = 0; } else if (m + n > C) { nf = (C - m) / n; }
-      }
+      var C = Math.min(0.9 * (bal - floor), 0.04 * bal);
+      if (C < 0.005 * bal) return ['failed', j - i0 + 1, 'room'];
+      var m = mN * risk * bal, n = nN * risk * 0.5 * bal;
+      if (m > C) { mf = C / m; nf = 0; } else if (m + n > C) { nf = (C - m) / n; }
       var end = bal + bal * risk * (mf * mR + nf * 0.5 * nR);
-      var low = worst ? Math.min(end, bal - bal * risk * (mf * mN + nf * 0.5 * nN)) : end;
-      if (low <= bal - dloss) return ['failed', j - i0 + 1];
-      if (low <= floor) return ['failed', j - i0 + 1];
+      if (end <= bal - dloss) return ['failed', j - i0 + 1, 'daily'];
+      if (end <= floor) return ['failed', j - i0 + 1, 'overall'];
       bal = end;
-      if (bal >= target) return ['passed', j - i0 + 1];
+      if (bal >= target) return ['passed', j - i0 + 1, ''];
     }
-    return ['open', P.length - i0];
+    return ['open', P.length - i0, ''];
   }
-  var LABELS = [['cap', false, true, 'The plan, with the daily cap'], ['cap_worst', true, true, 'With the cap, every open trade at its stop at once'],
-                ['nocap', false, false, 'Without the cap'], ['nocap_worst', true, false, 'Without the cap, every open trade at its stop at once']];
+  function tile(a, b, c) { return '<div class="tile"><span>' + a + '</span><b>' + b + '</b><i>' + c + '</i></div>'; }
   function run() {
-    var b = num(balEl), r = num(riskEl);
-    if (!b || !r) return;
-    var rows = '';
-    LABELS.forEach(function (L) {
-      var p = 0, f = 0, used = [];
-      for (var i = 0; i < P.length; i++) { var o = one(i, r / 100, L[1], L[2], b, D.size); if (o[0] === 'passed') { p++; used.push(o[1]); } else if (o[0] === 'failed') f++; }
-      used.sort(function (x, y) { return x - y; });
-      var n = P.length, md = used.length ? used[Math.floor(used.length / 2)] + ' trading days' : 'none passed';
-      rows += '<tr><th scope="row">' + L[3] + '</th><td>' + Math.round(100 * p / n) + '%</td><td>' + Math.round(100 * f / n) + '%</td><td>' + Math.round(100 * (n - p - f) / n) + '%</td><td>' + md + '</td></tr>';
-    });
-    document.getElementById('ev-rows').innerHTML = rows;
-    document.getElementById('ev-what').textContent = 'From $' + b.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' on a $' + fmt(D.size) + ' account at ' + r + '% risk a trade: the target is $' + fmt(1.1 * D.size) + ', $' + fmt(1.1 * D.size - b) + ' away; the floor is $' + fmt(D.floor) + ', $' + fmt(b - D.floor) + ' below. A day fails at $' + fmt(0.05 * D.size) + ' below its 17:00 balance.';
+    var b = num(balEl);
+    if (!b) return;
+    var n = P.length, p = 0, f = 0, room = 0, over = 0, day = 0, used = [];
+    for (var i = 0; i < n; i++) {
+      var o = one(i, b, D.size);
+      if (o[0] === 'passed') { p++; used.push(o[1]); }
+      else if (o[0] === 'failed') { f++; if (o[2] === 'room') room++; else if (o[2] === 'overall') over++; else day++; }
+    }
+    used.sort(function (x, y) { return x - y; });
+    var md = used.length ? used[Math.floor(used.length / 2)] : null, why = [];
+    if (room) why.push(fmt(room) + ' too close to the floor to trade'); if (over) why.push(fmt(over) + ' on the 10% overall limit'); if (day) why.push(fmt(day) + ' on the daily limit');
+    document.getElementById('ev-tiles').innerHTML = tile('Passed', Math.round(100 * p / n) + '%', fmt(p) + ' of ' + fmt(n) + ' starts')
+      + tile('Failed', Math.round(100 * f / n) + '%', f ? fmt(f) + ' starts: ' + why.join(', ') : 'no starts')
+      + tile('Still open', Math.round(100 * (n - p - f) / n) + '%', fmt(n - p - f) + ' starts, not decided when the data ends')
+      + tile('Median time to pass', md ? md + ' trading days' : 'None passed', md ? 'about ' + Math.round(md / 21) + ' months' : '');
+    document.getElementById('ev-what').textContent = 'From $' + b.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' on a $' + fmt(D.size) + ' account: the target is $' + fmt(1.1 * D.size) + ', $' + fmt(1.1 * D.size - b) + ' away; the floor is $' + fmt(D.floor) + ', $' + fmt(b - D.floor) + ' below. A day fails at $' + fmt(0.05 * D.size) + ' below its 17:00 balance.';
   }
   var t = null;
-  function soon() { clearTimeout(t); t = setTimeout(run, 250); }
-  balEl.addEventListener('input', soon); riskEl.addEventListener('input', soon);
-  if (Math.abs((num(balEl) || 0) - D.balance) > 0.005 || (num(riskEl) || 1) !== 1) run();
+  balEl.addEventListener('input', function () { clearTimeout(t); t = setTimeout(run, 250); });
+  if (Math.abs((num(balEl) || 0) - D.balance) > 0.005) run();
 })();
 """
 
@@ -350,12 +328,12 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <div class="tile"><span>Overall drawdown</span><b>10%</b><i>Measured from the starting balance</i></div>
 <div class="tile"><span>Daily drawdown</span><b>5%</b><i>Of the starting balance, below the 17:00 balance or equity</i></div>
 </div>
-<p class="note">One stage on a $100,000 account, with no time limit. An evaluation is started on each of the @@STARTS@@ trading days from @@FIRST@@ to @@LAST@@ and run until it passes, fails, or the data ends. The strategy is traded as the daily page gives it, with the daily cap and the month end trade's 0.75 ATR stop: at most one trade a day in each of the three indexes and a noon buy beside it on days 1 to 15, closed by 16:00 New York.</p>
+<p class="note">One stage, with no time limit; a new account is shown at $100,000. An evaluation is started on each of the @@STARTS@@ trading days from @@FIRST@@ to @@LAST@@ and run until it passes, fails, or the data ends. The strategy is traded as the daily page gives it, with the daily cap and the month end trade's 0.75 ATR stop: at most one trade a day in each of the three indexes and a noon buy beside it on days 1 to 15, closed by 16:00 New York.</p>
 </section>
 
-<section><h2>At 1% risk a trade</h2>
+<section><h2>On a new account</h2>
 <div class="tiles">@@TILES@@</div>
-<p class="note">A firm watches its loss limits inside the day. This history has the account balance at the end of each day only. If every open trade stood at its stop at the same moment, which is the worst a day could look, @@WORSTPASS@@ of the starts pass and @@WORSTFAIL@@ fail. The true figures lie between the two views. Without the daily cap, @@NOCAP@@ pass on end of day balances and @@NOCAPW@@ with every open trade at its stop.</p>
+<p class="note">The same plan from the starting balance of a new account, at 1% risk a trade.</p>
 </section>
 
 <section><h2>By the year the evaluation was started</h2>
@@ -363,14 +341,6 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <div class="chart bars">@@YSVG@@</div>
 <p class="bar-tip" id="y1-tip" aria-live="polite">The number at the right is the share that passed. Tap a bar for its counts.</p>
 <details><summary>The numbers as a table</summary><div class="scroll"><table><thead><tr><th>Start year</th><th>Passed</th><th>Failed</th><th>Still open</th><th>Share passed</th></tr></thead><tbody>@@YTABLE@@</tbody></table></div></details>
-</section>
-
-<section><h2>By the risk on each trade</h2>
-<div class="legend"><span><i class="l-pass"></i>Passed</span><span><i class="l-fail"></i>Failed</span><span><i class="l-open"></i>Still open when the data ends</span></div>
-<div class="chart bars">@@RSVG@@</div>
-<p class="bar-tip" id="r1-tip" aria-live="polite">The number at the right is the share that passed. Tap a bar for its counts.</p>
-<div class="scroll"><table class="wide"><thead><tr><th>Risk a trade</th><th>Passed</th><th>Failed</th><th>Median time to pass</th><th>Passed, worst case inside the day</th><th>Passed without the cap, end of day and worst case</th></tr></thead><tbody>@@RTABLE@@</tbody></table></div>
-<p class="note">With the cap, every figure is the plan as it is traded: a day's total stop risk is at most 90% of the room above the 90% floor and at most 4% of the balance, the noon buys cut first, and a start whose cap falls under 0.5% of the balance counts as failed. Without it, the fullest day puts 4.5 stops at risk (three trades and three noon buys at half risk), which is past the room above the floor once the balance is near it.</p>
 </section>
 
 <section><h2>Three starts at 1% risk</h2>

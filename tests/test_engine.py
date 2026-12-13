@@ -282,10 +282,14 @@ class Evaluation(unittest.TestCase):
         self.assertEqual(sum(b["starts"] for b in r["by_year"].values()), len(parts))
         self.assertEqual(a["failed_daily"], 0)                           # the cap keeps a day's stops inside the daily limit
         self.assertEqual(r["at_1_worst"]["failed_overall"], 0)          # and above the floor
-        m = r["mine"]["rows"]
-        self.assertEqual(m["cap"]["failed_overall"] + m["cap_worst"]["failed_overall"], 0)
+        m = r["mine"]
+        self.assertEqual(m["plan"], m["plan_worst"])                      # with the cap the close and the worst moment of the day agree
+        self.assertEqual(r["at_1"], r["at_1_worst"])
+        self.assertEqual(m["plan"]["failed_overall"] + m["plan"]["failed_daily"], 0)
+        self.assertNotIn("Without the cap", page)
+        self.assertNotIn("By the risk on each trade", page)
         self.assertIn("Your evaluation from today's balance", page)
-        self.assertIn("function one(i0, risk, worst, cap, start, size)", page)
+        self.assertIn("function one(i0, start, size)", page)
         self.assertNotIn("@@", page)
         self.assertIn("It is a backtest", page)
         self.assertIn("It lost in 1 of its 12 years.", page)
