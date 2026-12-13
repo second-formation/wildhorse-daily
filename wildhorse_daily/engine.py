@@ -9,6 +9,7 @@ slot 8 is 10:00, slot 16 is 12:00 and slot 32 is 16:00.
 
 The noon sale is an eighth play outside the tables: on sessions from the 16th of the month up to the third Friday
 the plan sells each index at 12:00, with the same stop and the same close. It was added on 12 December 2026.
+From the session after the third Friday to the end of the month the plan has no trade (set the same day).
 """
 import csv
 import gzip
@@ -35,6 +36,11 @@ def third_friday(year, month):
 def sale_window(d):
     """True on the days the noon sale takes the place of the table's play: the 16th of the month up to the third Friday."""
     return d.day >= 16 and d <= third_friday(d.year, d.month)
+
+
+def sits_out(d):
+    """True on the days the plan does not trade: after the third Friday, to the end of the month."""
+    return d > third_friday(d.year, d.month)
 
 
 def _nth_sunday(year, month, n):

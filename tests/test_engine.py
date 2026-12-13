@@ -112,15 +112,16 @@ class StrategyPage(unittest.TestCase):
             strategy_page.write_strategy(o, tabs, out)
             page = open(out).read()
         self.assertNotIn("@@", page)
-        self.assertIn("$55,213 gain", page)
+        self.assertIn("$40,861 gain", page)
         self.assertIn("Sell at noon", page)
         self.assertIn("From the 16th to the third Friday, sell at noon.", page)
+        self.assertIn("After the third Friday, no trade.", page)
         self.assertIn("not investment advice", page)
         bt = json.load(open(strategy_page.BACKTEST))
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
-        self.assertIn("$26,434 loss", page)
+        self.assertIn("$11,021 loss", page)
 
 class DailyPage(unittest.TestCase):
     def test_curve_and_tickets(self):
@@ -335,6 +336,29 @@ class NoonSale(unittest.TestCase):
         self.assertIn("At 12:00, sell.", page)
         self.assertIn("the plan sells all three indexes at noon", page)
         self.assertIn("Enter at 12:00 New York", page)
+
+    def test_no_trade_after_the_third_friday(self):
+        import json, os, tempfile
+        from wildhorse_daily import run as R
+        self.assertEqual([d for d in range(1, 32) if E.sits_out(date(2026, 12, d))], list(range(19, 32)))
+        self.assertFalse(E.sits_out(date(2026, 12, 18)))
+        self.assertFalse(any(E.sits_out(date(2027, 1, d)) for d in range(1, 16)))
+        self.assertIn("after the third Friday", R.instruction("OUT", None))
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        series = {d: (v, k) for d, v, k in R.daily_series(root, ["US500", "NAS100", "US30"])}
+        self.assertTrue(all(k == 0 and v == 0.0 for d, (v, k) in series.items() if E.sits_out(d)))
+        total = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31))
+        self.assertAlmostEqual(total, 170.14, places=1)
+        o = json.load(open(os.path.join(root, "today.json")))
+        for c in o["calls"]:
+            c.update(play=None, play_name="No trade", instruction=R.instruction("OUT", None), table_play_name="Buy the open", sits_out=True)
+        o["curve"] = R.recent_curve(root, ["US500", "NAS100", "US30"])
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            page = open(out).read()
+        self.assertEqual(page.count("class='ticket'"), 0)
+        self.assertEqual(page.count("After the third Friday of the month the plan has no trade."), 3)
 
     def test_the_ledger_scores_a_sale_at_noon(self):
         from wildhorse_daily import ledger as L

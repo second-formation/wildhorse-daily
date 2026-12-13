@@ -39,6 +39,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <table><thead><tr><th>Play on the card</th><th>When</th><th>What you type</th></tr></thead><tbody>
 <tr><th scope="row">Buy the open, Sell the open</th><td>09:30</td><td>Nothing. The side and the lots are already shown.</td></tr>
 <tr><th scope="row">Sell at noon</th><td>12:00</td><td>Nothing. The side and the lots are already shown. This play is on the page only from the 16th of the month to the third Friday, in all three indexes.</td></tr>
+<tr><th scope="row">No trade</th><td>None</td><td>Nothing. After the third Friday of the month the plan does not trade, and each card says so. A card also says No trade when the table has no play for the day.</td></tr>
 <tr><th scope="row">Follow or Fade the first half hour</th><td>10:00</td><td>The 09:30 price and the 10:00 price.</td></tr>
 <tr><th scope="row">Follow or Fade the gap</th><td>09:30</td><td>The 09:30 price.</td></tr>
 <tr><th scope="row">Fade the first stretch</th><td>The first stretch from 09:45 to 15:00</td><td>Tap Buy or Sell when the stretch comes. The ticket says what to draw on the chart.</td></tr>

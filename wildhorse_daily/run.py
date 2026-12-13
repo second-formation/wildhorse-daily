@@ -78,6 +78,8 @@ def instruction(play, last16):
         return "At 10:00, trade against the move from 09:30 to 10:00. Sell if the 10:00 price is above the 09:30 price. Buy if it is below."
     if play == E.SALE:
         return "At 12:00, sell."
+    if play == "OUT":
+        return "No trade. The plan does not trade after the third Friday of the month."
     ref = f"{last16:,.1f}" if last16 is not None else "yesterday's 16:00 close"
     if play == "P5":
         return f"At 09:30, trade with the gap. Buy if price is above yesterday's 16:00 close of {ref}. Sell if it is below."
@@ -181,16 +183,18 @@ def run(data, root=HERE, target=None, now=None):
         r = ix.res[prev]
         st = ix.state_after(prev)
         table_play = tabs["tables"][name].get(str(st))
-        # from the 16th of the month to the third Friday the plan sells at noon in place of the table's play
-        play = E.SALE if E.sale_window(target) else table_play
+        # from the 16th of the month to the third Friday the plan sells at noon in place of the table's play,
+        # and after the third Friday it has no trade
+        out_day = E.sits_out(target)
+        play = E.SALE if E.sale_window(target) else None if out_day else table_play
         atr = ix.atr_for(target)
         if atr is None:
             problems.append(f"{c['label']}: no day ATR for {target}.")
         last16 = ix.last16_now
         risk_dollars = cfg["balance"] * cfg["risk"]
         call.update(fade=outcome(r[6]), follow=outcome(r[2]), state=st, state_name=E.STATE_NAME[st], play=play, play_name=E.PLAY_NAME.get(play, "No trade"),
-                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"),
-                    instruction=instruction(play, last16), day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
+                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"), sits_out=out_day,
+                    instruction=instruction("OUT" if out_day else play, last16), day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
                     dollars_per_point=round(risk_dollars / atr, 2) if atr else None, risk_dollars=round(risk_dollars, 0),
                     yesterday_close=round(last16, 1) if last16 is not None else None,
                     last_price=round(last_px[name], 1) if last_px.get(name) is not None else None,
@@ -236,8 +240,8 @@ def run(data, root=HERE, target=None, now=None):
 
 def daily_series(root, names):
     """Every session in the history from the first trade on: [(date, total R of the day, number of trades)].
-    It is what the plan would have called: the noon sale from the 16th of the month to the third Friday, and on every other day
-    the play of the table in force that month. Every month's table is fitted on the days before that month only."""
+    It is what the plan would have called: the noon sale from the 16th of the month to the third Friday, no trade after the
+    third Friday, and on days 1 to 15 the play of the table in force that month. Every month's table is fitted on the days before that month only."""
     by_day = {}
     for name in names:
         h = load_history(os.path.join(root, "history", f"{name}.csv"))
@@ -253,6 +257,8 @@ def daily_series(root, names):
                 if r.get("sale") is not None:
                     cell[0] += r["sale"]
                     cell[1] += 1
+                continue
+            if E.sits_out(d):
                 continue
             play = table.get(r["state"])
             took = bool(play) and r["traded"][E.PLAYS.index(play)] == "1"
@@ -1328,6 +1334,9 @@ def write_page(o, path):
         if c.get("play") == E.SALE:
             why = (f"<p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. "
                    f"The table's play for today, {e(c.get('table_play_name', 'No trade'))}, is not traded.{after}</p>")
+        if c.get("sits_out"):
+            why = (f"<p class='why'>After the third Friday of the month the plan has no trade. In the tests the table's plays showed no edge on these days. "
+                   f"The table's play for today would have been {e(c.get('table_play_name', 'No trade'))}.{after}</p>")
         wt = when_words(c.get("play")) if has else ""
         badge = (f"<p class='when'><b>{wt}</b><span>New York{', at the first stretch' if c.get('play') == 'P7' else ''}</span>"
                  f"<span class='when-local' data-nytime='{WHEN.get(c.get('play'), '')}'></span></p>" if wt else "")
