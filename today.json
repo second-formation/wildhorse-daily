@@ -1,10 +1,20 @@
 {
  "date": "2026-12-14",
  "weekday": "Monday",
- "generated_utc": "2026-12-13 11:17",
- "generated_new_york": "2026-12-13 06:17",
+ "generated_utc": "2026-12-13 15:22",
+ "generated_new_york": "2026-12-13 10:22",
  "balance": 100000,
  "risk": 0.01,
+ "day_cap": {
+  "floor": 45000.0,
+  "room_share": 0.9,
+  "max_share": 0.04,
+  "cap_dollars": 4000.0,
+  "morning_trades": 3,
+  "noon_buys": 3,
+  "morning_share": 1.0,
+  "noon_share": 0.3333
+ },
  "tables_month": "2026-12",
  "calls": [
   {
@@ -31,11 +41,12 @@
    "last_price": 7079.7,
    "last_bar_new_york": "2026-12-11 16:15",
    "noon_buy": {
-    "risk_share": 0.5,
+    "risk_share": 0.3333,
     "stop_points": 143.3,
-    "risk_dollars": 500.0,
-    "dollars_per_point": 3.49
-   }
+    "risk_dollars": 333.0,
+    "dollars_per_point": 2.33
+   },
+   "risk_share": 1.0
   },
   {
    "index": "NAS100",
@@ -61,11 +72,12 @@
    "last_price": 26340.6,
    "last_bar_new_york": "2026-12-11 16:15",
    "noon_buy": {
-    "risk_share": 0.5,
+    "risk_share": 0.3333,
     "stop_points": 814.0,
-    "risk_dollars": 500.0,
-    "dollars_per_point": 0.61
-   }
+    "risk_dollars": 333.0,
+    "dollars_per_point": 0.41
+   },
+   "risk_share": 1.0
   },
   {
    "index": "US30",
@@ -91,11 +103,12 @@
    "last_price": 49091.0,
    "last_bar_new_york": "2026-12-11 16:15",
    "noon_buy": {
-    "risk_share": 0.5,
+    "risk_share": 0.3333,
     "stop_points": 848.7,
-    "risk_dollars": 500.0,
-    "dollars_per_point": 0.59
-   }
+    "risk_dollars": 333.0,
+    "dollars_per_point": 0.39
+   },
+   "risk_share": 1.0
   }
  ],
  "problems": [],
