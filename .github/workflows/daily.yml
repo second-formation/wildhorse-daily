@@ -43,6 +43,10 @@ jobs:
           restore-keys: dukascopy-
       - name: Download prices
         run: bash scripts/download.sh
+      # The month end trade reads the 10 year Treasury yield. If the fetch fails the file is left as it is and the page says so.
+      - name: Fetch the 10 year Treasury yield
+        continue-on-error: true
+        run: python scripts/fetch_yield.py
       - name: Check the engine
         run: python -m unittest discover -s tests -v
       - name: Build today's plays

@@ -112,7 +112,7 @@ class StrategyPage(unittest.TestCase):
             strategy_page.write_strategy(o, tabs, out)
             page = open(out).read()
         self.assertNotIn("@@", page)
-        self.assertIn("$40,861 gain", page)
+        self.assertIn("$53,234 gain", page)
         self.assertIn("Sell at noon", page)
         self.assertIn("From the 16th to the third Friday, sell at noon.", page)
         self.assertIn("After the third Friday, no trade.", page)
@@ -121,7 +121,7 @@ class StrategyPage(unittest.TestCase):
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
-        self.assertIn("$11,021 loss", page)
+        self.assertIn("$14,647 loss", page)
 
 class DailyPage(unittest.TestCase):
     def test_curve_and_tickets(self):
@@ -348,8 +348,9 @@ class NoonSale(unittest.TestCase):
         self.assertIn("after the third Friday", R.instruction("OUT", None))
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         series = {d: (v, k) for d, v, k in R.daily_series(root, ["US500", "NAS100", "US30"])}
-        self.assertTrue(all(k == 0 and v == 0.0 for d, (v, k) in series.items() if E.sits_out(d)))
-        total = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31))
+        month_end_days = {r["date"] for r in R.load_history(os.path.join(root, "history", "US500.csv")) if r["me"]}
+        self.assertTrue(all(k == 0 and v == 0.0 for d, (v, k) in series.items() if E.sits_out(d) and d not in month_end_days))
+        total = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31) and d not in month_end_days)
         self.assertAlmostEqual(total, 170.14, places=1)
         o = json.load(open(os.path.join(root, "today.json")))
         for c in o["calls"]:
@@ -365,6 +366,143 @@ class NoonSale(unittest.TestCase):
     def test_the_ledger_scores_a_sale_at_noon(self):
         from wildhorse_daily import ledger as L
         self.assertEqual(L.SLOT[E.SALE], E.S1200)
+
+
+class MonthEnd(unittest.TestCase):
+    """The month end trade: on the last three full sessions of the month, with stocks and bonds 3 points or more apart over the
+    month so far, sell the open when stocks have led and buy it when bonds have led."""
+
+    def test_the_window_is_the_last_three_full_sessions(self):
+        self.assertEqual([d for d in range(1, 32) if E.month_end_window(date(2026, 12, d))], [29, 30, 31])     # the 24th is short, the 25th a holiday
+        self.assertEqual([d for d in range(1, 31) if E.month_end_window(date(2026, 11, d))], [24, 25, 30])     # Thanksgiving and the short day after it
+        self.assertEqual([d for d in range(1, 32) if E.month_end_window(date(2027, 5, d))], [26, 27, 28])      # the 31st is Memorial Day
+        self.assertTrue(all(E.sits_out(date(2027, 5, d)) for d in (26, 27, 28)))
+        from wildhorse_daily import market_calendar as cal
+        self.assertEqual(cal.full_left_in_month(date(2026, 12, 29)), 2)
+        self.assertEqual(cal.full_left_in_month(date(2026, 12, 31)), 0)
+        self.assertEqual(cal.full_left_in_month(date(2026, 12, 23)), 4)                           # the 28th to the 31st
+
+    def test_the_gap_and_the_play(self):
+        self.assertAlmostEqual(E.month_end_gap(102.0, 100.0, 4.0, 4.0), 2.0, places=9)                  # stocks up 2%, the yield flat
+        self.assertAlmostEqual(E.month_end_gap(100.0, 100.0, 4.25, 4.0), 2.0, places=9)                 # the yield up 0.25: a bond down 2%
+        self.assertAlmostEqual(E.month_end_gap(97.0, 100.0, 3.75, 4.0), -5.0, places=9)                 # stocks down 3%, a bond up 2%
+        self.assertEqual(E.month_end_play(3.0), "P2")
+        self.assertEqual(E.month_end_play(-3.0), "P1")
+        self.assertIsNone(E.month_end_play(2.99))
+        self.assertIsNone(E.month_end_play(-2.99))
+        self.assertIsNone(E.month_end_play(None))
+        self.assertEqual((E.BOND_LENGTH, E.BIG_GAP), (8.0, 3.0))
+
+    def test_the_reading_uses_only_figures_dated_before_the_session(self):
+        from wildhorse_daily import run as R
+        sp = [(date(2026, 10, 30), 100.0), (date(2026, 11, 20), 104.0), (date(2026, 11, 23), 105.0), (date(2026, 11, 24), 999.0)]
+        ys = [(date(2026, 10, 29), 9.9), (date(2026, 10, 30), 4.00), (date(2026, 11, 23), 4.10), (date(2026, 11, 24), 9.9)]
+        m = R.month_end_reading(date(2026, 11, 24), sp, ys)
+        self.assertIsNone(m["missing"])
+        self.assertAlmostEqual(m["stocks"], 5.0, places=9)
+        self.assertAlmostEqual(m["bonds"], -0.8, places=9)
+        self.assertAlmostEqual(m["gap"], 5.8, places=9)
+        self.assertEqual((m["play"], m["yield_date"], m["sp_date"]), ("P2", date(2026, 11, 23), date(2026, 11, 23)))
+        self.assertEqual(R.month_end_reading(date(2026, 11, 24), sp, [])["missing"], "the 10 year Treasury yield")
+        self.assertEqual(R.month_end_reading(date(2026, 11, 24), [], ys)["missing"], "the S&P 500's closes")
+        self.assertIsNone(R.month_end_reading(date(2026, 11, 24), sp, [])["play"])
+
+    def test_the_history_holds_the_month_end_plays_and_the_series_trades_them(self):
+        from wildhorse_daily import run as R
+        names = ["US500", "NAS100", "US30"]
+        hist = {n: {r["date"]: r for r in R.load_history(os.path.join(ROOT, "history", f"{n}.csv"))} for n in names}
+        me = {d: r["me"] for d, r in hist["US500"].items() if r["me"]}
+        self.assertTrue(all(v in ("P1", "P2") for v in me.values()))
+        self.assertTrue(all(hist[n][d]["me"] == v for n in names for d, v in me.items()))
+        self.assertTrue(all(E.sits_out(d) for d in me))
+        def total(lo, hi):
+            rs = [hist[n][d]["R"][E.PLAYS.index(v)] for n in names for d, v in me.items() if lo <= d <= hi and hist[n][d]["traded"][E.PLAYS.index(v)] == "1"]
+            return len(rs), sum(rs)
+        k, v = total(date(2018, 1, 1), date(2025, 12, 31))
+        self.assertEqual(k, 462)
+        self.assertAlmostEqual(v, 30.48, places=2)
+        k, v = total(date(2026, 1, 1), date(2026, 11, 30))
+        self.assertEqual(k, 48)
+        self.assertAlmostEqual(v, 5.15, places=2)
+        series = {d: (v, k) for d, v, k in R.daily_series(ROOT, names)}
+        for d in (date(2026, 11, 30), date(2026, 9, 28)):
+            j = E.PLAYS.index(me[d])
+            self.assertAlmostEqual(series[d][0], sum(hist[n][d]["R"][j] for n in names), places=9)
+            self.assertEqual(series[d][1], 3)
+        self.assertEqual((me[date(2026, 11, 30)], me[date(2026, 9, 28)]), ("P1", "P2"))
+        whole = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31))
+        self.assertAlmostEqual(whole, 200.62, places=1)
+
+    def test_the_yield_file(self):
+        from wildhorse_daily import run as R
+        ys = R.load_yields(os.path.join(ROOT, "history", "DGS10.csv"))
+        self.assertEqual(ys, sorted(ys))
+        self.assertGreaterEqual(ys[-1][0], date(2026, 12, 10))
+        self.assertLessEqual(ys[0][0], date(2015, 1, 5))
+        self.assertTrue(all(0.0 < v < 25.0 for d, v in ys))
+        self.assertLessEqual(max((b[0] - a[0]).days for a, b in zip(ys, ys[1:])), 6)
+        self.assertEqual(dict(ys)[date(2026, 12, 10)], 4.93)
+
+    def test_the_fetch_reads_all_three_sources(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fetch_yield", os.path.join(ROOT, "scripts", "fetch_yield.py"))
+        F = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(F)
+        today = date(2026, 12, 12)
+        xml = ("<feed><entry><content><m:properties><d:NEW_DATE m:type=\"Edm.DateTime\">2026-12-10T00:00:00</d:NEW_DATE>"
+               "<d:BC_7YEAR m:type=\"Edm.Double\">4.70</d:BC_7YEAR><d:BC_10YEAR m:type=\"Edm.Double\">4.93</d:BC_10YEAR></m:properties></content></entry>"
+               "<entry><content><m:properties><d:NEW_DATE m:type=\"Edm.DateTime\">2026-12-11T00:00:00</d:NEW_DATE>"
+               "<d:BC_10YEAR m:type=\"Edm.Double\">4.88</d:BC_10YEAR></m:properties></content></entry></feed>")
+        self.assertEqual(F.parse_treasury_xml(xml, today), {date(2026, 12, 10): 4.93, date(2026, 12, 11): 4.88})
+        text = 'Date,"1 Mo","10 Yr","30 Yr"\n12/11/2026,4.2,4.88,5.1\n12/10/2026,4.2,4.93,5.1\n'
+        self.assertEqual(F.parse_treasury_csv(text, today), {date(2026, 12, 10): 4.93, date(2026, 12, 11): 4.88})
+        text = "observation_date,DGS10\n2026-12-09,4.92\n2026-12-10,.\n2026-12-11,4.88\n2027-01-05,4.5\n"
+        self.assertEqual(F.parse_fred_csv(text, today), {date(2026, 12, 9): 4.92, date(2026, 12, 11): 4.88})
+        self.assertEqual(F.parse_treasury_xml("not a feed", today), {})
+
+    def test_the_card_on_a_month_end_day(self):
+        import json, tempfile
+        from wildhorse_daily import run as R
+        o = json.load(open(os.path.join(ROOT, "today.json")))
+        gap = dict(play="P2", missing=None, gap=4.6, stocks=3.0, bonds=-1.6, yield_date="2026-12-28", yield_now=5.0, yield_month_end=4.8)
+        for c in o["calls"]:
+            c.update(play="P2", play_name="Month end trade: sell the open", instruction=R.instruction("P2", None), table_play_name="Buy the open",
+                     sits_out=False, month_end=gap)
+        o["curve"] = R.recent_curve(ROOT, ["US500", "NAS100", "US30"])
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            page = open(out).read()
+        self.assertEqual(page.count("data-play='P2'"), 3)
+        self.assertEqual(page.count("data-side='sell' data-time='09:30'"), 3)
+        self.assertEqual(page.count("<p class='play'>Month end trade: sell the open</p>"), 3)
+        self.assertEqual(page.count("Funds that hold both have stocks to sell, so the plan sells at 09:30."), 3)
+        self.assertIn("the S&amp;P 500 is up 3.0% and a 10 year bond is down 1.6%", page)
+        self.assertIn("The gap is 4.6 points and stocks have led.", page)
+        small = dict(play=None, missing=None, gap=-1.2, stocks=-0.4, bonds=0.8, yield_date="2026-12-28", yield_now=4.7, yield_month_end=4.8)
+        for c in o["calls"]:
+            c.update(play=None, play_name="No trade", instruction="No trade. Stocks and bonds are 1.2 points apart over the month so far. The month end trade needs 3 points.",
+                     sits_out=False, month_end=small)
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            page = open(out).read()
+        self.assertEqual(page.count("class='ticket'"), 0)
+        self.assertEqual(page.count("That is under the 3 points the month end trade needs, so there is no trade."), 3)
+        self.assertIn("The gap is 1.2 points and bonds have led.", page)
+
+    def test_the_pages_describe_it(self):
+        import json, tempfile
+        from wildhorse_daily import strategy_page, guide_page
+        o = json.load(open(os.path.join(ROOT, "today.json")))
+        tabs = json.load(open(os.path.join(ROOT, "tables", "tables.json")))
+        with tempfile.TemporaryDirectory() as d:
+            strategy_page.write_strategy(o, tabs, os.path.join(d, "s.html"))
+            guide_page.write_guide(os.path.join(d, "g.html"))
+            s, g = open(os.path.join(d, "s.html")).read(), open(os.path.join(d, "g.html")).read()
+        self.assertIn("On the last three sessions of the month, the month end trade.", s)
+        self.assertIn("The month end trade is the least supported part of the plan.", s)
+        self.assertIn("Month end trade: sell the open, or buy the open", g)
 
 
 if __name__ == "__main__":

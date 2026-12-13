@@ -65,6 +65,16 @@ def covered(d):
     return FIRST <= d <= LAST
 
 
+def full_left_in_month(d):
+    """How many full sessions come after d in d's own month."""
+    n, x = 0, d + timedelta(days=1)
+    while x.month == d.month:
+        if is_full(x):
+            n += 1
+        x += timedelta(days=1)
+    return n
+
+
 def for_page(around):
     """The part of the calendar the page needs, as plain data: the closures from a month before `around` on."""
     start = (around - timedelta(days=31)).isoformat()

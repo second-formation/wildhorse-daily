@@ -179,7 +179,8 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <li><b>Read yesterday.</b> In each index two plays are scored every day, whether or not they were traded: the fade (fade the first stretch) and the follow (follow the first half hour). The fade gained, lost or did not trade. The follow gained or did not. That gives six states.</li>
 <li><b>Look up today's play.</b> Each index has its own table from yesterday's state to today's play. For each state the table holds the play with the best average result on all earlier days in that state, with at least 15 such days and an average above zero. A state with no such play has no trade. The tables are refit on the first of each month.</li>
 <li><b>From the 16th to the third Friday, sell at noon.</b> On sessions from the 16th of the month up to the third Friday the table is set aside and all three indexes are sold at 12:00. That is 0 to 5 sessions a month.</li>
-<li><b>After the third Friday, no trade.</b> From the session after the third Friday to the end of the month the plan does not trade. In the tests the table's plays showed no edge on those days. The table's play is traded on days 1 to 15.</li>
+<li><b>After the third Friday, no trade.</b> From the session after the third Friday to the end of the month the plan does not trade, with one exception, the month end trade. In the tests the table's plays showed no edge on those days. The table's play is traded on days 1 to 15.</li>
+<li><b>On the last three sessions of the month, the month end trade.</b> The plan measures stocks against bonds over the month so far: the S&amp;P 500's move less the move of a 10 year bond, read from the 10 year Treasury yield. Funds that hold both in fixed shares sell the one that has led. When the two are 3 points or more apart the plan trades with those funds: it sells all three indexes at 09:30 when stocks have led and buys them when bonds have led. Under 3 points there is no trade. That is about 19 sessions a year.</li>
 <li><b>Trade it with a fixed risk.</b> The stop is 1 day ATR from the fill (the 14 day ATR of daily bars through the day before). Each trade risks 1% of the balance.</li>
 </ol>
 <h3>The plays</h3>
@@ -197,8 +198,9 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <p class="note">1R is the risk on one trade, 1% of the balance.</p>
 <h3>Every year from 2015</h3>
 <div class="years">@@YTABS@@</div>
-<p class="note">@@YSUM@@ Each year starts at $100,000. 2015 starts in February with the noon sale, and its tables trade from May, when they had enough days. 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
-<p class="note">The noon sale joined the plan on 12 December 2026, and the days after the third Friday left it the same day. Every result on this page is a backtest of the plan as it stands now.</p>
+<p class="note">@@YSUM@@ Each year starts at $100,000. 2015 starts in February with the noon sale and the month end trade, and its tables trade from May, when they had enough days. 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
+<p class="note">The noon sale joined the plan on 12 December 2026, and the days after the third Friday left it the same day. The month end trade joined that evening. Every result on this page is a backtest of the plan as it stands now.</p>
+<p class="note">The month end trade is the least supported part of the plan. On 2018 to 2025 it made 30.48R on 462 trades with a gain in each stretch of years, but its t of 1.62 is under the 2.0 the other parts met. On 2026 it made 5.15R on 48 trades. It was added at the trader's word with that known.</p>
 <p class="note">The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</p>
 </section>
 </div>

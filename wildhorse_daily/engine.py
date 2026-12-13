@@ -10,6 +10,10 @@ slot 8 is 10:00, slot 16 is 12:00 and slot 32 is 16:00.
 The noon sale is an eighth play outside the tables: on sessions from the 16th of the month up to the third Friday
 the plan sells each index at 12:00, with the same stop and the same close. It was added on 12 December 2026.
 From the session after the third Friday to the end of the month the plan has no trade (set the same day).
+
+The month end trade is the one exception in that stretch, added on 12 December 2026 at the user's word. On the last three
+full sessions of the month the plan measures stocks against bonds over the month so far. With a gap of 3 points or more it
+trades with the funds that hold both: it sells the open when stocks have led and buys the open when bonds have led.
 """
 import csv
 import gzip
@@ -39,8 +43,36 @@ def sale_window(d):
 
 
 def sits_out(d):
-    """True on the days the plan does not trade: after the third Friday, to the end of the month."""
+    """True on the days the plan does not trade: after the third Friday, to the end of the month.
+    The month end trade is the exception: see month_end_window."""
     return d > third_friday(d.year, d.month)
+
+
+BOND_LENGTH = 8.0               # a bond's price move in percent for a move of 1 point in the 10 year yield, the other way
+BIG_GAP = 3.0                   # the month end trade needs stocks and bonds this many points apart over the month so far
+
+
+def month_end_window(d):
+    """True on the last three full sessions of the month, by the exchange calendar. The calendar knows the holidays from 2026 on;
+    for earlier years the history files hold the month end trades as they were scored."""
+    from . import market_calendar as cal
+    return cal.is_full(d) and cal.full_left_in_month(d) <= 2
+
+
+def month_end_gap(sp_last, sp_month_end, y_last, y_month_end):
+    """Stocks less bonds over the month so far, in percent. Stocks: the S&P 500's last 16:00 close against its last close of the
+    month before. Bonds: BOND_LENGTH times the fall of the 10 year Treasury yield over the same span."""
+    stocks = 100.0 * (sp_last / sp_month_end - 1.0)
+    bonds = -BOND_LENGTH * (y_last - y_month_end)
+    return stocks - bonds
+
+
+def month_end_play(gap):
+    """The month end trade for a gap: sell the open (P2) when stocks have led by BIG_GAP points or more, because funds that hold
+    stocks and bonds then have stocks to sell; buy the open (P1) when bonds have led by as much; otherwise None."""
+    if gap is None or abs(gap) < BIG_GAP:
+        return None
+    return "P2" if gap > 0 else "P1"
 
 
 def _nth_sunday(year, month, n):

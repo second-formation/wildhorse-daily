@@ -37,17 +37,17 @@ def load_history(path):
         with open(path, newline="") as f:
             for r in csv.DictReader(f):
                 rows.append(dict(date=date.fromisoformat(r["date"]), state=int(r["state"]), R=[float(r[p]) for p in E.PLAYS], traded=r["traded"], day_atr=float(r["day_atr"]),
-                                 sale=float(r[E.SALE]) if r.get(E.SALE) not in (None, "") else None))
+                                 sale=float(r[E.SALE]) if r.get(E.SALE) not in (None, "") else None, me=r.get("ME") or ""))
     return rows
 
 
 def save_history(path, rows):
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE])
+        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE, "ME"])
         for r in rows:
             w.writerow([r["date"].isoformat(), r["state"]] + [repr(float(x)) for x in r["R"]] + [r["traded"], repr(float(r["day_atr"])),
-                                                                                          "" if r.get("sale") is None else repr(float(r["sale"]))])
+                                                                                          "" if r.get("sale") is None else repr(float(r["sale"])), r.get("me") or ""])
 
 
 def target_day(now_utc):
@@ -65,6 +65,42 @@ def previous_weekday(d):
     while d.weekday() >= 5:
         d -= timedelta(days=1)
     return d
+
+
+def load_yields(path):
+    """The 10 year Treasury yield by day, oldest first: [(date, percent)]. The file is history/DGS10.csv."""
+    rows = []
+    if os.path.exists(path):
+        with open(path, newline="") as f:
+            for r in csv.DictReader(f):
+                try:
+                    rows.append((date.fromisoformat(r["date"]), float(r["yield"])))
+                except (KeyError, ValueError):
+                    continue
+    return sorted(rows)
+
+
+def before_and_month_end(rows, d):
+    """From [(date, value)] in date order: the last row dated before d, and the last row of the month before d's month. None where missing."""
+    first = date(d.year, d.month, 1)
+    month_before = (first - timedelta(days=1))
+    last = [x for x in rows if x[0] < d]
+    prev = [x for x in rows if (x[0].year, x[0].month) == (month_before.year, month_before.month)]
+    return (last[-1] if last else None), (prev[-1] if prev else None)
+
+
+def month_end_reading(d, sp_closes, yields):
+    """What the month end trade needs for session d, from figures dated before d: the gap between stocks and bonds over the month so far
+    and the play it gives. sp_closes: the S&P 500's 16:00 closes [(date, close)]. yields: load_yields(). 'missing' names what is not there."""
+    s1, s0 = before_and_month_end(sp_closes, d)
+    y1, y0 = before_and_month_end(yields, d)
+    if s1 is None or s0 is None:
+        return dict(play=None, gap=None, missing="the S&P 500's closes")
+    if y1 is None or y0 is None:
+        return dict(play=None, gap=None, missing="the 10 year Treasury yield")
+    gap = E.month_end_gap(s1[1], s0[1], y1[1], y0[1])
+    return dict(play=E.month_end_play(gap), gap=gap, stocks=100.0 * (s1[1] / s0[1] - 1.0), bonds=-E.BOND_LENGTH * (y1[1] - y0[1]),
+                sp_date=s1[0], yield_date=y1[0], yield_now=y1[1], yield_month_end=y0[1], missing=None)
 
 
 def instruction(play, last16):
@@ -147,6 +183,29 @@ def run(data, root=HERE, target=None, now=None):
                 r["sale"] = ix.sale(r["date"])
         save_history(os.path.join(root, "history", f"{name}.csv"), h)
 
+    # the month end trade: the play of the finished month end sessions goes into the history, and today's reading is worked out once
+    yields = load_yields(os.path.join(root, "history", "DGS10.csv"))
+    spx = idx.get("US500")
+    sp_closes = sorted((d, g[E.S1600][0]) for d, g in spx.grid.items() if E.S1600 in g) if spx else []
+    for name in cfg["indexes"]:
+        changed = False
+        for r in hist[name][-15:]:
+            if cal.covered(r["date"]) and E.month_end_window(r["date"]):
+                m = month_end_reading(r["date"], sp_closes, yields)
+                if m["missing"] is None and (r.get("me") or "") != (m["play"] or ""):
+                    r["me"] = m["play"] or ""
+                    changed = True
+        if changed:
+            save_history(os.path.join(root, "history", f"{name}.csv"), hist[name])
+    month_end = month_end_reading(target, sp_closes, yields) if E.month_end_window(target) else None
+    if month_end is not None:
+        if month_end["missing"]:
+            problems.append(f"The month end trade needs {month_end['missing']}, and the app does not have it for {target}.")
+        else:
+            want = cal.last_full_on_or_before(target - timedelta(days=1))
+            if month_end["yield_date"] < want:
+                problems.append(f"The 10 year Treasury yield in the app is from {month_end['yield_date']}. The month end trade is worked out from it, so check the yield before trading.")
+
     # tables: refit on the first run of a month
     tpath = os.path.join(root, "tables", "tables.json")
     tabs = json.load(open(tpath)) if os.path.exists(tpath) else {}
@@ -185,16 +244,32 @@ def run(data, root=HERE, target=None, now=None):
         table_play = tabs["tables"][name].get(str(st))
         # from the 16th of the month to the third Friday the plan sells at noon in place of the table's play,
         # and after the third Friday it has no trade
+        # on the last three sessions of the month the month end trade takes the place of "no trade", when stocks and bonds are far enough apart
         out_day = E.sits_out(target)
-        play = E.SALE if E.sale_window(target) else None if out_day else table_play
+        me = None if E.sale_window(target) else month_end
+        play = E.SALE if E.sale_window(target) else me["play"] if me is not None else None if out_day else table_play
         atr = ix.atr_for(target)
         if atr is None:
             problems.append(f"{c['label']}: no day ATR for {target}.")
         last16 = ix.last16_now
         risk_dollars = cfg["balance"] * cfg["risk"]
-        call.update(fade=outcome(r[6]), follow=outcome(r[2]), state=st, state_name=E.STATE_NAME[st], play=play, play_name=E.PLAY_NAME.get(play, "No trade"),
-                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"), sits_out=out_day,
-                    instruction=instruction("OUT" if out_day else play, last16), day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
+        if me is not None and play:
+            name_of_play, words = "Month end trade: " + E.PLAY_NAME[play].lower(), instruction(play, last16)
+        elif me is not None and me["missing"]:
+            name_of_play, words = "No trade", f"No trade. The month end trade needs {me['missing']}, and the app does not have it."
+        elif me is not None:
+            name_of_play, words = "No trade", (f"No trade. Stocks and bonds are {abs(me['gap']):.1f} points apart over the month so far. "
+                                               f"The month end trade needs {E.BIG_GAP:g} points.")
+        else:
+            name_of_play, words = E.PLAY_NAME.get(play, "No trade"), instruction("OUT" if out_day else play, last16)
+        me_out = None if me is None else dict(play=play, missing=me["missing"], gap=None if me["gap"] is None else round(me["gap"], 2),
+                                              stocks=round(me["stocks"], 2) if me.get("stocks") is not None else None,
+                                              bonds=round(me["bonds"], 2) if me.get("bonds") is not None else None,
+                                              yield_date=me["yield_date"].isoformat() if me.get("yield_date") else None,
+                                              yield_now=me.get("yield_now"), yield_month_end=me.get("yield_month_end"))
+        call.update(fade=outcome(r[6]), follow=outcome(r[2]), state=st, state_name=E.STATE_NAME[st], play=play, play_name=name_of_play,
+                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"), sits_out=out_day and me is None, month_end=me_out,
+                    instruction=words, day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
                     dollars_per_point=round(risk_dollars / atr, 2) if atr else None, risk_dollars=round(risk_dollars, 0),
                     yesterday_close=round(last16, 1) if last16 is not None else None,
                     last_price=round(last_px[name], 1) if last_px.get(name) is not None else None,
@@ -241,7 +316,8 @@ def run(data, root=HERE, target=None, now=None):
 def daily_series(root, names):
     """Every session in the history from the first trade on: [(date, total R of the day, number of trades)].
     It is what the plan would have called: the noon sale from the 16th of the month to the third Friday, no trade after the
-    third Friday, and on days 1 to 15 the play of the table in force that month. Every month's table is fitted on the days before that month only."""
+    third Friday except the month end trade on the last three sessions (the history's ME column), and on days 1 to 15 the play of
+    the table in force that month. Every month's table is fitted on the days before that month only."""
     by_day = {}
     for name in names:
         h = load_history(os.path.join(root, "history", f"{name}.csv"))
@@ -256,6 +332,13 @@ def daily_series(root, names):
             if E.sale_window(d):
                 if r.get("sale") is not None:
                     cell[0] += r["sale"]
+                    cell[1] += 1
+                continue
+            if r.get("me"):
+                # a month end trade: the open bought or sold on one of the last three sessions of the month
+                j = E.PLAYS.index(r["me"])
+                if r["traded"][j] == "1":
+                    cell[0] += r["R"][j]
                     cell[1] += 1
                 continue
             if E.sits_out(d):
@@ -1336,7 +1419,24 @@ def write_page(o, path):
                    f"The table's play for today, {e(c.get('table_play_name', 'No trade'))}, is not traded.{after}</p>")
         if c.get("sits_out"):
             why = (f"<p class='why'>After the third Friday of the month the plan has no trade. In the tests the table's plays showed no edge on these days. "
-                   f"The table's play for today would have been {e(c.get('table_play_name', 'No trade'))}.{after}</p>")
+                   f"The table's play for today would have been {e(c.get('table_play_name', 'No trade'))}. "
+                   f"The month end trade is looked at on the last three sessions of the month.{after}</p>")
+        me = c.get("month_end")
+        if me and me.get("gap") is not None:
+            led = "stocks have led" if me["gap"] > 0 else "bonds have led"
+            sp_w = f"{'up' if me['stocks'] >= 0 else 'down'} {abs(me['stocks']):.1f}%"
+            bd_w = f"{'up' if me['bonds'] >= 0 else 'down'} {abs(me['bonds']):.1f}%"
+            base = (f"Month end trade. Over the month so far the S&amp;P 500 is {sp_w} and a 10 year bond is {bd_w} "
+                    f"(yield {me['yield_now']:.2f}% on {e(me['yield_date'])}, {me['yield_month_end']:.2f}% at the last month end). "
+                    f"The gap is {abs(me['gap']):.1f} points and {led}.")
+            if me.get("play"):
+                does = ("Funds that hold both have stocks to sell, so the plan sells at 09:30." if me["gap"] > 0
+                        else "Funds that hold both have stocks to buy, so the plan buys at 09:30.")
+                why = f"<p class='why'>{base} {does}{after}</p>"
+            else:
+                why = f"<p class='why'>{base} That is under the {E.BIG_GAP:g} points the month end trade needs, so there is no trade.{after}</p>"
+        elif me:
+            why = f"<p class='why'>Month end trade. It needs {e(me.get('missing') or 'figures')} and the app does not have it, so there is no trade.{after}</p>"
         wt = when_words(c.get("play")) if has else ""
         badge = (f"<p class='when'><b>{wt}</b><span>New York{', at the first stretch' if c.get('play') == 'P7' else ''}</span>"
                  f"<span class='when-local' data-nytime='{WHEN.get(c.get('play'), '')}'></span></p>" if wt else "")
