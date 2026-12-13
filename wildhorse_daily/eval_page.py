@@ -165,9 +165,9 @@ def write_eval(parts, path, ask_url="", balance=None, floor=None):
         uid = f"x{k}"
         svg, pts = charts.line_svg(ex["path"], uid, f"Balance of an evaluation started on {long_date(ex['start'])}",
                                    refs=[(110000, "", "below"), (90000, "", "above")])
-        what = (f"Passed on {long_date(ex['end'])}, after {ex['days']} trading days." if ex["outcome"] == "passed" else
-                f"Failed on {long_date(ex['end'])}, after {ex['days']} trading days, on the {'daily' if ex['reason'] == 'daily' else '10% overall'} limit." if ex["outcome"] == "failed" else
-                f"Still open after {ex['days']} trading days. Neither line has been reached.")
+        what = (f"Passed on {long_date(ex['end'])}, after about {ex['days'] / 21:.0f} months ({ex['days']} trading days)." if ex["outcome"] == "passed" else
+                f"Failed on {long_date(ex['end'])}, after about {ex['days'] / 21:.0f} months ({ex['days']} trading days), on the {'daily' if ex['reason'] == 'daily' else '10% overall'} limit." if ex["outcome"] == "failed" else
+                f"Still open after about {ex['days'] / 21:.0f} months ({ex['days']} trading days). Neither line has been reached.")
         ex_html += (f"<div><h3>Started on {e(long_date(ex['start']))}</h3><div class='chart'>{svg}<div id='{uid}-tip' class='c-tip'></div></div><p class='note'>{e(what)}</p></div>")
         scripts += f"whChart('{uid}', {json.dumps(pts, separators=(',', ':'))});"
     scripts += "whBars('y1');</script>"
@@ -200,7 +200,7 @@ def tiles_of(a):
         ("Passed", f"{pct(a['passed'], a['starts']):.0f}%", f"{a['passed']:,} of {a['starts']:,} starts"),
         ("Failed", f"{pct(a['failed'], a['starts']):.0f}%", fail_note),
         ("Still open", f"{pct(a['open'], a['starts']):.0f}%", f"{a['open']:,} starts, not decided when the data ends"),
-        ("Median time to pass", f"{md} trading days" if md else "None passed", f"about {md / 21:.0f} months" if md else ""),
+        ("Median time to pass", f"about {md / 21:.0f} months" if md else "None passed", f"{md} trading days" if md else ""),
     ))
 
 
@@ -259,7 +259,7 @@ MINE_JS = """
     document.getElementById('ev-tiles').innerHTML = tile('Passed', Math.round(100 * p / n) + '%', fmt(p) + ' of ' + fmt(n) + ' starts')
       + tile('Failed', Math.round(100 * f / n) + '%', f ? fmt(f) + ' starts: ' + why.join(', ') : 'no starts')
       + tile('Still open', Math.round(100 * (n - p - f) / n) + '%', fmt(n - p - f) + ' starts, not decided when the data ends')
-      + tile('Median time to pass', md ? md + ' trading days' : 'None passed', md ? 'about ' + Math.round(md / 21) + ' months' : '');
+      + tile('Median time to pass', md ? 'about ' + Math.round(md / 21) + ' months' : 'None passed', md ? md + ' trading days' : '');
     document.getElementById('ev-what').textContent = 'From $' + b.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' on a $' + fmt(D.size) + ' account: the target is $' + fmt(1.1 * D.size) + ', $' + fmt(1.1 * D.size - b) + ' away; the floor is $' + fmt(D.floor) + ', $' + fmt(b - D.floor) + ' below. A day fails at $' + fmt(0.05 * D.size) + ' below its 17:00 balance.';
   }
   var t = null;

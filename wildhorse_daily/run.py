@@ -1695,9 +1695,12 @@ def write_page(o, path):
     curve, scripts = "", ""
     cv = o.get("curve")
     if cv:
-        svg, pts = charts.line_svg(cv["points"], "c1", f"Backtest balance of this rule over the last {cv['sessions']} sessions, from ${cv['start']:,.0f} to ${cv['end']:,.0f}")
+        d0, d1 = date.fromisoformat(cv["first"]), date.fromisoformat(cv["last"])
+        span = f"the past {round((d1 - d0).days / 30.44)} months"
+        dates = f"{d0.day} {d0.strftime('%b %Y')} to {d1.day} {d1.strftime('%b %Y')}"
+        svg, pts = charts.line_svg(cv["points"], "c1", f"Backtest balance of this rule over {span}, {dates}, from ${cv['start']:,.0f} to ${cv['end']:,.0f}")
         tr = total_words(cv["total_R"])
-        curve = (f"<details class='fold curve' id='backtest'><summary>Backtest: the last {cv['sessions']} sessions of this rule <span>${cv['start']:,.0f} to ${cv['end']:,.0f}</span></summary>"
+        curve = (f"<details class='fold curve' id='backtest'><summary>Backtest: {span} of this rule <span>{dates}, ${cv['start']:,.0f} to ${cv['end']:,.0f}</span></summary>"
                  f"<div class='chart'>{svg}<div id='c1-tip' class='c-tip'></div></div>"
                  f"<p class='note'>This chart is a backtest. It shows what the tables in force each month would have called on all three indexes, each trade at {o['risk'] * 100:g}% risk, "
                  f"with the spread taken out: {cv['trades']} trades, {tr}. The calls this page has published are under \"The page's own record\". "
