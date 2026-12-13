@@ -244,34 +244,50 @@ class Evaluation(unittest.TestCase):
         from datetime import date, timedelta
         from wildhorse_daily import eval_page as EV
         day = lambda k: date(2020, 1, 1) + timedelta(days=k)
-        up = [(day(k), 2.0, 3) for k in range(10)]                       # 2% a day at 1% risk: past 10% on the fifth day
-        self.assertEqual(EV.run_one(up, 0, 0.01)[:3], ("passed", 5, ""))
-        down = [(day(k), -3.0, 3) for k in range(10)]                    # 3% a day: under 90% of the start on the fourth day
-        self.assertEqual(EV.run_one(down, 0, 0.01)[:3], ("failed", 4, "overall"))
-        self.assertEqual(EV.run_one(down, 0, 0.02)[:3], ("failed", 1, "daily"))      # 6% in one day is past the 5% daily limit
-        flat = [(day(k), 0.0, 3) for k in range(10)]
-        self.assertEqual(EV.run_one(flat, 0, 0.01)[:3], ("open", 10, ""))
-        self.assertEqual(EV.run_one(flat, 0, 0.02, worst=True)[:3], ("failed", 1, "daily"))   # three open trades at 2% could show 6%
-        near = [(day(0), -2.9, 3), (day(1), -2.9, 3), (day(2), -2.9, 3), (day(3), 0.0, 3)]    # 91.6% of the start after three days
-        self.assertEqual(EV.run_one(near, 0, 0.01)[:3], ("open", 4, ""))
-        self.assertEqual(EV.run_one(near, 0, 0.01, worst=True)[:3], ("failed", 4, "overall"))  # three stops from there would cross 90%
+        up = [(day(k), 2.0, 3, 0.0, 0) for k in range(10)]                     # 2% a day at 1% risk: past 10% on the fifth day
+        self.assertEqual(EV.run_one(up, 0, 0.01, cap=False)[:3], ("passed", 5, ""))
+        self.assertEqual(EV.run_one(up, 0, 0.01)[:3], ("passed", 5, ""))      # 3% at stake is inside the cap of 4%
+        down = [(day(k), -3.0, 3, 0.0, 0) for k in range(10)]                  # three stops a day
+        self.assertEqual(EV.run_one(down, 0, 0.01, cap=False)[:3], ("failed", 4, "overall"))
+        self.assertEqual(EV.run_one(down, 0, 0.02, cap=False)[:3], ("failed", 1, "daily"))   # 6% in one day is past the 5% daily limit
+        o = EV.run_one(down, 0, 0.01)                                          # with the cap the stops shrink with the room: never the floor
+        self.assertEqual((o[0], o[2]), ("failed", "room"))
+        flat = [(day(k), 0.0, 3, 0.0, 3) for k in range(10)]                   # three trades and three noon buys
+        self.assertEqual(EV.run_one(flat, 0, 0.01, cap=False)[:3], ("open", 10, ""))
+        self.assertEqual(EV.run_one(flat, 0, 0.02, worst=True, cap=False)[:3], ("failed", 1, "daily"))   # 9% could show at once
+        self.assertEqual(EV.run_one(flat, 0, 0.02, worst=True)[:3], ("open", 10, ""))                   # the cap holds it to 4%
+        near = [(day(0), -2.9, 3, 0.0, 0), (day(1), -2.9, 3, 0.0, 0), (day(2), -2.9, 3, 0.0, 0), (day(3), 0.0, 3, 0.0, 0)]
+        self.assertEqual(EV.run_one(near, 0, 0.01, cap=False)[:3], ("open", 4, ""))
+        self.assertEqual(EV.run_one(near, 0, 0.01, worst=True, cap=False)[:3], ("failed", 4, "overall"))  # three stops from 91.6% cross 90%
+        # the user's evaluation: $46,823.80 on a $50,000 account
+        o = EV.run_one(up, 0, 0.01, start=46823.80, size=50000.0)
+        self.assertEqual(o[0], "passed")
 
     def test_page_builds_from_the_history(self):
-        import os, tempfile
+        import os, tempfile, re
         from wildhorse_daily import run as R, eval_page as EV
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        series = R.daily_series(root, ["US500", "NAS100", "US30"])
+        parts = R.daily_parts(root, ["US500", "NAS100", "US30"])
+        series = R.daily_series(root, ["US500", "NAS100", "US30"], units=True)
+        self.assertEqual([p[0] for p in parts], [x[0] for x in series])
+        for p, x in zip(parts, series):
+            self.assertAlmostEqual(p[1] + 0.5 * p[3], x[1], places=9)
+            self.assertAlmostEqual(p[2] + 0.5 * p[4], x[2], places=9)
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "docs", "eval.html")
-            r = EV.write_eval(series, out, "https://example.com/ask")
+            r = EV.write_eval(parts, out, "https://example.com/ask", balance=46823.80, floor=45000.0)
             page = open(out).read()
         a = r["at_1"]
-        self.assertEqual(a["passed"] + a["failed"] + a["open"], len(series))
-        self.assertEqual(sum(b["starts"] for b in r["by_year"].values()), len(series))
-        self.assertEqual(a["failed_daily"], 0)                           # three stops at 1% are 3%, inside the 5% daily limit
+        self.assertEqual(a["passed"] + a["failed"] + a["open"], len(parts))
+        self.assertEqual(sum(b["starts"] for b in r["by_year"].values()), len(parts))
+        self.assertEqual(a["failed_daily"], 0)                           # the cap keeps a day's stops inside the daily limit
+        self.assertEqual(r["at_1_worst"]["failed_overall"], 0)          # and above the floor
+        m = r["mine"]["rows"]
+        self.assertEqual(m["cap"]["failed_overall"] + m["cap_worst"]["failed_overall"], 0)
+        self.assertIn("Your evaluation from today's balance", page)
+        self.assertIn("function one(i0, risk, worst, cap, start, size)", page)
         self.assertNotIn("@@", page)
         self.assertIn("It is a backtest", page)
-        self.assertNotIn("@@", page)
         self.assertIn("It lost in 1 of its 12 years.", page)
         self.assertIn('href="strategy.html"', page)
         from wildhorse_daily import guide_page

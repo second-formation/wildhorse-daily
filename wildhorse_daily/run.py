@@ -381,13 +381,14 @@ def cap_words(o):
             + (f" and {k['noon_buys']} noon buy{'s' if k['noon_buys'] != 1 else ''} at {100 * k['noon_share']:.3g}% of full risk each." if k["noon_buys"] else "."))
 
 
-def daily_series(root, names, units=False):
-    """Every session in the history from the first trade on: [(date, total R of the day, number of trades)].
-    With units=True the third figure is the risk at stake that day in units of the plan's risk a trade: a noon buy counts
-    NOON_BUY_RISK, every other trade 1. R is in those same units throughout.
-    It is what the plan would have called: the noon sale from the 16th of the month to the third Friday, no trade after the
-    third Friday except the month end trade on the last three sessions (the history's ME column), and on days 1 to 15 the play of
-    the table in force that month. Every month's table is fitted on the days before that month only."""
+def daily_parts(root, names):
+    """Every session in the history from the first trade on: [(date, morning R, morning trades, noon buy R, noon buys)].
+    Morning means every trade of the plan other than the noon buy (the table's play, the noon sale, the month end trade), each at
+    full risk. Noon buy R is in units of a full trade's risk as if it were taken at full risk; the plan takes it at NOON_BUY_RISK,
+    or less under the daily cap. It is what the plan would have called: the noon sale from the 16th of the month to the third
+    Friday, no trade after the third Friday except the month end trade on the last three sessions (the history's ME column, at its
+    own stop), and on days 1 to 15 the play of the table in force that month and the noon buy. Every month's table is fitted on the
+    days before that month only."""
     by_day = {}
     for name in names:
         h = load_history(os.path.join(root, "history", f"{name}.csv"))
@@ -398,12 +399,11 @@ def daily_series(root, names, units=False):
             if (d.year, d.month) != cur:
                 cur = (d.year, d.month)
                 table, _ = E.fit_tables(rows, date(d.year, d.month, 1))
-            cell = by_day.setdefault(d, [0.0, 0, 0.0])
+            cell = by_day.setdefault(d, [0.0, 0, 0.0, 0])
             if E.sale_window(d):
                 if r.get("sale") is not None:
                     cell[0] += r["sale"]
                     cell[1] += 1
-                    cell[2] += 1.0
                 continue
             if r.get("me"):
                 # a month end trade: the open bought or sold on one of the last three sessions of the month, at its own stop
@@ -412,24 +412,27 @@ def daily_series(root, names, units=False):
                 if r["traded"][j] == "1":
                     cell[0] += r["mx"] if r.get("mx") is not None else r["R"][j]
                     cell[1] += 1
-                    cell[2] += 1.0
                 continue
             if E.sits_out(d):
                 continue
             play = table.get(r["state"])
-            took = bool(play) and r["traded"][E.PLAYS.index(play)] == "1"
-            if took:
+            if bool(play) and r["traded"][E.PLAYS.index(play)] == "1":
                 cell[0] += r["R"][E.PLAYS.index(play)]
                 cell[1] += 1
-                cell[2] += 1.0
-            # the noon buy, at half risk, on days 1 to 15 (the history's NB column holds it as a full unit)
+            # the noon buy on days 1 to 15 (the history's NB column holds it as a full unit)
             if isinstance(r.get("nb"), float) and E.noon_buy_window(d):
-                cell[0] += E.NOON_BUY_RISK * r["nb"]
-                cell[1] += 1
-                cell[2] += E.NOON_BUY_RISK
+                cell[2] += r["nb"]
+                cell[3] += 1
     days = sorted(by_day)
-    first = next((i for i, d in enumerate(days) if by_day[d][1]), len(days))
-    return [(d, by_day[d][0], by_day[d][2] if units else by_day[d][1]) for d in days[first:]]
+    first = next((i for i, d in enumerate(days) if by_day[d][1] or by_day[d][3]), len(days))
+    return [(d, by_day[d][0], by_day[d][1], by_day[d][2], by_day[d][3]) for d in days[first:]]
+
+
+def daily_series(root, names, units=False):
+    """Every session in the history from the first trade on: [(date, total R of the day, number of trades)], from daily_parts.
+    The noon buy counts at NOON_BUY_RISK. With units=True the third figure is the risk at stake that day in units of the plan's
+    risk a trade: a noon buy counts NOON_BUY_RISK, every other trade 1. R is in those same units throughout. No daily cap."""
+    return [(d, m + E.NOON_BUY_RISK * nr, (mn + E.NOON_BUY_RISK * nn) if units else (mn + nn)) for d, m, mn, nr, nn in daily_parts(root, names)]
 
 
 def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01, series=None):
@@ -508,7 +511,8 @@ def write_pages(o, tabs, root, series):
     write_build_stamp(o, os.path.join(root, "docs", "build.json"))
     strategy_page.write_strategy(o, tabs, os.path.join(root, "docs", "strategy.html"))
     guide_page.write_guide(os.path.join(root, "docs", "guide.html"))
-    eval_page.write_eval(daily_series(root, [c["index"] for c in o["calls"]], units=True), os.path.join(root, "docs", "eval.html"), ASK_URL)
+    eval_page.write_eval(daily_parts(root, [c["index"] for c in o["calls"]]), os.path.join(root, "docs", "eval.html"), ASK_URL,
+                         balance=o.get("balance"), floor=(o.get("day_cap") or {}).get("floor", E.EVAL_FLOOR))
     write_readme_block(o, os.path.join(root, "README.md"))
     write_today(o, os.path.join(root, "TODAY.md"))
 
