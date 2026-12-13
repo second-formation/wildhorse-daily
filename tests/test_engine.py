@@ -112,7 +112,7 @@ class StrategyPage(unittest.TestCase):
             strategy_page.write_strategy(o, tabs, out)
             page = open(out).read()
         self.assertNotIn("@@", page)
-        self.assertIn("$53,234 gain", page)
+        self.assertIn("$64,243 gain", page)
         self.assertIn("Sell at noon", page)
         self.assertIn("From the 16th to the third Friday, sell at noon.", page)
         self.assertIn("After the third Friday, no trade.", page)
@@ -121,7 +121,8 @@ class StrategyPage(unittest.TestCase):
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
-        self.assertIn("$14,647 loss", page)
+        self.assertIn("$11,005 loss", page)
+        self.assertIn("On days 1 to 15, add the noon buy at half risk.", page)
 
 class DailyPage(unittest.TestCase):
     def test_curve_and_tickets(self):
@@ -351,7 +352,7 @@ class NoonSale(unittest.TestCase):
         month_end_days = {r["date"] for r in R.load_history(os.path.join(root, "history", "US500.csv")) if r["me"]}
         self.assertTrue(all(k == 0 and v == 0.0 for d, (v, k) in series.items() if E.sits_out(d) and d not in month_end_days))
         total = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31) and d not in month_end_days)
-        self.assertAlmostEqual(total, 170.14, places=1)
+        self.assertAlmostEqual(total, 212.12, places=1)          # 170.14 from the tables and the noon sale, 41.97 from the noon buy at half risk
         o = json.load(open(os.path.join(root, "today.json")))
         for c in o["calls"]:
             c.update(play=None, play_name="No trade", instruction=R.instruction("OUT", None), table_play_name="Buy the open", sits_out=True)
@@ -431,7 +432,7 @@ class MonthEnd(unittest.TestCase):
             self.assertEqual(series[d][1], 3)
         self.assertEqual((me[date(2026, 11, 30)], me[date(2026, 9, 28)]), ("P1", "P2"))
         whole = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31))
-        self.assertAlmostEqual(whole, 200.62, places=1)
+        self.assertAlmostEqual(whole, 242.59, places=1)          # 200.62 before the noon buy, 41.97 from it at half risk
 
     def test_the_yield_file(self):
         from wildhorse_daily import run as R
@@ -507,3 +508,100 @@ class MonthEnd(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoonBuy(unittest.TestCase):
+    """The noon buy: on days 1 to 15 buy at 12:00 unless the table's trade is a sale still open. Half risk."""
+
+    def setUp(self):
+        self.bid = flat_bars(datetime(2026, 1, 5, tzinfo=timezone.utc), 90)
+        self.ask = {t: (o + 0.5, h + 0.5, l + 0.5, c + 0.5) for t, (o, h, l, c) in self.bid.items()}
+        self.ix = E.Index("TEST", self.bid, self.ask)
+        self.day = [d for d in self.ix.dates if self.ix.valid[d]][-1]
+        self.A = self.ix.atr_prev[self.day]
+
+    def test_the_window(self):
+        self.assertEqual([d for d in range(1, 32) if E.noon_buy_window(date(2026, 12, d))], list(range(1, 16)))
+        self.assertTrue(E.noon_buy_window(date(2027, 1, 15)))            # a third Friday on the 15th is still a table day
+        self.assertFalse(E.noon_buy_window(date(2027, 1, 18)))
+        self.assertEqual(E.NOON_BUY_RISK, 0.5)
+
+    def test_the_state_at_noon_and_the_buy(self):
+        ix, d, A = self.ix, self.day, self.A
+        buy = ix.trade(d, E.S1200, 1, A)
+        self.assertEqual(ix.noon_state(d, "P1"), "LONG")                 # a wide stop is not hit by the zigzag
+        self.assertAlmostEqual(ix.noon_buy(d, "P1"), buy, places=12)
+        self.assertEqual(ix.noon_state(d, "P2"), "SHORT")
+        self.assertEqual(ix.noon_buy(d, "P2"), "no")                     # never against the table's own open sale
+        self.assertEqual(ix.noon_state(d, None), "FLAT")
+        self.assertAlmostEqual(ix.noon_buy(d, None), buy, places=12)
+        self.assertTrue(ix.open_at(d, E.S0930, 1, A, E.S1200))
+        self.assertFalse(ix.open_at(d, E.S0930, 1, 0.25, E.S1200))       # a stop a quarter point away is hit before noon
+        ix.atr_prev[d] = 0.25
+        self.assertEqual(ix.noon_state(d, "P2"), "FLAT")                 # the sale was stopped out, so the buy is taken
+        self.assertAlmostEqual(ix.noon_buy(d, "P2"), -1.0, places=9)
+        ix.atr_prev[d] = A
+        saved = ix.stretch.pop(d, None)
+        self.assertEqual(ix.noon_state(d, "P7"), "WAITING")              # no stretch yet: the buy is taken
+        self.assertAlmostEqual(ix.noon_buy(d, "P7"), buy, places=12)
+        if saved is not None:
+            ix.stretch[d] = saved
+
+    def test_the_history_holds_it_and_the_series_takes_half(self):
+        from wildhorse_daily import run as R
+        names = ["US500", "NAS100", "US30"]
+        rows = [r for n in names for r in R.load_history(os.path.join(ROOT, "history", f"{n}.csv"))]
+        self.assertTrue(all(r["nb"] is None for r in rows if not E.noon_buy_window(r["date"])))
+        def total(lo, hi):
+            v = [r["nb"] for r in rows if lo <= r["date"] <= hi and isinstance(r["nb"], float)]
+            return len(v), sum(v)
+        k, v = total(date(2018, 1, 1), date(2025, 12, 31))
+        self.assertEqual(k, 1735)                                        # the research: 83.94R on 1,735 buys at full risk
+        self.assertAlmostEqual(v, 83.94, places=2)
+        k, v = total(date(2026, 1, 1), date(2026, 12, 10))
+        self.assertEqual(k, 221)
+        self.assertAlmostEqual(v, 2.59, places=2)
+        self.assertEqual(sum(1 for r in rows if date(2018, 1, 1) <= r["date"] <= date(2025, 12, 31) and r["nb"] == "no"), 1232)
+        plain = {d: k for d, v, k in R.daily_series(ROOT, names)}
+        units = {d: k for d, v, k in R.daily_series(ROOT, names, units=True)}
+        self.assertEqual(max(units.values()), 4.5)                       # three trades and three noon buys at half risk
+        self.assertEqual(max(plain.values()), 6)
+        self.assertTrue(all(units[d] == plain[d] for d in plain if not E.noon_buy_window(d)))
+
+    def test_the_page_shows_the_noon_buy(self):
+        import json, tempfile
+        from wildhorse_daily import run as R
+        o = json.load(open(os.path.join(ROOT, "today.json")))
+        o["curve"] = R.recent_curve(ROOT, ["US500", "NAS100", "US30"])
+        for c in o["calls"]:
+            c.pop("noon_buy", None)
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            with open(out) as f:
+                page = f.read()
+        self.assertNotIn("id='noon-buy'", page)
+        for c in o["calls"]:
+            c["noon_buy"] = dict(risk_share=0.5, stop_points=60.0, risk_dollars=500.0, dollars_per_point=8.33)
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            with open(out) as f:
+                page = f.read()
+        self.assertIn("id='noon-buy'", page)
+        self.assertEqual(page.count("<div class='nb-row'"), 3)
+        self.assertIn("<li class='noon-row'>", page)
+        self.assertIn("unless your Wild Horse trade in that index today is a sale that is still open", page)
+        self.assertIn("data-share='0.5'", page)
+        self.assertIn("12:00 New York, noon buy at half risk", R.md_block(o))
+
+    def test_the_ledger_comparison_leaves_the_noon_buy_out(self):
+        from wildhorse_daily import ledger_page
+        rows = [dict(date="2026-12-14", index="US500", status="scored", R="0.5", side="buy", lots="1", stop_points="60", dollars_per_point_1lot="1")]
+        calls = [dict(date="2026-12-14", index="US500", play="P1", stop_points="60", result="0.4000"),
+                 dict(date="2026-12-14", index="US500", play="NB", stop_points="60", result="0.1000")]
+        v = ledger_page.compare(rows, calls)
+        self.assertTrue(v["ready"])
+        self.assertEqual(v["called"], 1)
+        self.assertAlmostEqual(v["rule_R"], 0.4, places=4)
+

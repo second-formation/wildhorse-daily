@@ -22,7 +22,8 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 
 
 def run_one(days, i0, risk, worst=False, keep_path=False):
-    """One evaluation started on day i0 of days [(date, R of the day, trades)]. Returns (outcome, trading days used, reason, path)."""
+    """One evaluation started on day i0 of days [(date, R of the day, risk at stake)]. The risk at stake is in units of the risk a
+    trade: 1 for each trade and 0.5 for a noon buy. Returns (outcome, trading days used, reason, path)."""
     bal, path = 1.0, []
     for j in range(i0, len(days)):
         d, R, n = days[j]
@@ -249,7 +250,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <div class="chart bars">@@RSVG@@</div>
 <p class="bar-tip" id="r1-tip" aria-live="polite">The number at the right is the share that passed. Tap a bar for its counts.</p>
 <div class="scroll"><table class="wide"><thead><tr><th>Risk a trade</th><th>Passed</th><th>Failed</th><th>Of those, failed on the daily limit</th><th>Median time to pass</th><th>Passed, worst case inside the day</th></tr></thead><tbody>@@RTABLE@@</tbody></table></div>
-<p class="note">There are three trades a day at most, so the worst day is three stops. At 1% a trade that is a 3% loss, which is inside the 5% daily limit. At 2% a trade it is 6%, which is past it.</p>
+<p class="note">A day has three trades at most, and on days 1 to 15 up to three noon buys at half risk beside them. So the worst day is 4.5 stops' worth. At 1% a trade that is a 4.5% loss, which is inside the 5% daily limit. At 1.5% a trade it is 6.75%, which is past it.</p>
 </section>
 
 <section><h2>Three starts at 1% risk</h2>

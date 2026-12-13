@@ -37,17 +37,27 @@ def load_history(path):
         with open(path, newline="") as f:
             for r in csv.DictReader(f):
                 rows.append(dict(date=date.fromisoformat(r["date"]), state=int(r["state"]), R=[float(r[p]) for p in E.PLAYS], traded=r["traded"], day_atr=float(r["day_atr"]),
-                                 sale=float(r[E.SALE]) if r.get(E.SALE) not in (None, "") else None, me=r.get("ME") or ""))
+                                 sale=float(r[E.SALE]) if r.get(E.SALE) not in (None, "") else None, me=r.get("ME") or "",
+                                 nb=read_noon_buy(r.get(E.NOON_BUY))))
     return rows
+
+
+def read_noon_buy(x):
+    """The history's NB column: the noon buy's result as a full unit, "no" when the buy was not taken (the table's trade was a
+    sale still open at 12:00), None when the session is not a noon buy day or is not scored yet."""
+    if x in (None, ""):
+        return None
+    return "no" if x == "no" else float(x)
 
 
 def save_history(path, rows):
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE, "ME"])
+        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE, "ME", E.NOON_BUY])
         for r in rows:
             w.writerow([r["date"].isoformat(), r["state"]] + [repr(float(x)) for x in r["R"]] + [r["traded"], repr(float(r["day_atr"])),
-                                                                                          "" if r.get("sale") is None else repr(float(r["sale"])), r.get("me") or ""])
+                                                                                          "" if r.get("sale") is None else repr(float(r["sale"])), r.get("me") or "",
+                                                                                          "" if r.get("nb") is None else "no" if r["nb"] == "no" else repr(float(r["nb"]))])
 
 
 def target_day(now_utc):
@@ -181,6 +191,15 @@ def run(data, root=HERE, target=None, now=None):
         for r in h:
             if r.get("sale") is None and r["date"] in ix.grid and bars_before.get(r["date"], 0) >= MIN_DAILY_BARS:
                 r["sale"] = ix.sale(r["date"])
+        # the noon buy of a session on days 1 to 15, where it is not yet scored and the prices are in the files.
+        # It depends on the play the table of that month gave, so the table is fitted the way daily_series fits it.
+        fit_rows, fits = [(r["date"], r["state"], r["R"]) for r in h], {}
+        for r in h:
+            d = r["date"]
+            if r.get("nb") is None and E.noon_buy_window(d) and d in ix.grid and bars_before.get(d, 0) >= MIN_DAILY_BARS:
+                if (d.year, d.month) not in fits:
+                    fits[(d.year, d.month)] = E.fit_tables(fit_rows, date(d.year, d.month, 1))[0]
+                r["nb"] = ix.noon_buy(d, fits[(d.year, d.month)].get(r["state"]))
         save_history(os.path.join(root, "history", f"{name}.csv"), h)
 
     # the month end trade: the play of the finished month end sessions goes into the history, and today's reading is worked out once
@@ -274,6 +293,9 @@ def run(data, root=HERE, target=None, now=None):
                     yesterday_close=round(last16, 1) if last16 is not None else None,
                     last_price=round(last_px[name], 1) if last_px.get(name) is not None else None,
                     last_bar_new_york=E.to_ny(ix.last_bar + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M"))
+        if E.noon_buy_window(target) and atr:
+            call["noon_buy"] = dict(risk_share=E.NOON_BUY_RISK, stop_points=round(atr, 1), risk_dollars=round(risk_dollars * E.NOON_BUY_RISK, 0),
+                                    dollars_per_point=round(risk_dollars * E.NOON_BUY_RISK / atr, 2))
         calls.append(call)
 
     # the call log: fill in the results of earlier calls, then record today's
@@ -289,6 +311,10 @@ def run(data, root=HERE, target=None, now=None):
                     row["result"] = f"{h[d]['R'][j]:.4f}" if h[d]["traded"][j] == "1" else "no trade"
                 elif row["play"] == E.SALE:
                     row["result"] = f"{h[d]['sale']:.4f}" if h[d].get("sale") is not None else "no trade"
+                elif row["play"] == E.NOON_BUY:
+                    # at half risk, so the result is in the units of the plan's other trades
+                    nb = h[d].get("nb")
+                    row["result"] = f"{E.NOON_BUY_RISK * nb:.4f}" if isinstance(nb, float) else "no trade"
                 else:
                     row["result"] = "no trade"
             elif hist[row["index"]] and d < hist[row["index"]][-1]["date"]:
@@ -296,6 +322,9 @@ def run(data, root=HERE, target=None, now=None):
     log = [row for row in log if row["date"] != target.isoformat()]
     for c in calls:
         log.append(dict(date=c["date"], index=c["index"], state=c.get("state", ""), play=c.get("play") or "none", stop_points=c.get("stop_points") or "", result=""))
+    for c in calls:
+        if c.get("noon_buy"):
+            log.append(dict(date=c["date"], index=c["index"], state=c.get("state", ""), play=E.NOON_BUY, stop_points=c["noon_buy"]["stop_points"], result=""))
     with open(lpath, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["date", "index", "state", "play", "stop_points", "result"])
         w.writeheader()
@@ -313,8 +342,10 @@ def run(data, root=HERE, target=None, now=None):
     return out
 
 
-def daily_series(root, names):
+def daily_series(root, names, units=False):
     """Every session in the history from the first trade on: [(date, total R of the day, number of trades)].
+    With units=True the third figure is the risk at stake that day in units of the plan's risk a trade: a noon buy counts
+    NOON_BUY_RISK, every other trade 1. R is in those same units throughout.
     It is what the plan would have called: the noon sale from the 16th of the month to the third Friday, no trade after the
     third Friday except the month end trade on the last three sessions (the history's ME column), and on days 1 to 15 the play of
     the table in force that month. Every month's table is fitted on the days before that month only."""
@@ -328,11 +359,12 @@ def daily_series(root, names):
             if (d.year, d.month) != cur:
                 cur = (d.year, d.month)
                 table, _ = E.fit_tables(rows, date(d.year, d.month, 1))
-            cell = by_day.setdefault(d, [0.0, 0])
+            cell = by_day.setdefault(d, [0.0, 0, 0.0])
             if E.sale_window(d):
                 if r.get("sale") is not None:
                     cell[0] += r["sale"]
                     cell[1] += 1
+                    cell[2] += 1.0
                 continue
             if r.get("me"):
                 # a month end trade: the open bought or sold on one of the last three sessions of the month
@@ -340,6 +372,7 @@ def daily_series(root, names):
                 if r["traded"][j] == "1":
                     cell[0] += r["R"][j]
                     cell[1] += 1
+                    cell[2] += 1.0
                 continue
             if E.sits_out(d):
                 continue
@@ -348,9 +381,15 @@ def daily_series(root, names):
             if took:
                 cell[0] += r["R"][E.PLAYS.index(play)]
                 cell[1] += 1
+                cell[2] += 1.0
+            # the noon buy, at half risk, on days 1 to 15 (the history's NB column holds it as a full unit)
+            if isinstance(r.get("nb"), float) and E.noon_buy_window(d):
+                cell[0] += E.NOON_BUY_RISK * r["nb"]
+                cell[1] += 1
+                cell[2] += E.NOON_BUY_RISK
     days = sorted(by_day)
     first = next((i for i, d in enumerate(days) if by_day[d][1]), len(days))
-    return [(d, by_day[d][0], by_day[d][1]) for d in days[first:]]
+    return [(d, by_day[d][0], by_day[d][2] if units else by_day[d][1]) for d in days[first:]]
 
 
 def recent_curve(root, names, sessions=250, start=100000.0, risk=0.01, series=None):
@@ -429,7 +468,7 @@ def write_pages(o, tabs, root, series):
     write_build_stamp(o, os.path.join(root, "docs", "build.json"))
     strategy_page.write_strategy(o, tabs, os.path.join(root, "docs", "strategy.html"))
     guide_page.write_guide(os.path.join(root, "docs", "guide.html"))
-    eval_page.write_eval(series, os.path.join(root, "docs", "eval.html"), ASK_URL)
+    eval_page.write_eval(daily_series(root, [c["index"] for c in o["calls"]], units=True), os.path.join(root, "docs", "eval.html"), ASK_URL)
     write_readme_block(o, os.path.join(root, "README.md"))
     write_today(o, os.path.join(root, "TODAY.md"))
 
@@ -446,6 +485,10 @@ def md_block(o):
             lines += [f"**Stop:** {c['stop_points']:,.1f} points from the fill. **Size:** ${c['dollars_per_point']:,.2f} a point.", ""]
         if "state" in c:
             lines += [f"Yesterday the fade {c['fade']} and the follow {c['follow']}.", ""]
+        nb = c.get("noon_buy")
+        if nb:
+            lines += [f"**12:00 New York, noon buy at half risk:** buy {c['label']} unless your trade in it is a sale that is still open. "
+                      f"Stop {nb['stop_points']:,.1f} points from the fill. Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
     r = o["record"]
     lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. "
               f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "",
@@ -511,6 +554,10 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a em { color:var(--accent); }
 .sched li { display:flex; align-items:flex-start; gap:12px; } .sched li > a, .sched li > .row { flex:1 1 auto; min-width:0; }
 .sched input.done { flex:0 0 auto; width:26px; height:26px; margin:11px 0 0; padding:0; accent-color:var(--accent); cursor:pointer; }
+.sched li.noon-row { padding-left:38px; }
+.nb { margin-top:16px; } .nb-grid { display:grid; gap:8px; margin:10px 0 4px; }
+.nb-row { display:grid; grid-template-columns:minmax(96px, auto) 1fr; gap:2px 14px; align-items:baseline; border-top:1px solid var(--line); padding-top:8px; }
+.nb-row b { grid-row:span 3; } .nb-row .nb-size { font-size:1.15rem; font-weight:700; font-variant-numeric:tabular-nums; } .nb-row span { color:var(--soft); } .nb-row .nb-size { color:var(--ink); }
 .sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; } .card.is-done { opacity:.5; align-self:start; padding-bottom:12px; } .card.is-done > *:not(.when):not(h2):not(.play):not(.ticket) { display:none; } .card.is-done > .ticket { border-top:0; margin-top:8px; padding-top:0; } .card.is-done .ticket > *:not(.tk-row-fill) { display:none; } .card.is-done .play { margin:0; text-decoration:line-through; } .card.is-done::after { content:'Done. Untick it in the list above to open it again.'; display:block; margin-top:6px; color:var(--soft); font-size:.85rem; }
 .ledger-conn { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
 .ledger-conn summary { cursor:pointer; font-weight:700; } .ledger-conn summary span { font-weight:400; color:var(--soft); }
@@ -1206,6 +1253,31 @@ TICKET_JS = """
 """
 
 
+NOON_JS = """
+(function () {
+  var rows = document.querySelectorAll('.nb-row');
+  if (!rows.length) return;
+  var bal = document.getElementById('acct-bal'), risk = document.getElementById('acct-risk');
+  function num(el) { var v = el ? parseFloat(String(el.value).replace(/[,$ ]/g, '')) : NaN; return isFinite(v) && v > 0 ? v : null; }
+  function fmt(v, d) { return v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); }
+  function calc() {
+    var b = num(bal), r = num(risk);
+    Array.prototype.forEach.call(rows, function (row) {
+      var stop = parseFloat(row.dataset.stop), share = parseFloat(row.dataset.share) || 0.5;
+      var pv = num(document.getElementById('acct-pv-' + row.dataset.index));
+      var size = row.querySelector('.nb-size'), rk = row.querySelector('.nb-risk');
+      if (!(b && r && stop)) return;
+      var dollars = b * r / 100 * share;
+      size.textContent = pv ? 'BUY ' + fmt(Math.floor(dollars / (stop * pv) * 100) / 100, 2) + ' lots' : '$' + fmt(dollars / stop, 2) + ' a point';
+      rk.textContent = 'Risk $' + fmt(dollars, 0) + ', half of your risk a trade';
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.acct input'), function (el) { el.addEventListener('input', calc); });
+  calc();
+})();
+"""
+
+
 DAY_CSS = """
 .daybar { margin-top:16px; border-radius:14px; padding:12px 18px 10px; background:var(--card); border:1px solid var(--line); border-left:6px solid var(--accent); }
 .daybar h2 { font-size:1.1rem; margin:0 0 4px; } .daybar p { margin:0 0 6px; }
@@ -1456,9 +1528,27 @@ def write_page(o, path):
         if c.get("play"):
             rows_s += (f"<li data-step='{e(c['index'])}'><input type='checkbox' class='done' aria-label='Mark {when_words(c['play'])} {e(c['label'])} done'><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
     quiet = [c["label"] for c in o["calls"] if not c.get("play")]
-    sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + rows_s
+    noon_calls = [c for c in o["calls"] if c.get("noon_buy")]
+    noon_row = ("<li class='noon-row'><a href='#noon-buy'><b>12:00</b><span>All three</span><em>Noon buy at half risk, unless your trade is a sale still open</em></a></li>"
+                if noon_calls else "")
+    noon = ""
+    if noon_calls:
+        nb_rows = "".join(
+            f"<div class='nb-row' data-index='{e(c['index'])}' data-stop='{c['noon_buy']['stop_points']}' data-share='{c['noon_buy']['risk_share']:g}'>"
+            f"<b>{e(c['label'])}</b><span class='nb-size'>${c['noon_buy']['dollars_per_point']:,.2f} a point</span>"
+            f"<span>Stop {c['noon_buy']['stop_points']:,.1f} points below your fill</span><span class='nb-risk'>Risk ${c['noon_buy']['risk_dollars']:,.0f}</span></div>" for c in noon_calls)
+        noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>12:00</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p>"
+                "<h2>All three indexes</h2><p class='play'>Noon buy at half risk</p>"
+                "<p class='do'>At 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
+                "If your trade there is a buy, this is a second buy. If you were stopped out, or the stretch has not come yet, buy. "
+                "Market order. Close at 16:00 with the rest.</p>"
+                f"<div class='nb-grid'>{nb_rows}</div>"
+                "<p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades. In the tests the buy at noon paid where the table's "
+                "trade was a buy or had no position, and lost against an open sale, so it is left out there. It has no order ticket yet: "
+                "record it in the ledger with \"Add a trade\" on the My ledger page.</p></section>")
+    sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + rows_s + noon_row
              + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
-             + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if rows_s else ""
+             + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if (rows_s or noon_row) else ""
     curve, scripts = "", ""
     cv = o.get("curve")
     if cv:
@@ -1499,7 +1589,7 @@ def write_page(o, path):
     page_data = dict(day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))
     scripts += ("<script id='wh-data' type='application/json'>" + json.dumps(page_data).replace("</", "<\\/") + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS
-                + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>")
+                + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script><script>" + NOON_JS + "</script>")
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
@@ -1542,9 +1632,10 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <button type='button' id='lg-forget' hidden>Remove the key from this device</button>
 <p class='note' id='lg-status' role='status'></p></details>
 <div class="grid">{''.join(cards)}</div>
+{noon}
 {tabchg}
 <section class="rules"><h3>Every day</h3>
-<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. At most one trade in each index. A play with no signal has no trade.</p></section>
+<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. One play in each index at most, and on days 1 to 15 a noon buy at half risk beside it. A play with no signal has no trade.</p></section>
 <details class="fold log" id="record" open><summary>The page's own record <span>{e(rec_short)}</span></summary>
 <p>{e(rec)} These are the calls this page published before their session.</p>{fchart}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>

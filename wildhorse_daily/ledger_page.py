@@ -334,6 +334,8 @@ def compare(rows, calls, idx=None, day_start=None, plan_risk_pct=None):
     for c in calls:
         if c.get("date", "") < first or (c.get("result") or "") == "":
             continue                               # before the ledger began, or a call that is still open
+        if c.get("play") == "NB":
+            continue                               # the noon buy is a second call in an index; the ledger holds one trade an index a day, so it is left out here
         resolved.append(c["date"])
         try:
             v = float(c["result"])

@@ -2,7 +2,8 @@
 
 It reads the history files in this repository and scores the plan as the daily page trades it: the play of the table in force that month on days 1 to 15, the noon sale on sessions from
 the 16th of the month to the third Friday, and no trade after the third Friday except the month end trade on the last three sessions (the history's ME column).
-Each table is fitted on the days before its month. Dollars: each trade risks 1% of that morning's balance.
+On days 1 to 15 the noon buy is added at half risk (the history's NB column), so its result counts as half of its R.
+Each table is fitted on the days before its month. Dollars: each trade risks 1% of that morning's balance, a noon buy 0.5%.
 
     python scripts/build_backtest.py                      writes the file
     python scripts/build_backtest.py --tables-only OLD    scores the tables alone and compares with an earlier file (a check)
@@ -45,6 +46,8 @@ def plan_trades(with_sale=True):
             play = table.get(r["state"])
             if play and r["traded"][E.PLAYS.index(play)] == "1":
                 trades.append((d, name, r["R"][E.PLAYS.index(play)]))
+            if with_sale and isinstance(r.get("nb"), float) and E.noon_buy_window(d):
+                trades.append((d, name, E.NOON_BUY_RISK * r["nb"]))             # at half risk, in the units of the other trades
     return trades, sorted(sessions)
 
 
@@ -89,10 +92,11 @@ def build(with_sale=True):
     end = round(path[-1][1])
     curve[-1][1] = end
     what = ("Backtest of the Wild Horse plan as the daily page trades it: the noon sale (sell at 12:00) on sessions from the 16th of the month "
-            "to the third Friday, the monthly table on days 1 to 15, and no trade after the third Friday except the month end trade on the last three sessions "
+            "to the third Friday, the monthly table on days 1 to 15 with a buy at 12:00 at half risk beside it (left out where the table's trade is a sale still open), "
+            "and no trade after the third Friday except the month end trade on the last three sessions "
             "(sell the open when stocks lead bonds by 3 points or more over the month, buy it when bonds lead), on the S&P 500, the Nasdaq 100 and the Dow 30. Stop 1 day ATR, "
-            "1% risk a trade, every trade closed at 16:00 New York. Spread only: 0.4 points on the S&P 500, the price file spread on the other two. "
-            "Built by scripts/build_backtest.py from the history files in this repository. The noon sale and the month end trade joined the plan on 2026-12-12 and the other days after the third Friday left it the same day, "
+            "1% risk a trade and 0.5% on a noon buy, every trade closed at 16:00 New York. Results in R are in units of the 1% risk, so a noon buy counts half. Spread only: 0.4 points on the S&P 500, the price file spread on the other two. "
+            "Built by scripts/build_backtest.py from the history files in this repository. The noon sale, the month end trade and the noon buy joined the plan on 2026-12-12 and the other days after the third Friday left it the same day, "
             "so every figure here is a backtest of the plan as it stands now. The year by year list runs the same plan on every year from 2015, "
             "each year from $100,000.") if with_sale else "The monthly table alone, for a check."
     return dict(what=what, through=THROUGH.isoformat(), first_published_session="2026-12-14", end_balance=end,

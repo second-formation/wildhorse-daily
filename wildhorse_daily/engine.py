@@ -14,6 +14,10 @@ From the session after the third Friday to the end of the month the plan has no 
 The month end trade is the one exception in that stretch, added on 12 December 2026 at the user's word. On the last three
 full sessions of the month the plan measures stocks against bonds over the month so far. With a gap of 3 points or more it
 trades with the funds that hold both: it sells the open when stocks have led and buys the open when bonds have led.
+
+The noon buy was added on 12 December 2026 at the user's word, at half risk. On days 1 to 15 of the month the plan buys each
+index at 12:00 unless the table's trade in it is a sale that is still open. It is a second trade beside the table's play: the
+same stop of 1 day ATR, out at 16:00, half the risk of the other trades.
 """
 import csv
 import gzip
@@ -28,6 +32,9 @@ S0930, S1000, S1600 = 6, 8, 32
 S1200 = 16
 SALE = "AS"                     # the noon sale: sell at 12:00 on sessions from the 16th to the third Friday
 PLAY_NAME[SALE] = "Sell at noon"
+NOON_BUY = "NB"                 # the noon buy: buy at 12:00 on days 1 to 15 unless the table's trade is a sale still open
+NOON_BUY_RISK = 0.5             # its risk, as a share of the risk of the plan's other trades
+PLAY_NAME[NOON_BUY] = "Noon buy at half risk"
 
 
 def third_friday(year, month):
@@ -46,6 +53,11 @@ def sits_out(d):
     """True on the days the plan does not trade: after the third Friday, to the end of the month.
     The month end trade is the exception: see month_end_window."""
     return d > third_friday(d.year, d.month)
+
+
+def noon_buy_window(d):
+    """True on the days the plan adds the noon buy: days 1 to 15 of the month, which are the days the table's play is traded."""
+    return d.day <= 15 and not sale_window(d) and not sits_out(d)
 
 
 BOND_LENGTH = 8.0               # a bond's price move in percent for a move of 1 point in the 10 year yield, the other way
@@ -168,6 +180,61 @@ class Index:
         if day not in self.grid or not A:
             return None
         return self.trade(day, S1200, -1, A)
+
+    def open_at(self, day, s, d, A, upto):
+        """True when a trade entered at slot s in direction d, with a stop of 1 day ATR, is still open at the close of slot upto.
+        False when its stop was hit by then. None if a price is missing. It walks the bars the way trade does."""
+        g = self.grid[day]
+        if s not in g or upto not in g or g[s][3] is None:
+            return None
+        entry = g[s][0] + g[s][3] if d > 0 else g[s][0]
+        stop = entry - d * A
+        last_sp = None
+        for k in range(0, upto + 1):
+            if k in g and g[k][3] is not None:
+                last_sp = g[k][3]
+            if k <= s or k not in g:
+                continue
+            c, h, l, sp, _ = g[k]
+            if d > 0 and l <= stop:
+                return False
+            if d < 0 and h + (last_sp if last_sp is not None else 0.0) >= stop:
+                return False
+        return True
+
+    def noon_state(self, day, play):
+        """Where the table's trade of the day stands at 12:00: "LONG" (a buy still open, or one opened at 12:00), "SHORT" (a sale
+        still open, or one opened at 12:00), "FLAT" (stopped out by 12:00, or no trade) or "WAITING" (the play is the fade of
+        the first stretch and no stretch has come by 12:00). None when 12:00 cannot be read."""
+        A = self.atr_prev.get(day)
+        g = self.grid.get(day)
+        if not g or not A or S1200 not in g or g[S1200][3] is None:
+            return None
+        ent = self.entry_of(day, play) if play in PLAYS else None
+        if ent is None:
+            return "WAITING" if play == "P7" else "FLAT"
+        d = ent[0]
+        s = self.stretch.get(day) if play == "P7" else S1000 if play in ("P3", "P4") else S0930
+        if s > S1200:
+            return "WAITING"
+        if s < S1200:
+            still = self.open_at(day, s, d, A, S1200)
+            if still is None:
+                return None
+            if not still:
+                return "FLAT"
+        return "LONG" if d > 0 else "SHORT"
+
+    def noon_buy(self, day, play):
+        """The noon buy on one session: buy at the 12:00 close unless the table's trade (play) is a sale still open, stop 1 day ATR,
+        out at 16:00. Returns the R of a full unit (the plan takes NOON_BUY_RISK of it), "no" when the buy is not taken, and None
+        when it cannot be scored."""
+        st = self.noon_state(day, play)
+        if st is None:
+            return None
+        if st == "SHORT":
+            return "no"
+        return self.trade(day, S1200, 1, self.atr_prev[day])
 
     def trade(self, day, s, d, A):
         """R of a trade entered at slot s in direction d, closed at 16:00, stop 1 day ATR. None if a fill price is missing."""
