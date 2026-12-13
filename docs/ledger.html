@@ -35,7 +35,7 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 .c-ref { stroke: var(--soft); stroke-width: 1.2; stroke-dasharray: 5 4; } .c-reft { fill: var(--soft); font-size: 11px; }
 .c-tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
 </style></head><body><main>
-<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-13 11:33 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-13 11:48 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
 <p class="note" id="lg-mode" role="status">Percent of the starting balance and R are shown. Dollars show on a device that has your ledger key.</p>
 <div id="lg-main">
 <div class='tiles'><div><span>Profit</span><b class='neg'>−6.35%</b><small>of the starting balance, −6.35% of it before the ledger</small></div><div><span>From the trades</span><b>0.00R</b><small>in R</small></div><div><span>Trades</span><b>0</b><small>0 won</small></div><div><span>Average trade</span><b>none yet</b><small>in R</small></div></div>
@@ -108,7 +108,7 @@ function whChart(uid, pts) {
   var FIELDS = ['date', 'index', 'label', 'play', 'side', 'lots', 'fill', 'stop_points', 'dollars_per_point_1lot', 'ticked_ny',
                 'status', 'fill_source', 'entry', 'exit', 'exit_reason', 'points', 'dollars', 'R', 'scored_utc', 'edited', 'note'];
   var LABELS = {US500: 'S&P 500', NAS100: 'Nasdaq 100', US30: 'Dow 30'};
-  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap', P6: 'Fade the gap', P7: 'Fade the first stretch', '': 'Other', AS: 'Sell at noon', NB: 'Noon buy at half risk'};
+  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap', P6: 'Fade the gap', P7: 'Fade the first stretch', '': 'Other', AS: 'Sell at noon', NB: 'Noon buy'};
   function $(id) { return document.getElementById(id); }
   var box = $('edit'); if (!box) return;
   var statusEl = $('ed-status'), list = $('ed-list'), keyWrap = $('ed-key'), body = $('ed-body'), startIn = $('ed-start');
