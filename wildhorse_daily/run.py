@@ -275,14 +275,18 @@ def run(data, root=HERE, target=None, now=None):
         # on the last three sessions of the month the month end trade takes the place of "no trade", when stocks and bonds are far enough apart
         out_day = E.sits_out(target)
         me = None if E.sale_window(target) else month_end
-        play = E.SALE if E.sale_window(target) else me["play"] if me is not None else None if out_day else table_play
+        # on December's gap days the plan buys the open (the December gap day buy, added 2026-12-13)
+        dg = me is None and E.december_gap_day(target)
+        play = (E.SALE if E.sale_window(target) else me["play"] if me is not None else "P1" if dg else None if out_day else table_play)
         atr = ix.atr_for(target)
         stop_mult = E.MONTH_END_STOP if (me is not None and play) else 1.0      # the month end trade's stop is MONTH_END_STOP day ATR
         if atr is None:
             problems.append(f"{c['label']}: no day ATR for {target}.")
         last16 = ix.last16_now
         risk_dollars = cfg["balance"] * cfg["risk"]
-        if me is not None and play:
+        if dg:
+            name_of_play, words = "December gap day buy: buy the open", instruction(play, last16)
+        elif me is not None and play:
             name_of_play, words = "Month end trade: " + E.PLAY_NAME[play].lower(), instruction(play, last16)
         elif me is not None and me["missing"]:
             name_of_play, words = "No trade", f"No trade. The month end trade needs {me['missing']}, and the app does not have it."
@@ -297,7 +301,7 @@ def run(data, root=HERE, target=None, now=None):
                                               yield_date=me["yield_date"].isoformat() if me.get("yield_date") else None,
                                               yield_now=me.get("yield_now"), yield_month_end=me.get("yield_month_end"))
         call.update(fade=outcome(r[6]), follow=outcome(r[2]), state=st, state_name=E.STATE_NAME[st], play=play, play_name=name_of_play,
-                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"), sits_out=out_day and me is None, month_end=me_out,
+                    table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"), sits_out=out_day and me is None and not dg, december_gap=dg, month_end=me_out,
                     instruction=words, day_atr=round(atr, 1) if atr else None, stop_points=round(stop_mult * atr, 1) if atr else None, stop_atr=stop_mult,
                     dollars_per_point=round(risk_dollars / (stop_mult * atr), 2) if atr else None, risk_dollars=round(risk_dollars, 0),
                     yesterday_close=round(last16, 1) if last16 is not None else None,
@@ -388,12 +392,13 @@ def daily_parts(root, names):
     full risk. Noon buy R is in units of a full trade's risk as if it were taken at full risk; the plan takes it at NOON_BUY_RISK,
     or less under the daily cap. It is what the plan would have called: the noon sale from the 16th of the month to the third
     Friday, no trade after the third Friday except the month end trade on the last three sessions (the history's ME column, at its
-    own stop), and on days 1 to 15 the play of the table in force that month and the noon buy. Every month's table is fitted on the
+    own stop) and the December gap day buy (the open bought on December's other sessions after the third Friday), and on days 1 to 15 the play of the table in force that month and the noon buy. Every month's table is fitted on the
     days before that month only."""
     by_day = {}
     for name in names:
         h = load_history(os.path.join(root, "history", f"{name}.csv"))
         rows = [(r["date"], r["state"], r["R"]) for r in h]
+        dgap = E.december_gap_set([r["date"] for r in h])
         table, cur = None, None
         for r in h:
             d = r["date"]
@@ -412,6 +417,12 @@ def daily_parts(root, names):
                 j = E.PLAYS.index(r["me"])
                 if r["traded"][j] == "1":
                     cell[0] += r["mx"] if r.get("mx") is not None else r["R"][j]
+                    cell[1] += 1
+                continue
+            if d in dgap:
+                # the December gap day buy: the open bought at 09:30, stop 1 day ATR (the history's P1 column)
+                if r["traded"][0] == "1":
+                    cell[0] += r["R"][0]
                     cell[1] += 1
                 continue
             if E.sits_out(d):
@@ -1623,6 +1634,11 @@ def write_page(o, path):
             why = (f"<p class='why'>After the third Friday of the month the plan has no trade. In the tests the table's plays showed no edge on these days. "
                    f"The table's play for today would have been {e(c.get('table_play_name', 'No trade'))}. "
                    f"The month end trade is looked at on the last three sessions of the month.{after}</p>")
+        if c.get("december_gap"):
+            why = (f"<p class='why'>December gap day buy. In December the plan buys all three indexes at 09:30 on the sessions after the third Friday "
+                   f"that come before the month end trade's last three sessions. Tax loss selling ends by mid December, and holiday trading, "
+                   f"year end bonuses and retirement money tend to lift prices in the last weeks of the year. Over 2018 to 2025 this buy made 16.83R "
+                   f"on 90 trades and won 69% of them.{after}</p>")
         me = c.get("month_end")
         if me and me.get("gap") is not None:
             led = "stocks have led" if me["gap"] > 0 else "bonds have led"

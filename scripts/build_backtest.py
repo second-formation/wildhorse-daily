@@ -1,7 +1,7 @@
 """Builds wildhorse_daily/backtest_2025_2026.json, the fixed record behind the results block of the strategy page.
 
 It reads the history files in this repository and scores the plan as the daily page trades it: the play of the table in force that month on days 1 to 15, the noon sale on sessions from
-the 16th of the month to the third Friday, and no trade after the third Friday except the month end trade on the last three sessions (the history's ME column).
+the 16th of the month to the third Friday, and no trade after the third Friday except the month end trade on the last three sessions (the history's ME column) and the December gap day buy.
 On days 1 to 15 the noon buy is added at half risk (the history's NB column), so its result counts as half of its R.
 Each table is fitted on the days before its month. Dollars: each trade risks 1% of that morning's balance, a noon buy 0.5%.
 
@@ -25,6 +25,7 @@ def plan_trades(with_sale=True):
     for name in NAMES:
         h = [r for r in RUN.load_history(os.path.join(HERE, "history", f"{name}.csv")) if r["date"] <= THROUGH]
         rows = [(r["date"], r["state"], r["R"]) for r in h]
+        dgap = E.december_gap_set([r["date"] for r in h])
         table, cur = None, None
         for r in h:
             d = r["date"]
@@ -40,6 +41,10 @@ def plan_trades(with_sale=True):
                 j = E.PLAYS.index(r["me"])
                 if r["traded"][j] == "1":
                     trades.append((d, name, r["mx"] if r.get("mx") is not None else r["R"][j]))   # at its own stop, MONTH_END_STOP day ATR
+                continue
+            if with_sale and d in dgap:
+                if r["traded"][0] == "1":
+                    trades.append((d, name, r["R"][0]))                            # the December gap day buy: the open bought, 1 day ATR
                 continue
             if with_sale and E.sits_out(d):
                 continue
@@ -94,9 +99,9 @@ def build(with_sale=True):
     what = ("Backtest of the Wild Horse plan as the daily page trades it: the noon sale (sell at 12:00) on sessions from the 16th of the month "
             "to the third Friday, the monthly table on days 1 to 15 with a buy at 12:00 at half risk beside it (left out where the table's trade is a sale still open), "
             "and no trade after the third Friday except the month end trade on the last three sessions "
-            "(sell the open when stocks lead bonds by 3 points or more over the month, buy it when bonds lead), on the S&P 500, the Nasdaq 100 and the Dow 30. Stop 1 day ATR, "
+            "(sell the open when stocks lead bonds by 3 points or more over the month, buy it when bonds lead) and, in December, a buy at 09:30 on the other sessions after the third Friday, on the S&P 500, the Nasdaq 100 and the Dow 30. Stop 1 day ATR, "
             "1% risk a trade and 0.5% on a noon buy, every trade closed at 16:00 New York. Results in R are in units of the 1% risk, so a noon buy counts half. Spread only: 0.4 points on the S&P 500, the price file spread on the other two. "
-            "Built by scripts/build_backtest.py from the history files in this repository. The noon sale, the month end trade and the noon buy joined the plan on 2026-12-12 and the other days after the third Friday left it the same day, "
+            "Built by scripts/build_backtest.py from the history files in this repository. The noon sale, the month end trade and the noon buy joined the plan on 2026-12-12 and the other days after the third Friday left it the same day; the December gap day buy joined on 2026-12-13, "
             "so every figure here is a backtest of the plan as it stands now. The year by year list runs the same plan on every year from 2015, "
             "each year from $100,000.") if with_sale else "The monthly table alone, for a check."
     return dict(what=what, through=THROUGH.isoformat(), first_published_session="2026-12-14", end_balance=end,

@@ -18,6 +18,11 @@ trades with the funds that hold both: it sells the open when stocks have led and
 The noon buy was added on 12 December 2026 at the user's word, at half risk. On days 1 to 15 of the month the plan buys each
 index at 12:00 unless the table's trade in it is a sale that is still open. It is a second trade beside the table's play: the
 same stop of 1 day ATR, out at 16:00, half the risk of the other trades.
+
+The December gap day buy was added on 13 December 2026 at the user's word. In December the sessions after the third Friday
+that come before the month end trade's last three full sessions (the gap days) are traded: the plan buys each index at 09:30,
+stop 1 day ATR, out at 16:00, at full risk. Short sessions such as 24 December are not traded. Over 2018 to 2025 it made 16.83R
+on 90 trades, t 2.16, and met the test standard of 12 December 2026.
 """
 import csv
 import gzip
@@ -50,14 +55,36 @@ def sale_window(d):
 
 
 def sits_out(d):
-    """True on the days the plan does not trade: after the third Friday, to the end of the month.
-    The month end trade is the exception: see month_end_window."""
+    """True on the days after the third Friday, to the end of the month. The plan does not trade them, with two exceptions:
+    the month end trade (see month_end_window) and, in December, the December gap day buy (see december_gap_day)."""
     return d > third_friday(d.year, d.month)
 
 
 def noon_buy_window(d):
     """True on the days the plan adds the noon buy: days 1 to 15 of the month, which are the days the table's play is traded."""
     return d.day <= 15 and not sale_window(d) and not sits_out(d)
+
+
+def december_gap_day(d, sessions=None):
+    """True on December's gap days, which the plan trades with the December gap day buy (added 2026-12-13): sessions after the
+    third Friday of December that come before the last three full sessions of the month. Short sessions are not gap days.
+    The exchange calendar gives them from 2026 on; for earlier years they are read from the sessions given (the history's own
+    sessions, which hold full sessions only), and without sessions an earlier day is not called a gap day."""
+    if d.month != 12 or not sits_out(d):
+        return False
+    from . import market_calendar as cal
+    if cal.covered(d):
+        return cal.is_full(d) and cal.full_left_in_month(d) >= 3
+    if not sessions:
+        return False
+    after = sorted(x for x in sessions if x.year == d.year and x.month == 12 and sits_out(x))
+    return d in after[:-3]
+
+
+def december_gap_set(sessions):
+    """The December gap days among the sessions given."""
+    sessions = sorted(set(sessions))
+    return {d for d in sessions if d.month == 12 and december_gap_day(d, sessions)}
 
 
 MONTH_END_STOP = 0.75           # the month end trade's stop in day ATR (approved by the user on 2026-12-13 at 11:12); every other trade uses 1

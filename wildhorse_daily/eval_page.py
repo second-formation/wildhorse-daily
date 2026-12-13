@@ -328,7 +328,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <div class="tile"><span>Overall drawdown</span><b>10%</b><i>Measured from the starting balance</i></div>
 <div class="tile"><span>Daily drawdown</span><b>5%</b><i>Of the starting balance, below the 17:00 balance or equity</i></div>
 </div>
-<p class="note">One stage, with no time limit; a new account is shown at $100,000. An evaluation is started on each of the @@STARTS@@ trading days from @@FIRST@@ to @@LAST@@ and run until it passes, fails, or the data ends. The strategy is traded as the daily page gives it, with the daily cap and the month end trade's 0.75 ATR stop: at most one trade a day in each of the three indexes and a noon buy beside it on days 1 to 15, closed by 16:00 New York.</p>
+<p class="note">One stage, with no time limit; a new account is shown at $100,000. An evaluation is started on each of the @@STARTS@@ trading days from @@FIRST@@ to @@LAST@@ and run until it passes, fails, or the data ends. The strategy is traded as the daily page gives it, with the daily cap, the month end trade's 0.75 ATR stop and the December gap day buy: at most one trade a day in each of the three indexes and a noon buy beside it on days 1 to 15, closed by 16:00 New York.</p>
 </section>
 
 <section><h2>On a new account</h2>

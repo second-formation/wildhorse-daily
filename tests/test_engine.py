@@ -113,7 +113,8 @@ class StrategyPage(unittest.TestCase):
             strategy_page.write_strategy(o, tabs, out)
             page = open(out).read()
         self.assertNotIn("@@", page)
-        self.assertIn("$71,649 gain", page)                # 2025, with the month end trade at 0.75 ATR
+        self.assertIn("$73,982 gain", page)                # 2025, with the month end trade at 0.75 ATR and the December gap day buy
+        self.assertIn("In December, buy the open after the third Friday.", page)
         self.assertIn("Sell at noon", page)
         self.assertIn("From the 16th to the third Friday, sell at noon.", page)
         self.assertIn("After the third Friday, no trade.", page)
@@ -122,7 +123,7 @@ class StrategyPage(unittest.TestCase):
         self.assertEqual(bt["curve"][0][1], 100000)
         self.assertEqual(bt["curve"][-1][1], bt["end_balance"])
         self.assertEqual([y["year"] for y in bt["years_all"]], list(range(2015, 2027)))
-        self.assertIn("$12,151 loss", page)
+        self.assertIn("$14,959 loss", page)
         self.assertIn("On days 1 to 15, add the noon buy at half risk.", page)
 
 class DailyPage(unittest.TestCase):
@@ -381,7 +382,8 @@ class NoonSale(unittest.TestCase):
         self.assertIn("after the third Friday", R.instruction("OUT", None))
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         series = {d: (v, k) for d, v, k in R.daily_series(root, ["US500", "NAS100", "US30"])}
-        month_end_days = {r["date"] for r in R.load_history(os.path.join(root, "history", "US500.csv")) if r["me"]}
+        h500 = R.load_history(os.path.join(root, "history", "US500.csv"))
+        month_end_days = {r["date"] for r in h500 if r["me"]} | E.december_gap_set([r["date"] for r in h500])
         self.assertTrue(all(k == 0 and v == 0.0 for d, (v, k) in series.items() if E.sits_out(d) and d not in month_end_days))
         total = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31) and d not in month_end_days)
         self.assertAlmostEqual(total, 212.12, places=1)          # 170.14 from the tables and the noon sale, 41.97 from the noon buy at half risk
@@ -465,12 +467,30 @@ class MonthEnd(unittest.TestCase):
             self.assertEqual(series[d][1], 3)
         self.assertEqual((me[date(2026, 11, 30)], me[date(2026, 9, 28)]), ("P1", "P2"))
         whole = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31))
-        self.assertAlmostEqual(whole, 257.14, places=1)          # 242.59 with the month end trade at 1 ATR; 45.03 against 30.48 at 0.75 ATR
+        self.assertAlmostEqual(whole, 273.97, places=1)          # 257.14 before the December gap day buy (16.83); 242.59 with the month end trade at 1 ATR
         mx = [hist[n][d]["mx"] for n in names for d, v in me.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31) and hist[n][d]["traded"][E.PLAYS.index(v)] == "1"]
         self.assertEqual(len(mx), 462)
         self.assertAlmostEqual(sum(mx), 45.03, places=2)          # the timing test of 2026-12-13, row E0930_X1600_S0.75
         mx26 = [hist[n][d]["mx"] for n in names for d, v in me.items() if date(2026, 1, 1) <= d <= date(2026, 11, 30) and hist[n][d]["traded"][E.PLAYS.index(v)] == "1"]
         self.assertAlmostEqual(sum(mx26), 7.02, places=2)
+
+    def test_the_december_gap_day_buy(self):
+        """Added 2026-12-13: a buy at 09:30 on December's sessions after the third Friday, before the last three full sessions."""
+        from wildhorse_daily import run as R
+        names = ["US500", "NAS100", "US30"]
+        self.assertEqual([d for d in range(1, 32) if E.december_gap_day(date(2026, 12, d))], [21, 22, 23, 28])
+        self.assertFalse(E.december_gap_day(date(2026, 11, 23)))
+        self.assertFalse(E.december_gap_day(date(2025, 12, 22)))                  # an earlier year needs the sessions
+        hist = {n: R.load_history(os.path.join(ROOT, "history", f"{n}.csv")) for n in names}
+        gaps = {n: E.december_gap_set([r["date"] for r in hist[n]]) for n in names}
+        self.assertTrue(gaps["US500"] == gaps["NAS100"] == gaps["US30"])
+        g = sorted(d for d in gaps["US500"] if date(2018, 1, 1) <= d <= date(2025, 12, 31))
+        self.assertEqual(len(g), 30)                                               # the research test of 2026-12-13, rule D1
+        self.assertEqual((g[0], g[-1]), (date(2018, 12, 26), date(2025, 12, 26)))
+        series = {d: (v, k) for d, v, k in R.daily_series(ROOT, names)}
+        self.assertEqual(sum(series[d][1] for d in g), 90)
+        self.assertAlmostEqual(sum(series[d][0] for d in g), 16.83, places=2)
+        self.assertTrue(all(E.sits_out(d) and not E.noon_buy_window(d) for d in g))
 
     def test_the_yield_file(self):
         from wildhorse_daily import run as R
