@@ -268,6 +268,8 @@ class Evaluation(unittest.TestCase):
         self.assertEqual(a["failed_daily"], 0)                           # three stops at 1% are 3%, inside the 5% daily limit
         self.assertNotIn("@@", page)
         self.assertIn("It is a backtest", page)
+        self.assertNotIn("@@", page)
+        self.assertIn("It lost in 2 of its 12 years.", page)
         self.assertIn('href="strategy.html"', page)
         from wildhorse_daily import guide_page
         with tempfile.TemporaryDirectory() as d2:

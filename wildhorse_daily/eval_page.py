@@ -165,6 +165,8 @@ def write_eval(days, path, ask_url=""):
                  "@@STARTS@@": f"{r['starts']:,}", "@@WORSTPASS@@": f"{pct(w['passed'], w['starts']):.0f}%", "@@WORSTFAIL@@": f"{pct(w['failed'], w['starts']):.0f}%",
                  "@@CHARTCSS@@": charts.CSS, "@@ASK@@": ask}.items():
         page = page.replace(k, v)
+    ya = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "backtest_2025_2026.json")))["years_all"]
+    page = page.replace("@@LOSTYEARS@@", f"It lost in {sum(1 for r in ya if r['profit'] < 0)} of its {len(ya)} years.")
     open(path, "w").write(page)
     return r
 
@@ -262,7 +264,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <li>The previous day's high water mark is taken as the higher of balance and equity at the end of the previous day. Every trade is closed by 16:00 New York, so that is the balance the day starts with.</li>
 <li>The rule sheet says the target leads to the next stage. Only this stage is tested here.</li>
 <li>The only cost is the spread in the price data. The firm's own spread, commission and fills are left out, and so is any rule on lot size, news or minimum days.</li>
-<li>The year by year results of the strategy are on the <a href="strategy.html">strategy page</a>. It lost in 4 of its 12 years.</li>
+<li>The year by year results of the strategy are on the <a href="strategy.html">strategy page</a>. @@LOSTYEARS@@</li>
 </ul></section>
 
 <footer>This page reports a backtest of a rule under one set of evaluation rules. It is not investment advice. Whether to trade it or buy an evaluation is your decision.</footer>
