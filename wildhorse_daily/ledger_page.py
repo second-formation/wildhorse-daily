@@ -27,7 +27,7 @@ EDIT_JS = r"""
   var FIELDS = ['date', 'index', 'label', 'play', 'side', 'lots', 'fill', 'stop_points', 'dollars_per_point_1lot', 'ticked_ny',
                 'status', 'fill_source', 'entry', 'exit', 'exit_reason', 'points', 'dollars', 'R', 'scored_utc', 'edited', 'note'];
   var LABELS = {US500: 'S&P 500', NAS100: 'Nasdaq 100', US30: 'Dow 30'};
-  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap', P6: 'Fade the gap', P7: 'Fade the first stretch', '': 'Other', AS: 'Sell at noon'};
+  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap', P6: 'Fade the gap', P7: 'Fade the first stretch', '': 'Other', AS: 'Sell at noon', NB: 'Noon buy at half risk'};
   function $(id) { return document.getElementById(id); }
   var box = $('edit'); if (!box) return;
   var statusEl = $('ed-status'), list = $('ed-list'), keyWrap = $('ed-key'), body = $('ed-body'), startIn = $('ed-start');
@@ -174,8 +174,8 @@ EDIT_JS = r"""
         var en = num(r.entry), ex = num(r.exit);
         if (en !== null && ex !== null) r.points = ((r.side === 'sell' ? -1 : 1) * (ex - en)).toFixed(2);
       }
-      var k = r.date + '|' + r.index;
-      if (seen[k]) problem = 'There are two trades for ' + (r.label || r.index) + ' on ' + r.date + '. The ledger holds one trade an index a day.';
+      var k = r.date + '|' + r.index + (r.play === 'NB' ? '|NB' : '');     // the noon buy is a second trade in an index on the same day
+      if (seen[k]) problem = 'There are two ' + (r.play === 'NB' ? 'noon buys' : 'trades') + ' for ' + (r.label || r.index) + ' on ' + r.date + '. The ledger holds one play and one noon buy an index a day.';
       seen[k] = true;
       out.push(r);
     });
@@ -325,7 +325,8 @@ def compare(rows, calls, idx=None, day_start=None, plan_risk_pct=None):
     """The reader's scored trades against the calls the page published, over the days the ledger covers.
     rows: ledger rows. calls: rows of the call log. idx: index name to engine.Index, for the rule's side and entry price.
     day_start: date to the balance the day started with, for the size line. Everything it returns is in R, points or percent."""
-    led = {(r["date"], r["index"]): r for r in rows if r.get("index") != "CLOSE" and r.get("status") == "scored"}
+    # a noon buy is a second trade in an index on the same day, so a trade is named by its day, its index and whether it is the noon buy
+    led = {(r["date"], r["index"], r.get("play") == E.NOON_BUY): r for r in rows if r.get("index") != "CLOSE" and r.get("status") == "scored"}
     stamps = [r["date"] for r in rows if r.get("date")]
     if not led or not stamps:
         return dict(ready=False)
@@ -334,14 +335,12 @@ def compare(rows, calls, idx=None, day_start=None, plan_risk_pct=None):
     for c in calls:
         if c.get("date", "") < first or (c.get("result") or "") == "":
             continue                               # before the ledger began, or a call that is still open
-        if c.get("play") == "NB":
-            continue                               # the noon buy is a second call in an index; the ledger holds one trade an index a day, so it is left out here
         resolved.append(c["date"])
         try:
             v = float(c["result"])
         except ValueError:
             continue                               # no trade or no session: the rule did not trade
-        rule[(c["date"], c["index"])] = dict(play=c["play"], R=v, stop=f(c.get("stop_points")))
+        rule[(c["date"], c["index"], c.get("play") == E.NOON_BUY)] = dict(play=c["play"], R=v, stop=f(c.get("stop_points")))
     last = max(resolved, default=None)             # the last day whose calls have their results
     if last is None:
         return dict(ready=False, waiting=len(led))
@@ -352,10 +351,11 @@ def compare(rows, calls, idx=None, day_start=None, plan_risk_pct=None):
     gaps, risks, has_prices = {}, [], False
     for k in sorted(set(rule) | set(mine)):
         r, u = rule.get(k), mine.get(k)
+        w = E.NOON_BUY_RISK if k[2] else 1.0       # a noon buy is at half risk. Both sides are counted in units of the plan's risk a trade
         if u is None:
             n["missed"] += 1; parts["missed"] -= r["R"]
             continue
-        ru = f(u.get("R"))
+        ru = w * f(u.get("R"))
         lots, stop_u, pv = f(u.get("lots")), f(u.get("stop_points")), f(u.get("dollars_per_point_1lot")) or 1.0
         if day_start and day_start.get(k[0]) and lots and stop_u:
             risks.append(lots * stop_u * pv / day_start[k[0]] * 100.0)
@@ -368,7 +368,11 @@ def compare(rows, calls, idx=None, day_start=None, plan_risk_pct=None):
         ix = (idx or {}).get(k[1])
         if ix is not None:
             try:
-                ent = ix.entry_of(date.fromisoformat(k[0]), r["play"])
+                if k[2]:
+                    g = ix.grid.get(date.fromisoformat(k[0])) or {}
+                    ent = (1, g[E.S1200][0] + g[E.S1200][3]) if E.S1200 in g and g[E.S1200][3] is not None else None
+                else:
+                    ent = ix.entry_of(date.fromisoformat(k[0]), r["play"])
             except ValueError:
                 ent = None
         d_u = 1 if u.get("side") == "buy" else -1 if u.get("side") == "sell" else 0
@@ -381,11 +385,11 @@ def compare(rows, calls, idx=None, day_start=None, plan_risk_pct=None):
             stop = r["stop"] or stop_u
             if u.get("fill_source") == "typed" and stop and f(u.get("entry")):
                 pts = d_r * (px - f(u.get("entry")))             # above zero: the reader's fill was better than the rule's price
-                n["fills"] += 1; parts["fill"] += pts / stop
+                n["fills"] += 1; parts["fill"] += w * pts / stop
                 gaps.setdefault(k[1], []).append(pts)
-                diff -= pts / stop
+                diff -= w * pts / stop
         parts["rest"] += diff
-    rule_R, your_R = sum(r["R"] for r in rule.values()), sum(f(u.get("R")) for u in mine.values())
+    rule_R, your_R = sum(r["R"] for r in rule.values()), sum((E.NOON_BUY_RISK if k[2] else 1.0) * f(u.get("R")) for k, u in mine.items())
     return dict(ready=True, first=first, last=last, has_prices=has_prices, waiting=waiting,
                 called=n["called"], taken=n["taken"], missed=n["missed"], extra=n["extra"], opposite=n["side"], typed_fills=n["fills"],
                 rule_R=round(rule_R, 4), your_R=round(your_R, 4), diff=round(your_R - rule_R, 4), parts={k: round(v, 4) for k, v in parts.items()},

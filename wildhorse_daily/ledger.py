@@ -22,7 +22,7 @@ from . import engine as E
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIELDS = ["date", "index", "label", "play", "side", "lots", "fill", "stop_points", "dollars_per_point_1lot", "ticked_ny",
           "status", "fill_source", "entry", "exit", "exit_reason", "points", "dollars", "R", "scored_utc", "edited", "note"]
-SLOT = {"P1": E.S0930, "P2": E.S0930, "P5": E.S0930, "P6": E.S0930, "P3": E.S1000, "P4": E.S1000, E.SALE: E.S1200}
+SLOT = {"P1": E.S0930, "P2": E.S0930, "P5": E.S0930, "P6": E.S0930, "P3": E.S1000, "P4": E.S1000, E.SALE: E.S1200, E.NOON_BUY: E.S1200}
 
 
 def num(x):

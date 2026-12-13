@@ -139,7 +139,8 @@ class DailyPage(unittest.TestCase):
             out = os.path.join(d, "docs", "index.html")
             R.write_page(o, out)
             page = open(out).read()
-        self.assertEqual(page.count("class='ticket'"), sum(1 for c in o["calls"] if c.get("play") and c.get("stop_points")))
+        # one ticket for each play, and on days 1 to 15 one more for each index's noon buy
+        self.assertEqual(page.count("class='ticket'"), sum(1 for c in o["calls"] if c.get("play") and c.get("stop_points")) + sum(1 for c in o["calls"] if c.get("noon_buy")))
         self.assertIn("This chart is a backtest", page)
         self.assertIn('href="guide.html"', page)
         self.assertIn('href="eval.html"', page)
@@ -356,6 +357,7 @@ class NoonSale(unittest.TestCase):
         o = json.load(open(os.path.join(root, "today.json")))
         for c in o["calls"]:
             c.update(play=None, play_name="No trade", instruction=R.instruction("OUT", None), table_play_name="Buy the open", sits_out=True)
+            c.pop("noon_buy", None)
         o["curve"] = R.recent_curve(root, ["US500", "NAS100", "US30"])
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "docs", "index.html")
@@ -469,6 +471,7 @@ class MonthEnd(unittest.TestCase):
         for c in o["calls"]:
             c.update(play="P2", play_name="Month end trade: sell the open", instruction=R.instruction("P2", None), table_play_name="Buy the open",
                      sits_out=False, month_end=gap)
+            c.pop("noon_buy", None)
         o["curve"] = R.recent_curve(ROOT, ["US500", "NAS100", "US30"])
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "docs", "index.html")
@@ -589,19 +592,34 @@ class NoonBuy(unittest.TestCase):
             with open(out) as f:
                 page = f.read()
         self.assertIn("id='noon-buy'", page)
-        self.assertEqual(page.count("<div class='nb-row'"), 3)
-        self.assertIn("<li class='noon-row'>", page)
+        self.assertEqual(page.count("data-play='NB'"), 3)                # one order ticket for each index
+        self.assertEqual(page.count("data-share='0.5'"), 3)
+        for name in ("US500", "NAS100", "US30"):
+            self.assertIn(f"<li data-step='{name}:NB'><input type='checkbox' class='done'", page)   # and one tick box
+            self.assertIn(f"data-index='{name}:NB' data-pv='{name}'", page)
+            self.assertIn(f'"{name}:NB": "12:00 ', page)                 # the step's name, for the page's questions
         self.assertIn("unless your Wild Horse trade in that index today is a sale that is still open", page)
-        self.assertIn("data-share='0.5'", page)
+        self.assertIn("b * r * share / 100", page)                       # the ticket sizes a noon buy at its share of the risk
+        self.assertIn("rows[i].play === 'NB') === p.nb", page)           # the ledger tells the noon buy from the index's other trade
         self.assertIn("12:00 New York, noon buy at half risk", R.md_block(o))
 
-    def test_the_ledger_comparison_leaves_the_noon_buy_out(self):
-        from wildhorse_daily import ledger_page
-        rows = [dict(date="2026-12-14", index="US500", status="scored", R="0.5", side="buy", lots="1", stop_points="60", dollars_per_point_1lot="1")]
-        calls = [dict(date="2026-12-14", index="US500", play="P1", stop_points="60", result="0.4000"),
-                 dict(date="2026-12-14", index="US500", play="NB", stop_points="60", result="0.1000")]
-        v = ledger_page.compare(rows, calls)
+    def test_the_ledger_scores_a_noon_buy_and_compares_it_with_its_call(self):
+        from wildhorse_daily import ledger, ledger_page
+        ix, d, A = self.ix, self.day, self.A
+        row = dict(date=d.isoformat(), index="TEST", play="NB", side="buy", lots="2", fill="", stop_points=str(A), dollars_per_point_1lot="1")
+        self.assertTrue(ledger.score(ix, d, row))
+        self.assertAlmostEqual(float(row["R"]), ix.trade(d, E.S1200, 1, A), places=3)       # entered at the 12:00 close
+        self.assertEqual(ledger.entry_slot(ix, d, row), E.S1200)
+        first = dict(date=d.isoformat(), index="TEST", play="P1", side="buy", lots="4", fill="", stop_points=str(A), dollars_per_point_1lot="1")
+        self.assertTrue(ledger.score(ix, d, first))
+        full = ix.trade(d, E.S1200, 1, A)
+        calls = [dict(date=d.isoformat(), index="TEST", play="P1", stop_points=str(A), result=f"{ix.res[d][0]:.4f}"),
+                 dict(date=d.isoformat(), index="TEST", play="NB", stop_points=str(A), result=f"{0.5 * full:.4f}")]
+        v = ledger_page.compare([first, row], calls, {"TEST": ix})
         self.assertTrue(v["ready"])
-        self.assertEqual(v["called"], 1)
-        self.assertAlmostEqual(v["rule_R"], 0.4, places=4)
-
+        self.assertEqual((v["called"], v["taken"], v["missed"], v["extra"]), (2, 2, 0, 0))   # two trades in one index on one day, each with its call
+        self.assertAlmostEqual(v["rule_R"], ix.res[d][0] + 0.5 * full, places=3)
+        self.assertAlmostEqual(v["your_R"], float(first["R"]) + 0.5 * float(row["R"]), places=3)   # the noon buy counts half on both sides
+        self.assertAlmostEqual(v["diff"], 0.0, places=2)
+        v = ledger_page.compare([first], calls, {"TEST": ix})
+        self.assertEqual((v["taken"], v["missed"]), (1, 1))                                  # a noon buy that was called and not taken

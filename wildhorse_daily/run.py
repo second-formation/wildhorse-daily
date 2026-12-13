@@ -554,10 +554,7 @@ button:disabled { opacity:.35; cursor:default; }
 .sched a em { color:var(--accent); }
 .sched li { display:flex; align-items:flex-start; gap:12px; } .sched li > a, .sched li > .row { flex:1 1 auto; min-width:0; }
 .sched input.done { flex:0 0 auto; width:26px; height:26px; margin:11px 0 0; padding:0; accent-color:var(--accent); cursor:pointer; }
-.sched li.noon-row { padding-left:38px; }
-.nb { margin-top:16px; } .nb-grid { display:grid; gap:8px; margin:10px 0 4px; }
-.nb-row { display:grid; grid-template-columns:minmax(96px, auto) 1fr; gap:2px 14px; align-items:baseline; border-top:1px solid var(--line); padding-top:8px; }
-.nb-row b { grid-row:span 3; } .nb-row .nb-size { font-size:1.15rem; font-weight:700; font-variant-numeric:tabular-nums; } .nb-row span { color:var(--soft); } .nb-row .nb-size { color:var(--ink); }
+.nb { margin-top:16px; }
 .sched li.is-done > a, .sched li.is-done > .row { opacity:.45; } .sched li.is-done em { text-decoration:line-through; } .card.is-done { opacity:.5; align-self:start; padding-bottom:12px; } .card.is-done > *:not(.when):not(h2):not(.play):not(.ticket) { display:none; } .card.is-done > .ticket { border-top:0; margin-top:8px; padding-top:0; } .card.is-done .ticket > *:not(.tk-row-fill) { display:none; } .card.is-done .play { margin:0; text-decoration:line-through; } .card.is-done::after { content:'Done. Untick it in the list above to open it again.'; display:block; margin-top:6px; color:var(--soft); font-size:.85rem; }
 .ledger-conn { margin-top:12px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
 .ledger-conn summary { cursor:pointer; font-weight:700; } .ledger-conn summary span { font-weight:400; color:var(--soft); }
@@ -699,23 +696,28 @@ LEDGER_JS = """
     queue = queue.then(function () { say('Saving to your ledger.'); return attempt(0); });
     return queue;
   }
+  // A step is named by its index. The noon buy is a second trade in the same index on the same day: its step is the index
+  // with ":NB" after it, and its ledger row carries the index itself with the play "NB".
+  function split(id) { var nb = /:NB$/.test(id); return {ix: nb ? id.slice(0, -3) : id, nb: nb}; }
+  function idOf(row) { return row.index === 'CLOSE' ? 'close' : row.index + (row.play === 'NB' ? ':NB' : ''); }
   function find(rows, id) {
-    var ix = id === 'close' ? 'CLOSE' : id;
-    for (var i = 0; i < rows.length; i++) if (rows[i].date === data.date && rows[i].index === ix) return i;
+    var p = id === 'close' ? {ix: 'CLOSE', nb: false} : split(id);
+    for (var i = 0; i < rows.length; i++) if (rows[i].date === data.date && rows[i].index === p.ix && ((rows[i].play === 'NB') === p.nb)) return i;
     return -1;
   }
   function rowFor(id) {
     if (id === 'close') return {date: data.date, index: 'CLOSE', label: 'All three', play: 'close', ticked_ny: nyNow()};
+    var p = split(id);
     var t = document.querySelector('.ticket[data-index="' + id + '"]');
     var card = $('card-' + id);
-    if (!t) return {date: data.date, index: id, label: card ? (card.querySelector('h2') || {}).textContent || id : id, play: '', ticked_ny: nyNow()};
-    var pv = $('acct-pv-' + id), fill = t.querySelector('.tk-fill');
-    return {date: data.date, index: id, label: t.dataset.label, play: t.dataset.play || '', side: t._side || '',
+    if (!t) return {date: data.date, index: p.ix, label: card ? (card.querySelector('h2') || {}).textContent || p.ix : p.ix, play: p.nb ? 'NB' : '', ticked_ny: nyNow()};
+    var pv = $('acct-pv-' + p.ix), fill = t.querySelector('.tk-fill');
+    return {date: data.date, index: p.ix, label: t.dataset.label, play: t.dataset.play || '', side: t._side || '',
             lots: (t._lots !== null && t._lots !== undefined) ? Number(t._lots).toFixed(2) : '', fill: clean(fill ? fill.value : ''),
             stop_points: t.dataset.stop || '', dollars_per_point_1lot: clean(pv ? pv.value : ''), ticked_ny: nyNow()};
   }
   function upsert(rows, row) {
-    var i = find(rows, row.index === 'CLOSE' ? 'close' : row.index);
+    var i = find(rows, idOf(row));
     if (i < 0) { rows.push(row); return; }
     if (rows[i].status === 'scored') return;
     row.ticked_ny = rows[i].ticked_ny || row.ticked_ny;
@@ -799,7 +801,7 @@ LEDGER_JS = """
         mutate(function (rows) {
           fields.forEach(function (x) {
             if (!x.ex.value) return;
-            var i = find(rows, x.r.index); if (i < 0) return;
+            var i = find(rows, idOf(x.r)); if (i < 0) return;
             var r = rows[i], en = n(r.fill), xv = n(x.ex.value), d = r.side === 'sell' ? -1 : 1, pts = d * (xv - en);
             var pv = n(r.dollars_per_point_1lot) || 1, lots = n(r.lots) || 0, stop = n(r.stop_points);
             r.entry = String(en); r.exit = String(xv); r.exit_reason = x.how.value; r.points = pts.toFixed(2);
@@ -1044,7 +1046,8 @@ CELEBRATE_JS = """
   (window.whSummary ? window.whSummary() : fetch('ledger.json', {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : null; })).then(function (L) {
     if (!L || !L.trades_list) return;
     var wins = L.trades_list.filter(function (t) { return L.public ? t.R > 0 : t.dollars > 0; });
-    var ids = wins.map(function (t) { return t.date + '|' + t.index; });
+    function winId(t) { return t.date + '|' + t.index + (t.play === 'NB' ? '|NB' : ''); }    // a noon buy is a second trade in an index
+    var ids = wins.map(winId);
     var seen = null;
     try { seen = JSON.parse(localStorage.getItem(SEEN)); } catch (err) {}
     if (!Array.isArray(seen)) {
@@ -1052,7 +1055,7 @@ CELEBRATE_JS = """
       var last = L.days && L.days.length ? L.days[L.days.length - 1].date : '';
       seen = ids.filter(function (id) { return id.split('|')[0] !== last; });
     }
-    var fresh = wins.filter(function (t) { return seen.indexOf(t.date + '|' + t.index) < 0; });
+    var fresh = wins.filter(function (t) { return seen.indexOf(winId(t)) < 0; });
     try { localStorage.setItem(SEEN, JSON.stringify(ids)); } catch (err) {}
     if (!fresh.length) return;
     popup(fresh, L);
@@ -1177,8 +1180,8 @@ TICKET_JS = """
     return null;
   }
   tickets.forEach(function (t) {
-    var pvEl = document.getElementById('acct-pv-' + t.dataset.index);
-    if (pvEl && st.pv && st.pv[t.dataset.index]) pvEl.value = st.pv[t.dataset.index];
+    var pvKey = t.dataset.pv || t.dataset.index, pvEl = document.getElementById('acct-pv-' + pvKey);
+    if (pvEl && st.pv && st.pv[pvKey]) pvEl.value = st.pv[pvKey];
     t._side = t.dataset.side || '';
     if (t._side) Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (b) { if (b.dataset.side !== t._side) b.disabled = true; });
     if (t.dataset.time) {
@@ -1204,15 +1207,16 @@ TICKET_JS = """
       if (b && r && stp && sz && rk) { sz.textContent = '$' + fmt(b * r / 100 / stp, 2) + ' a point'; rk.textContent = '$' + fmt(b * r / 100, 0); }
     });
     tickets.forEach(function (t) {
-      var pvEl = document.getElementById('acct-pv-' + t.dataset.index), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
-      if (pvEl) keep.pv[t.dataset.index] = pvEl.value;
+      var pvKey = t.dataset.pv || t.dataset.index, pvEl = document.getElementById('acct-pv-' + pvKey), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
+      var share = parseFloat(t.dataset.share) || 1;               // a noon buy risks half of the risk a trade
+      if (pvEl) keep.pv[pvKey] = pvEl.value;
       var play = t.dataset.play, ref = parseFloat(t.dataset.ref), aEl = t.querySelector('.tk-a'), bEl = t.querySelector('.tk-b');
       var a = aEl ? num(aEl) : null, b2 = bEl ? num(bEl) : null, fill = num(t.querySelector('.tk-fill')), auto = '', est = null, from = '';
       if ((play === 'P3' || play === 'P4') && a && b2) { auto = b2 > a ? 'buy' : b2 < a ? 'sell' : 'none'; if (play === 'P4') auto = flip(auto); est = b2; from = '10:00'; }
       if ((play === 'P5' || play === 'P6') && a && isFinite(ref)) { auto = a > ref ? 'buy' : a < ref ? 'sell' : 'none'; if (play === 'P6') auto = flip(auto); est = a; from = '09:30'; }
       if (auto !== (t._auto || '')) { t._auto = auto; if (auto) t._side = auto === 'none' ? '' : auto; }
       var price = fill || est;
-      t._lots = (b && r && pv) ? Math.floor(b * r / 100 / (stop * pv) * 100) / 100 : null;
+      t._lots = (b && r && pv) ? Math.floor(b * r * share / 100 / (stop * pv) * 100) / 100 : null;
       t.querySelector('.tk-size').textContent = t._lots !== null ? fmt(t._lots, 2) + ' lots' : 'fill in your account';
       t._stopPrice = (price && t._side) ? (t._side === 'buy' ? price - stop : price + stop) : null;
       t._stopNote = (t._stopPrice !== null && !fill) ? ' from the ' + from + ' price' : '';
@@ -1248,31 +1252,6 @@ TICKET_JS = """
       try { navigator.clipboard.writeText(s).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
     });
   });
-  calc();
-})();
-"""
-
-
-NOON_JS = """
-(function () {
-  var rows = document.querySelectorAll('.nb-row');
-  if (!rows.length) return;
-  var bal = document.getElementById('acct-bal'), risk = document.getElementById('acct-risk');
-  function num(el) { var v = el ? parseFloat(String(el.value).replace(/[,$ ]/g, '')) : NaN; return isFinite(v) && v > 0 ? v : null; }
-  function fmt(v, d) { return v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); }
-  function calc() {
-    var b = num(bal), r = num(risk);
-    Array.prototype.forEach.call(rows, function (row) {
-      var stop = parseFloat(row.dataset.stop), share = parseFloat(row.dataset.share) || 0.5;
-      var pv = num(document.getElementById('acct-pv-' + row.dataset.index));
-      var size = row.querySelector('.nb-size'), rk = row.querySelector('.nb-risk');
-      if (!(b && r && stop)) return;
-      var dollars = b * r / 100 * share;
-      size.textContent = pv ? 'BUY ' + fmt(Math.floor(dollars / (stop * pv) * 100) / 100, 2) + ' lots' : '$' + fmt(dollars / stop, 2) + ' a point';
-      rk.textContent = 'Risk $' + fmt(dollars, 0) + ', half of your risk a trade';
-    });
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('.acct input'), function (el) { el.addEventListener('input', calc); });
   calc();
 })();
 """
@@ -1529,23 +1508,30 @@ def write_page(o, path):
             rows_s += (f"<li data-step='{e(c['index'])}'><input type='checkbox' class='done' aria-label='Mark {when_words(c['play'])} {e(c['label'])} done'><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
     quiet = [c["label"] for c in o["calls"] if not c.get("play")]
     noon_calls = [c for c in o["calls"] if c.get("noon_buy")]
-    noon_row = ("<li class='noon-row'><a href='#noon-buy'><b>12:00</b><span>All three</span><em>Noon buy at half risk, unless your trade is a sale still open</em></a></li>"
-                if noon_calls else "")
+    noon_row = "".join(
+        f"<li data-step='{e(c['index'])}:NB'><input type='checkbox' class='done' aria-label='Mark 12:00 {e(c['label'])} noon buy done'>"
+        f"<a href='#noon-buy'><b>12:00</b><span>{e(c['label'])}</span><em>{e(E.PLAY_NAME[E.NOON_BUY])}</em></a></li>" for c in noon_calls)
     noon = ""
     if noon_calls:
-        nb_rows = "".join(
-            f"<div class='nb-row' data-index='{e(c['index'])}' data-stop='{c['noon_buy']['stop_points']}' data-share='{c['noon_buy']['risk_share']:g}'>"
-            f"<b>{e(c['label'])}</b><span class='nb-size'>${c['noon_buy']['dollars_per_point']:,.2f} a point</span>"
-            f"<span>Stop {c['noon_buy']['stop_points']:,.1f} points below your fill</span><span class='nb-risk'>Risk ${c['noon_buy']['risk_dollars']:,.0f}</span></div>" for c in noon_calls)
+        def nb_ticket(c):
+            ix, nb = e(c["index"]), c["noon_buy"]
+            return (f"<div class='ticket' data-index='{ix}:NB' data-pv='{ix}' data-label='{e(c['label'])}' data-stop='{nb['stop_points']}' data-side='buy' data-time='12:00' "
+                    f"data-play='{E.NOON_BUY}' data-ref='' data-share='{nb['risk_share']:g}'>"
+                    f"<h3>{e(c['label'])}: order ticket</h3><p class='tk-sum' aria-live='polite'></p>"
+                    f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>, unless your trade in {e(c['label'])} is a sale that is still open. Market order.</p>"
+                    f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
+                    f"<div class='tk-row tk-row-fill'><label for='fill-{ix}-NB'>Your fill price</label><input id='fill-{ix}-NB' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
+                    f"<div class='tk-out'><div><span>Size, at half risk</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
+                    f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
         noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>12:00</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p>"
                 "<h2>All three indexes</h2><p class='play'>Noon buy at half risk</p>"
                 "<p class='do'>At 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
                 "If your trade there is a buy, this is a second buy. If you were stopped out, or the stretch has not come yet, buy. "
-                "Market order. Close at 16:00 with the rest.</p>"
-                f"<div class='nb-grid'>{nb_rows}</div>"
+                "Close at 16:00 with the rest.</p>"
+                + "".join(nb_ticket(c) for c in noon_calls) +
                 "<p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades. In the tests the buy at noon paid where the table's "
-                "trade was a buy or had no position, and lost against an open sale, so it is left out there. It has no order ticket yet: "
-                "record it in the ledger with \"Add a trade\" on the My ledger page.</p></section>")
+                "trade was a buy or had no position, and lost against an open sale, so it is left out there. "
+                "Tick its 12:00 row in \"Today in order\" to record it in your ledger. If you did not take it, choose \"I did not take this trade\".</p></section>")
     sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + rows_s + noon_row
              + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
              + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if (rows_s or noon_row) else ""
@@ -1585,11 +1571,14 @@ def write_page(o, path):
                      "In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>")
     day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
     steps = {c["index"]: f"{when_words(c['play'])} {c['label']}, {c['play_name']}" for c in o["calls"] if c.get("play")}
+    for c in o["calls"]:
+        if c.get("noon_buy"):
+            steps[f"{c['index']}:NB"] = f"12:00 {c['label']}, {E.PLAY_NAME[E.NOON_BUY]}"
     steps["close"] = "16:00, close every open trade"
     page_data = dict(day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))
     scripts += ("<script id='wh-data' type='application/json'>" + json.dumps(page_data).replace("</", "<\\/") + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS
-                + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script><script>" + NOON_JS + "</script>")
+                + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>")
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
