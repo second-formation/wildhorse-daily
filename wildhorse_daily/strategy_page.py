@@ -196,7 +196,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <p class="note">1R is the risk on one trade, 1% of the balance.</p>
 <h3>Every year from 2015</h3>
 <div class="years">@@YTABS@@</div>
-<p class="note">@@YSUM@@ Each year starts at $100,000. 2015 starts in May, when the first tables had enough days, and 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
+<p class="note">@@YSUM@@ Each year starts at $100,000. 2015 starts in February with the noon sale, and its tables trade from May, when they had enough days. 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
 <p class="note">The noon sale joined the plan on 12 December 2026. Every result on this page is a backtest of the plan as it stands now.</p>
 <p class="note">The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</p>
 </section>
