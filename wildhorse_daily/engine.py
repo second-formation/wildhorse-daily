@@ -34,7 +34,7 @@ SALE = "AS"                     # the noon sale: sell at 12:00 on sessions from 
 PLAY_NAME[SALE] = "Sell at noon"
 NOON_BUY = "NB"                 # the noon buy: buy at 12:00 on days 1 to 15 unless the table's trade is a sale still open
 NOON_BUY_RISK = 0.5             # its risk, as a share of the risk of the plan's other trades
-PLAY_NAME[NOON_BUY] = "Noon buy at half risk"
+PLAY_NAME[NOON_BUY] = "Noon buy"
 
 
 def third_friday(year, month):

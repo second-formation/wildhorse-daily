@@ -27,7 +27,7 @@ EDIT_JS = r"""
   var FIELDS = ['date', 'index', 'label', 'play', 'side', 'lots', 'fill', 'stop_points', 'dollars_per_point_1lot', 'ticked_ny',
                 'status', 'fill_source', 'entry', 'exit', 'exit_reason', 'points', 'dollars', 'R', 'scored_utc', 'edited', 'note'];
   var LABELS = {US500: 'S&P 500', NAS100: 'Nasdaq 100', US30: 'Dow 30'};
-  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap', P6: 'Fade the gap', P7: 'Fade the first stretch', '': 'Other', AS: 'Sell at noon', NB: 'Noon buy at half risk'};
+  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap', P6: 'Fade the gap', P7: 'Fade the first stretch', '': 'Other', AS: 'Sell at noon', NB: 'Noon buy'};
   function $(id) { return document.getElementById(id); }
   var box = $('edit'); if (!box) return;
   var statusEl = $('ed-status'), list = $('ed-list'), keyWrap = $('ed-key'), body = $('ed-body'), startIn = $('ed-start');

@@ -10,6 +10,7 @@ import argparse
 import csv
 import html
 import json
+import math
 import os
 import sys
 from datetime import datetime, timedelta, timezone, date
@@ -627,6 +628,18 @@ button:disabled { opacity:.35; cursor:default; }
 .mood { display:flex; align-items:center; gap:14px; margin-top:14px; max-width:560px; } .mood svg { flex:0 0 auto; display:block; }
 .mood p { margin:0; } .mood .mood-name { font-size:1.15rem; font-weight:800; color:var(--ink); } .mood-text { color:var(--ink); } .mood-note { color:var(--soft); font-size:.82rem; margin-top:3px !important; }
 .about { margin-top:14px; max-width:640px; } .about summary { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border:1.5px solid var(--accent); border-radius:12px; color:var(--accent); font-weight:700; cursor:pointer; list-style:none; } .about summary::-webkit-details-marker { display:none; } .about summary::after { content:'+'; font-size:1.2rem; line-height:1; } .about[open] summary::after { content:'\\2212'; } .about summary:focus-visible { outline:2px solid var(--ink); outline-offset:2px; } .about p { margin:10px 0 0; background:var(--card); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; padding:12px 16px; color:var(--ink); }
+[hidden] { display:none !important; }
+.sched .ord { grid-column:2 / -1; font-size:1.02rem; font-weight:800; color:var(--ink); } .sched .ord:empty { display:none; } .sched .ord.skip { color:var(--soft); } .sched .ord.chk { color:var(--warn); }
+.sched li.balchk { align-items:flex-start; } .sched input.bal-ok { flex:0 0 auto; width:26px; height:26px; margin:11px 0 0; padding:0; accent-color:var(--accent); cursor:pointer; }
+.sched .balchk .row { cursor:pointer; display:block; padding:9px 0; } .sched .balchk b { display:block; font-size:1.05rem; } .sched .balchk .row > span, .sched .balchk em { display:block; } .sched .balchk .row > span { color:var(--ink); font-weight:700; } .sched .balchk #balchk-amt { color:var(--ink); } .sched .balchk em small { display:block; font-weight:400; color:var(--soft); font-size:.82rem; } .sched li.balchk.is-done > .row { opacity:.45; }
+.tk-warn { color:var(--warn); font-weight:700; margin:0 0 8px; } .tk-sum.chk { color:var(--warn); } .tk-sum.skip { color:var(--soft); }
+.tk-q { border:1.5px solid var(--accent); border-radius:10px; padding:8px 10px; margin:0 0 8px; } .tk-q p { margin:0 0 6px; font-weight:700; }
+.tk-q .seg button[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:600; }
+.why-fold { margin-top:10px; } .why-fold summary { cursor:pointer; color:var(--soft); font-size:.9rem; } .why-fold .why { margin-top:6px; }
+.acct-more { margin-top:10px; } .acct-more summary { cursor:pointer; color:var(--soft); font-size:.9rem; } .acct-more[open] summary { margin-bottom:8px; }
+.acct-confirm { margin-top:8px; border:1.5px solid var(--accent); border-radius:10px; padding:8px 10px; } .acct-confirm p { margin:0 0 6px; font-weight:700; }
+.acct-confirm div { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.more { margin-top:22px; } .links { display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:12px; } .links a { font-weight:600; }
 .nav { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; max-width:560px; } .nav a { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 14px; border-radius:12px; background:var(--accent); color:var(--bg); font-weight:700; text-decoration:none; text-align:center; line-height:1.25; } .nav a:hover, .nav a:focus-visible { filter:brightness(1.12); outline:2px solid var(--ink); outline-offset:2px; }
 """
 
@@ -799,11 +812,12 @@ LEDGER_JS = """
     var r = rowFor(id), t = document.querySelector('.ticket[data-index="' + id + '"]');
     var side, lots, fill, stop;
     modal((r.label || id) + ': ' + (data.play_names[r.play] || 'trade'), 'Record the trade as your platform shows it. These numbers go to your ledger.', function (f) {
-      side = input(f, 'Side', r.side || 'buy', null, [['buy', 'Buy'], ['sell', 'Sell']]);
+      side = input(f, 'Side', r.side || '', null, [['', 'Choose the side'], ['buy', 'Buy'], ['sell', 'Sell']]);
       lots = input(f, 'Lots', r.lots);
       fill = input(f, 'Fill price', r.fill, 'the price you were filled at');
       stop = input(f, 'Stop, points from the fill', r.stop_points);
     }, function () {
+      if (!side.value) return 'Choose the side.';
       if (!n(lots.value) || n(lots.value) <= 0) return 'Type the lots.';
       if (!n(fill.value)) return 'Type the fill price.';
       r.side = side.value; r.lots = String(n(lots.value)); r.fill = String(n(fill.value)); r.stop_points = n(stop.value) ? String(n(stop.value)) : r.stop_points;
@@ -969,7 +983,7 @@ LEDGER_JS = """
   function setAcct(id, v) { var x = $(id); if (x && v != null && v !== '') { x.value = v; } }
   function applyAccount(bal, acc) {
     syncing = true;
-    if (bal) setAcct('acct-bal', Math.round(bal * 100) / 100);
+    if (bal) { setAcct('acct-bal', Math.round(bal * 100) / 100); var be = $('acct-bal'); if (be) be.dataset.src = 'from your ledger' + (ledgerSummary && ledgerSummary.updated_new_york ? ', updated ' + ledgerSummary.updated_new_york + ' New York' : ''); }
     if (acc && acc.risk_pct) setAcct('acct-risk', acc.risk_pct);
     if (acc && acc.pv) Object.keys(acc.pv).forEach(function (k) { setAcct('acct-pv-' + k, acc.pv[k]); });
     var b = $('acct-bal'); if (b) b.dispatchEvent(new Event('input'));
@@ -1014,11 +1028,23 @@ LEDGER_JS = """
     return attempt(0).catch(function (err) { acctLink.textContent = ' ' + (err && err.words ? err.words : 'Could not save to the ledger. The numbers are kept on this device.'); });
   }
   function num2(el) { if (!el) return null; var v = parseFloat(String(el.value).replace(/[,$ ]/g, '')); return isFinite(v) && v > 0 ? v : null; }
+  // a change is saved to the ledger only when it is confirmed, after the box is left
+  function confirmSave() {
+    var bar = $('acct-confirm'); if (!bar) { saveAccount(); return; }
+    var b = num2($('acct-bal')), r = num2($('acct-risk'));
+    bar.innerHTML = ''; bar.hidden = false;
+    bar.appendChild(el('p', null, 'Save to your ledger: balance $' + (b ? b.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '') + (r ? ', risk ' + r + '% a trade' : '') + '?'));
+    var row = el('div'), yes = el('button', 'win-ok', 'Save'), no = el('button', 'md-cancel', 'Not now');
+    yes.type = no.type = 'button';
+    yes.addEventListener('click', function () { bar.hidden = true; saveAccount(); });
+    no.addEventListener('click', function () { bar.hidden = true; acctLink.textContent = ' Not saved to the ledger. This device uses the numbers above.'; });
+    row.appendChild(no); row.appendChild(yes); bar.appendChild(row);
+  }
   acctInputs().forEach(function (x) {
-    x.addEventListener('input', function (ev) {
+    x.addEventListener('change', function (ev) {
       if (syncing || !ev.isTrusted) return;
       if (!key) { acctLink.textContent = ' Connect the ledger below to save these to your ledger.'; return; }
-      clearTimeout(acctTimer); acctTimer = setTimeout(saveAccount, 1500);
+      confirmSave();
     });
   });
   function syncAccount() {
@@ -1202,17 +1228,20 @@ TICKET_JS = """
 (function () {
   var KEY = 'wildhorse-account';
   var data = JSON.parse(document.getElementById('wh-data').textContent);
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { return {}; } }
-  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {} }
+  var TK = 'wildhorse-tickets-' + data.date;                     // what was typed into the tickets today, kept through a reload
+  function load(k) { try { return JSON.parse(localStorage.getItem(k || KEY)) || {}; } catch (err) { return {}; } }
+  function save(v, k) { try { localStorage.setItem(k || KEY, JSON.stringify(v)); } catch (err) {} }
+  try { for (var q = localStorage.length - 1; q >= 0; q--) { var kk = localStorage.key(q); if (kk && kk.indexOf('wildhorse-tickets-') === 0 && kk !== TK) localStorage.removeItem(kk); } } catch (err) {}
   function num(el) { var v = parseFloat(String(el.value).replace(/[,$ ]/g, '')); return isFinite(v) && v > 0 ? v : null; }
   function fmt(v, d) { return v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   var bal = document.getElementById('acct-bal'), risk = document.getElementById('acct-risk');
   if (!bal || !risk) return;
-  var st = load();
-  if (st.bal) bal.value = st.bal;
+  var st = load(), typed = load(TK);
+  if (st.bal) { bal.value = st.bal; bal.dataset.src = 'saved on this device'; } else { bal.dataset.src = 'the page default. Type your TX3 balance'; }
   if (st.risk) risk.value = st.risk;
   var tickets = Array.prototype.slice.call(document.querySelectorAll('.ticket'));
+  var byId = {}; tickets.forEach(function (t) { byId[t.dataset.index] = t; });
   function nyTime(hh, mm) {
     try {
       var f = new Intl.DateTimeFormat('en-GB', {timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false});
@@ -1223,11 +1252,15 @@ TICKET_JS = """
     } catch (err) {}
     return null;
   }
+  function fixedSide(t) { return t.dataset.side || ''; }
+  function fromPrices(t) { var p = t.dataset.play; return p === 'P3' || p === 'P4' || p === 'P5' || p === 'P6'; }
   tickets.forEach(function (t) {
     var pvKey = t.dataset.pv || t.dataset.index, pvEl = document.getElementById('acct-pv-' + pvKey);
     if (pvEl && st.pv && st.pv[pvKey]) pvEl.value = st.pv[pvKey];
-    t._side = t.dataset.side || '';
-    if (t._side) Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (b) { if (b.dataset.side !== t._side) b.disabled = true; });
+    var k = typed[t.dataset.index] || {};
+    [['tk-a', 'a'], ['tk-b', 'b'], ['tk-fill', 'fill']].forEach(function (x) { var el = t.querySelector('.' + x[0]); if (el && k[x[1]]) el.value = k[x[1]]; });
+    t._side = fixedSide(t) || (t.dataset.play === 'P7' && k.side ? k.side : '');
+    t._ans = k.ans || '';
     if (t.dataset.time) {
       var p = t.dataset.time.split(':'), d = nyTime(Number(p[0]), Number(p[1]));
       if (d) {
@@ -1236,6 +1269,11 @@ TICKET_JS = """
       }
     }
   });
+  var balOk = document.getElementById('bal-ok'), balLi = balOk ? balOk.closest('li') : null, BK = 'wildhorse-balcheck-' + data.date;
+  if (balOk) {
+    balOk.checked = !!load(BK).ok; if (balLi) balLi.classList.toggle('is-done', balOk.checked);
+    balOk.addEventListener('change', function () { save({ok: balOk.checked}, BK); if (balLi) balLi.classList.toggle('is-done', balOk.checked); });
+  }
   function flip(x) { return x === 'buy' ? 'sell' : x === 'sell' ? 'buy' : x; }
   Array.prototype.forEach.call(document.querySelectorAll('.when-local'), function (el) {
     if (!el.dataset.nytime) return;
@@ -1251,60 +1289,112 @@ TICKET_JS = """
     if (m + n > cap) return [cap, 1, n ? C.noon * (cap - m) / n : 0];
     return [cap, 1, C.noon];
   }
+  function lotsFor(b, r, share, stop, pv) { return (b && r && pv && stop) ? Math.floor(b * r * share / 100 / (stop * pv) * 100) / 100 : null; }
+  function setOrd(id, text, cls) { var o = document.querySelector('.ord[data-ord="' + id + '"]'); if (o) { o.textContent = text; o.className = 'ord' + (cls ? ' ' + cls : ''); } }
   function calc() {
-    var b = num(bal), r = num(risk), keep = {bal: bal.value, risk: risk.value, pv: {}};
+    var b = num(bal), r = num(risk), keep = {bal: bal.value, risk: risk.value, pv: {}}, typedNow = {};
     var nM = tickets.filter(function (t) { return t.dataset.play !== 'NB'; }).length, nN = tickets.length - nM;
     var dc = dayCap(b, r ? r / 100 : 0, nM, nN), capLine = document.getElementById('cap-line');
     if (capLine) capLine.textContent = (b && r) ? 'Daily cap today: $' + fmt(dc[0], 0) + ' of stop risk in all, ' + Math.round((data.cap ? data.cap.room : 0.9) * 100) + '% of the $' + fmt(Math.max(0, b - (data.cap ? data.cap.floor : 45000)), 0)
       + ' room above $' + fmt(data.cap ? data.cap.floor : 45000, 0) + ' and at most ' + Math.round((data.cap ? data.cap.max : 0.04) * 100) + '% of the balance. '
       + (nM ? nM + (nM === 1 ? ' trade at $' : ' trades at $') + fmt(b * r / 100 * dc[1], 0) + ' each' + (dc[1] < 1 ? ' (cut to fit the cap)' : '') : 'No trade before noon')
-      + (nN ? (dc[2] > 0 ? ', and ' + nN + (nN === 1 ? ' noon buy at $' : ' noon buys at $') + fmt(b * r / 100 * dc[2], 0) + ' each, ' + fmt(r * dc[2], 2) + '% of the balance.' : ', and no noon buy today: the cap leaves no room for it.') : '.')
+      + (nN ? (dc[2] > 0 ? ', and ' + nN + (nN === 1 ? ' noon buy at $' : ' noon buys at $') + fmt(b * r / 100 * dc[2], 0) + ' each.' : ', and no noon buy today: the cap leaves no room for it.') : '.')
       + (b && dc[0] < 0.005 * b ? ' The cap is under 0.5% of the balance, and a position this small may be below the minimum size on your platform.' : '') : '';
-    var sumEl = document.getElementById('acct-sum');
-    if (sumEl) sumEl.textContent = (b && r) ? '$' + fmt(b, 0) + ' at ' + r + '% risk a trade' : 'fill in your account';
+    var amt = document.getElementById('balchk-amt'), src = document.getElementById('balchk-src');
+    if (amt) amt.textContent = b ? '$' + fmt(b, 2) : 'type it under Your account';
+    if (src) src.textContent = 'Source: ' + (bal.dataset.src || 'saved on this device') + '.';
     Array.prototype.forEach.call(document.querySelectorAll('.nums'), function (nm) {
       var stp = parseFloat(nm.dataset.stop), sz = nm.querySelector('.n-size'), rk = nm.querySelector('.n-risk');
-      if (b && r && stp && sz && rk) { sz.textContent = '$' + fmt(b * r / 100 * dc[1] / stp, 2) + ' a point'; rk.textContent = '$' + fmt(b * r / 100 * dc[1], 0); }
+      var pvEl = document.getElementById('acct-pv-' + nm.dataset.pv), lots = lotsFor(b, r, dc[1], stp, pvEl ? num(pvEl) : null);
+      if (sz) sz.textContent = lots !== null ? (lots > 0 ? fmt(lots, 2) + ' lots' : 'no trade') : 'fill in your account';
+      if (b && r && rk) rk.textContent = '$' + fmt(b * r / 100 * dc[1], 0);
     });
     tickets.forEach(function (t) {
-      var pvKey = t.dataset.pv || t.dataset.index, pvEl = document.getElementById('acct-pv-' + pvKey), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
+      var id = t.dataset.index, pvKey = t.dataset.pv || id, pvEl = document.getElementById('acct-pv-' + pvKey), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
       var share = t.dataset.play === 'NB' ? dc[2] : dc[1];        // the share of full risk under the daily cap
       if (pvEl) keep.pv[pvKey] = pvEl.value;
-      var play = t.dataset.play, ref = parseFloat(t.dataset.ref), aEl = t.querySelector('.tk-a'), bEl = t.querySelector('.tk-b');
-      var a = aEl ? num(aEl) : null, b2 = bEl ? num(bEl) : null, fill = num(t.querySelector('.tk-fill')), auto = '', est = null, from = '';
-      if ((play === 'P3' || play === 'P4') && a && b2) { auto = b2 > a ? 'buy' : b2 < a ? 'sell' : 'none'; if (play === 'P4') auto = flip(auto); est = b2; from = '10:00'; }
-      if ((play === 'P5' || play === 'P6') && a && isFinite(ref)) { auto = a > ref ? 'buy' : a < ref ? 'sell' : 'none'; if (play === 'P6') auto = flip(auto); est = a; from = '09:30'; }
-      if (auto !== (t._auto || '')) { t._auto = auto; if (auto) t._side = auto === 'none' ? '' : auto; }
+      var play = t.dataset.play, ref = parseFloat(t.dataset.ref), aEl = t.querySelector('.tk-a'), bEl = t.querySelector('.tk-b'), fEl = t.querySelector('.tk-fill');
+      var a = aEl ? num(aEl) : null, b2 = bEl ? num(bEl) : null, fill = fEl ? num(fEl) : null, auto = '', est = null, from = '';
+      typedNow[id] = {a: aEl ? aEl.value : '', b: bEl ? bEl.value : '', fill: fEl ? fEl.value : '', side: play === 'P7' ? t._side : '', ans: t._ans};
+      // a price far from the index's last close is likely the wrong box or a missing digit
+      var bad = null;
+      [[aEl, a], [bEl, b2], [fEl, fill]].forEach(function (x) { if (!bad && x[1] && isFinite(ref) && ref > 0 && Math.abs(x[1] / ref - 1) > 0.10) bad = x[1]; });
+      var warn = t.querySelector('.tk-warn');
+      if (warn) { warn.hidden = !bad; warn.textContent = bad ? fmt(bad, 1) + ' is far from the ' + t.dataset.label + "'s last close of " + fmt(ref, 1) + '. Check the index and the digits.' : ''; }
+      if (fromPrices(t)) {
+        if ((play === 'P3' || play === 'P4') && a && b2) { auto = b2 > a ? 'buy' : b2 < a ? 'sell' : 'none'; if (play === 'P4') auto = flip(auto); est = b2; from = '10:00'; }
+        if ((play === 'P5' || play === 'P6') && a && isFinite(ref)) { auto = a > ref ? 'buy' : a < ref ? 'sell' : 'none'; if (play === 'P6') auto = flip(auto); est = a; from = '09:30'; }
+        t._side = (auto === 'buy' || auto === 'sell') && !bad ? auto : '';     // the prices set the side; it cannot be tapped against them
+      }
+      var locked = fixedSide(t) || fromPrices(t);
+      Array.prototype.forEach.call(t.querySelectorAll('.seg button[data-side]'), function (bt) {
+        bt.disabled = locked ? bt.dataset.side !== t._side : false;
+        bt.setAttribute('aria-pressed', bt.dataset.side === t._side ? 'true' : 'false');
+      });
+      // the noon buy is skipped against a morning sale that is still open: the ticket asks
+      var qBox = t.querySelector('.tk-q'), question = '', skip = false, second = false;
+      if (play === 'NB') {
+        var m = byId[pvKey], ms = m ? m._side : 'none';
+        if (!m) ms = 'none';
+        if (ms === 'sell') question = 'Is your ' + t.dataset.label + ' sale still open?';
+        else if (ms === 'buy') second = true;
+        else if (ms !== 'none') question = 'Do you have a sale open in ' + t.dataset.label + ' right now?';
+        if (qBox) {
+          qBox.hidden = !question;
+          qBox.querySelector('.tk-qtext').textContent = question;
+          Array.prototype.forEach.call(qBox.querySelectorAll('button'), function (bt) { bt.setAttribute('aria-pressed', bt.dataset.ans === t._ans ? 'true' : 'false'); });
+        }
+        if (question) skip = t._ans === 'open';
+      }
       var price = fill || est;
-      t._lots = (b && r && pv) ? Math.floor(b * r * share / 100 / (stop * pv) * 100) / 100 : null;
+      t._lots = lotsFor(b, r, share, stop, pv);
+      t._skip = skip; t._bad = bad; t._question = question && !t._ans;
+      var out = t.querySelector('.tk-out'), sum = t.querySelector('.tk-sum'), zero = t._lots !== null && t._lots <= 0;
       t.querySelector('.tk-size').textContent = t._lots !== null ? fmt(t._lots, 2) + ' lots' : 'fill in your account';
-      t._stopPrice = (price && t._side) ? (t._side === 'buy' ? price - stop : price + stop) : null;
+      t._stopPrice = (price && t._side && !bad) ? (t._side === 'buy' ? price - stop : price + stop) : null;
       t._stopNote = (t._stopPrice !== null && !fill) ? ' from the ' + from + ' price' : '';
       t.querySelector('.tk-stop').textContent = t._stopPrice !== null ? fmt(t._stopPrice, 1) + t._stopNote
-        : (t._side ? fmt(stop, 1) + ' points ' + (t._side === 'buy' ? 'below' : 'above') + ' the fill' : 'choose the side');
-      Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (bt) { bt.setAttribute('aria-pressed', bt.dataset.side === t._side ? 'true' : 'false'); });
-      var sum = t.querySelector('.tk-sum'), lots = t._lots !== null ? ' ' + fmt(t._lots, 2) + ' lots' : '';
-      sum.textContent = '';
-      if (auto === 'none') { sum.textContent = 'No move, so no trade.'; }
+        : (t._side ? fmt(stop, 1) + ' points ' + (t._side === 'buy' ? 'below' : 'above') + ' the fill' : 'set by the side');
+      var lots = t._lots !== null ? ' ' + fmt(t._lots, 2) + ' lots' : '';
+      sum.textContent = ''; sum.className = 'tk-sum';
+      var hide = false;
+      if (bad) { sum.textContent = 'Check the price below before you trade.'; sum.className = 'tk-sum chk'; hide = true; setOrd(id, 'check the price', 'chk'); }
+      else if (zero) { sum.textContent = 'No trade: the daily cap leaves no room.'; sum.className = 'tk-sum skip'; hide = true; setOrd(id, 'no trade, the cap leaves no room', 'skip'); }
+      else if (t._question) { sum.textContent = 'Answer the question below first.'; sum.className = 'tk-sum chk'; hide = true; setOrd(id, 'noon buy' + lots + ', skip if your sale is open'); }
+      else if (skip) { sum.textContent = 'SKIP. No noon buy in ' + t.dataset.label + '.'; sum.className = 'tk-sum skip'; hide = true; setOrd(id, 'skip: your sale is still open', 'skip'); }
+      else if (auto === 'none') { sum.textContent = 'No move, so no trade.'; sum.className = 'tk-sum skip'; hide = true; setOrd(id, 'no move, no trade', 'skip'); }
       else if (t._side) {
-        sum.appendChild(document.createTextNode(t._side.toUpperCase() + lots));
+        sum.appendChild(document.createTextNode(t._side.toUpperCase() + lots + (second ? ', a second buy' : '')));
         var sm = document.createElement('small');
         sm.textContent = t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + t._stopNote : 'Stop loss ' + fmt(stop, 1) + ' points ' + (t._side === 'buy' ? 'below' : 'above') + ' your fill';
         sum.appendChild(sm);
-      } else { sum.textContent = play === 'P7' ? 'Choose the side when the stretch comes.' : 'Type the prices to get the side.'; }
+        setOrd(id, t._side.toUpperCase() + lots);
+      } else {
+        sum.textContent = play === 'P7' ? 'Choose the side when the stretch comes.' : 'Type the prices to get the side.';
+        setOrd(id, (play === 'P7' ? 'side at the first stretch' : 'side from the ' + (play === 'P3' || play === 'P4' ? '10:00' : '09:30') + ' price') + ',' + lots);
+      }
+      if (out) out.hidden = hide;
+      var fr = t.querySelector('.tk-row-fill'); if (fr) fr.hidden = (zero || skip || !!t._question);
     });
-    save(keep);
+    save(keep); save(typedNow, TK);
   }
   function text(t) {
+    if (t._skip) return t.dataset.label + ', ' + data.day + ': no noon buy. The sale is still open.';
+    if (t._bad) return t.dataset.label + ', ' + data.day + ': check the prices typed in the ticket before trading.';
+    if (t._lots !== null && t._lots <= 0) return t.dataset.label + ', ' + data.day + ': no trade. The daily cap leaves no room.';
     var stop = parseFloat(t.dataset.stop), when = t.dataset.time ? 'at ' + t.dataset.time + ' New York' : 'at the first stretch, 09:45 to 15:00 New York';
     var s = t.dataset.label + ', ' + data.day + ': ' + (t._side ? t._side.toUpperCase() : 'side by the rule') + ' ' + (t._lots !== null ? fmt(t._lots, 2) + ' lots ' : '') + when + ', market order. ';
     s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + (t._stopNote || '') + ', which is ' + fmt(stop, 1) + ' points away. ' : 'Stop loss ' + fmt(stop, 1) + ' points from the fill. ';
     return s + 'Close at 16:00 New York.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.acct input, .tk-fill, .tk-a, .tk-b'), function (el) { el.addEventListener('input', calc); });
+  bal.addEventListener('input', function (ev) { if (ev.isTrusted) bal.dataset.src = 'typed on this device'; });
   tickets.forEach(function (t) {
-    Array.prototype.forEach.call(t.querySelectorAll('.seg button'), function (bt) {
+    Array.prototype.forEach.call(t.querySelectorAll('.seg button[data-side]'), function (bt) {
       bt.addEventListener('click', function () { if (!bt.disabled) { t._side = bt.dataset.side; calc(); } });
+    });
+    Array.prototype.forEach.call(t.querySelectorAll('.tk-q button'), function (bt) {
+      bt.addEventListener('click', function () { t._ans = bt.dataset.ans; calc(); });
     });
     t.querySelector('.tk-copy').addEventListener('click', function () {
       var s = text(t), note = t.querySelector('.tk-copied');
@@ -1312,6 +1402,7 @@ TICKET_JS = """
       try { navigator.clipboard.writeText(s).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
     });
   });
+  window.whCalc = calc;
   calc();
 })();
 """
@@ -1490,8 +1581,8 @@ def write_page(o, path):
         has = bool(c.get("play"))
         nums = ""
         if has and c.get("stop_points"):
-            nums = (f"<div class='nums' data-stop='{c['stop_points']}'><div><span>Stop</span><b>{c['stop_points']:,.1f} points</b></div>"
-                    f"<div><span>Size</span><b class='n-size'>${c['dollars_per_point']:,.2f} a point</b></div>"
+            nums = (f"<div class='nums' data-stop='{c['stop_points']}' data-pv='{e(c['index'])}'><div><span>Stop</span><b>{c['stop_points']:,.1f} points</b></div>"
+                    f"<div><span>Size</span><b class='n-size'>{math.floor(c['dollars_per_point'] * 100) / 100:,.2f} lots</b></div>"
                     f"<div><span>Risk</span><b class='n-risk'>${c['risk_dollars']:,.0f}</b></div></div>")
         ticket = ""
         if has and c.get("stop_points"):
@@ -1501,10 +1592,10 @@ def write_page(o, path):
             ix = e(c["index"])
             ref = c.get("yesterday_close")
             if c["play"] in ("P3", "P4"):
-                ask = (f"<div class='tk-two'><div><label for='a-{ix}'>Price at 09:30</label><input id='a-{ix}' class='tk-a' inputmode='decimal' autocomplete='off'></div>"
-                       f"<div><label for='b-{ix}'>Price at 10:00</label><input id='b-{ix}' class='tk-b' inputmode='decimal' autocomplete='off'></div></div>")
+                ask = (f"<div class='tk-two'><div><label for='a-{ix}'>{e(c['label'])} price at 09:30</label><input id='a-{ix}' class='tk-a' inputmode='decimal' autocomplete='off'></div>"
+                       f"<div><label for='b-{ix}'>{e(c['label'])} price at 10:00</label><input id='b-{ix}' class='tk-b' inputmode='decimal' autocomplete='off'></div></div>")
             elif c["play"] in ("P5", "P6") and ref is not None:
-                ask = (f"<div class='tk-row'><label for='a-{ix}'>Price at 09:30. Yesterday's 16:00 close was {ref:,.1f}</label>"
+                ask = (f"<div class='tk-row'><label for='a-{ix}'>{e(c['label'])} price at 09:30. Yesterday's 16:00 close was {ref:,.1f}</label>"
                        f"<input id='a-{ix}' class='tk-a' inputmode='decimal' autocomplete='off'></div>")
             elif c["play"] == "P7":
                 ask = ("<p class='tk-how'>On a 15 minute chart, draw the 20 bar average with a band 2 ATR(14) above it and below it. "
@@ -1513,9 +1604,9 @@ def write_page(o, path):
                 ask = ""
             ticket = (f"<div class='ticket' data-index='{ix}' data-label='{e(c['label'])}' data-stop='{c['stop_points']}' data-side='{side}' data-time='{when}' "
                       f"data-play='{e(c['play'])}' data-ref='{ref if ref is not None else ''}'>"
-                      f"<h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter {tm}<span class='tk-local'></span>. Market order.</p>{ask}"
+                      f"<h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter {tm}<span class='tk-local'></span>. Market order.</p>{ask}<p class='tk-warn' role='alert' hidden></p>"
                       f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
-                      f"<div class='tk-row tk-row-fill'><label for='fill-{ix}'>Your fill price</label><input id='fill-{ix}' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
+                      f"<div class='tk-row tk-row-fill'><label for='fill-{ix}'>{e(c['label'])} fill price</label><input id='fill-{ix}' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
                       f"<div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
                       f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
         after = ""
@@ -1551,48 +1642,54 @@ def write_page(o, path):
         wt = when_words(c.get("play")) if has else ""
         badge = (f"<p class='when'><b>{wt}</b><span>New York{', at the first stretch' if c.get('play') == 'P7' else ''}</span>"
                  f"<span class='when-local' data-nytime='{WHEN.get(c.get('play'), '')}'></span></p>" if wt else "")
+        if why:
+            why = f"<details class='why-fold'><summary>Why this play</summary>{why}</details>"
         cards.append(f"<section class='card{'' if has else ' none'}' id='card-{e(c['index'])}'>{badge}<h2>{e(c['label'])}</h2><p class='play'>{e(c['play_name'])}</p>"
                      f"<p class='do'>{e(c['instruction'])}</p>{nums}{ticket}{why}</section>")
     warn = ""
     if o["problems"]:
         warn = "<section class='warn'><h2>Check the data before trading</h2><ol>" + "".join(f"<li>{e(p)}</li>" for p in o["problems"]) + "</ol></section>"
     pv = "".join(f"<label>$ a point for 1 lot, {e(c['label'])}<input id='acct-pv-{e(c['index'])}' inputmode='decimal' autocomplete='off' value='1'></label>" for c in o["calls"])
-    acct = (f"<section class='acct' id='acct'><h3>Your account. Tap a number to change it</h3><div class='acct-grid'>"
-            f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
+    acct = (f"<section class='acct' id='acct'><h3>Your account</h3><div class='acct-grid'>"
+            f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.2f}'></label></div>"
+            "<p class='note cap-line' id='cap-line' role='status'></p><div class='acct-confirm' id='acct-confirm' hidden></div><p class='note acct-link' id='acct-link' role='status'></p>"
+            f"<details class='acct-more'><summary>Change risk and contract sizes</summary><div class='acct-grid'>"
             f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
-            "<p class='note'>The order tickets below use these numbers at once. On a device with the ledger key they are linked to your ledger: the balance is your ledger balance, and a change here is saved to the ledger and used on every device that has the key. Typing the balance from your platform sets the ledger to it, as an adjustment; the starting balance stays as it is. Without the key the balance is kept on this device only, because dollar amounts are not published. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
-            "Size is rounded down, so the risk stays inside your number.</p><p class='note cap-line' id='cap-line' role='status'></p><p class='note acct-link' id='acct-link' role='status'></p></section>")
+            "<p class='note'>The order tickets use these numbers at once. On a device with the ledger key, a change is saved to your ledger when you confirm it, and every device with the key uses it. Typing the balance from your platform sets the ledger to it, as an adjustment; the starting balance stays as it is. Without the key the numbers are kept on this device only, because dollar amounts are not published. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
+            "Size is rounded down, so the risk stays inside your number.</p></details></section>")
     rows_s = ""
     for c in in_order(o["calls"]):
         if c.get("play"):
-            rows_s += (f"<li data-step='{e(c['index'])}'><input type='checkbox' class='done' aria-label='Mark {when_words(c['play'])} {e(c['label'])} done'><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em></a></li>")
+            rows_s += (f"<li data-step='{e(c['index'])}'><input type='checkbox' class='done' aria-label='Mark {when_words(c['play'])} {e(c['label'])} done'><a href='#card-{e(c['index'])}'><b>{when_words(c['play'])}</b><span>{e(c['label'])}</span><em>{e(c['play_name'])}</em><strong class='ord' data-ord='{e(c['index'])}'></strong></a></li>")
     quiet = [c["label"] for c in o["calls"] if not c.get("play")]
     noon_calls = [c for c in o["calls"] if c.get("noon_buy")]
     noon_row = "".join(
         f"<li data-step='{e(c['index'])}:NB'><input type='checkbox' class='done' aria-label='Mark 12:00 {e(c['label'])} noon buy done'>"
-        f"<a href='#noon-buy'><b>12:00</b><span>{e(c['label'])}</span><em>{e(E.PLAY_NAME[E.NOON_BUY])}</em></a></li>" for c in noon_calls)
+        f"<a href='#noon-buy'><b>12:00</b><span>{e(c['label'])}</span><em>{e(E.PLAY_NAME[E.NOON_BUY])}</em><strong class='ord' data-ord='{e(c['index'])}:NB'></strong></a></li>" for c in noon_calls)
     noon = ""
     if noon_calls:
         def nb_ticket(c):
             ix, nb = e(c["index"]), c["noon_buy"]
+            ref = c.get("yesterday_close")
             return (f"<div class='ticket' data-index='{ix}:NB' data-pv='{ix}' data-label='{e(c['label'])}' data-stop='{nb['stop_points']}' data-side='buy' data-time='12:00' "
-                    f"data-play='{E.NOON_BUY}' data-ref='' data-share='{nb['risk_share']:g}'>"
+                    f"data-play='{E.NOON_BUY}' data-ref='{ref if ref is not None else ''}' data-share='{nb['risk_share']:g}'>"
                     f"<h3>{e(c['label'])}: order ticket</h3><p class='tk-sum' aria-live='polite'></p>"
-                    f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>, unless your trade in {e(c['label'])} is a sale that is still open. Market order.</p>"
+                    f"<div class='tk-q' hidden><p class='tk-qtext'></p><div class='seg'><button type='button' data-ans='open'>Yes, still open</button><button type='button' data-ans='closed'>No</button></div></div>"
+                    f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p>"
                     f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
-                    f"<div class='tk-row tk-row-fill'><label for='fill-{ix}-NB'>Your fill price</label><input id='fill-{ix}-NB' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
+                    f"<div class='tk-row tk-row-fill'><label for='fill-{ix}-NB'>{e(c['label'])} fill price</label><input id='fill-{ix}-NB' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
                     f"<div class='tk-out'><div><span>Size, under the daily cap</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
                     f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
         noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>12:00</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p>"
-                "<h2>All three indexes</h2><p class='play'>Noon buy, under the daily cap</p>"
+                "<h2>All three indexes</h2><p class='play'>Noon buy</p>"
                 "<p class='do'>At 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
-                "If your trade there is a buy, this is a second buy. If you were stopped out, or the stretch has not come yet, buy. "
-                "Close at 16:00 with the rest.</p>"
+                "Where your morning trade is a sale, the ticket asks whether it is still open. Close at 16:00 with the rest.</p>"
                 + "".join(nb_ticket(c) for c in noon_calls) +
-                "<p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades, cut further when the day's stop risk would go over the daily cap: at most 90% of the room above $45,000 and at most 4% of the balance. The ticket's size already includes the cut. In the tests the buy at noon paid where the table's "
-                "trade was a buy or had no position, and lost against an open sale, so it is left out there. "
-                "Tick its 12:00 row in \"Today in order\" to record it in your ledger. If you did not take it, choose \"I did not take this trade\".</p></section>")
-    sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + rows_s + noon_row
+                "<details class='why-fold'><summary>Why this buy</summary><p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades, or less under the daily cap; the ticket's size already includes it. In the tests the buy at noon paid where the table's "
+                "trade was a buy or had no position, and lost against an open sale, so it is left out there.</p></details></section>")
+    balchk = ("<li class='balchk'><input type='checkbox' class='bal-ok' id='bal-ok' aria-label='The balance matches TX3'><label for='bal-ok' class='row'><b>Before 09:30</b>"
+              "<span>Check the balance: <span id='balchk-amt'></span></span><em>Does it match TX3? <small id='balchk-src'></small></em></label></li>")
+    sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + balchk + rows_s + noon_row
              + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
              + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if (rows_s or noon_row) else ""
     curve, scripts = "", ""
@@ -1627,8 +1724,7 @@ def write_page(o, path):
     mood_html = ""
     if md:
         mood_html = (f"<div class='mood'>{mood.svg(md['level'], 84)}<div><p class='mood-name'>Mood: {e(md['name'])}</p><p class='mood-text'>{e(md['text'])}</p>"
-                     "<p class='mood-note'>The mood looks back at the last five sessions. It is not a forecast. "
-                     "In the history, the day after the best mood was weaker than the day after the worst.</p></div></div>")
+                     "</div></div>")
     day_words = f"{d.strftime('%A')} {d.day} {d.strftime('%B %Y')}"
     steps = {c["index"]: f"{when_words(c['play'])} {c['label']}, {c['play_name']}" for c in o["calls"] if c.get("play")}
     for c in o["calls"]:
@@ -1666,15 +1762,12 @@ table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ te
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {charts.CSS}{TICKET_CSS}{DAY_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
-<p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}. Sizes use the numbers under "Your account".</p>
-<details class="about"><summary>The strategy in plain words</summary><p>Wild Horse is a set of fixed rules for day trading three big US stock indexes: the S&amp;P 500, the Nasdaq 100 and the Dow. Each morning it checks how two simple test trades did in each index yesterday, then picks the play that has done best after days like that in the past. Some plays go with the market's early move and some go against it, and on some days the answer is no trade. Every trade has a stop that caps the loss, risks the same small share of the account, and closes by 16:00 New York time, so nothing is held overnight. The rules come from a backtest on past prices. They had losing years in that test, and past results do not promise future ones.</p></details>
-{mood_html}
-<nav class="nav" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="ledger.html">My ledger</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></header>
+<p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}.</p></header>
 <section class='daybar' id='daybar' aria-live='polite' hidden></section>
 {warn}
-<section class='ledger-panel card' id='ledger-panel' aria-live='polite' hidden></section>
 {sched}
 {acct}
+<section class='ledger-panel card' id='ledger-panel' aria-live='polite' hidden></section>
 <details class='ledger-conn' id='ledger-conn'><summary>Trade ledger: <span id='lg-state'>not connected on this device</span></summary>
 <p class='note' id='lg-help'></p>
 <div id='lg-form'><label for='lg-key'>Ledger key</label><div class='lg-row'><input id='lg-key' type='password' autocomplete='off' autocapitalize='off' spellcheck='false'><button type='button' id='lg-save'>Connect</button></div></div>
@@ -1682,9 +1775,12 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <p class='note' id='lg-status' role='status'></p></details>
 <div class="grid">{''.join(cards)}</div>
 {noon}
+<section class='more'><details class="about"><summary>The strategy in plain words</summary><p>Wild Horse is a set of fixed rules for day trading three big US stock indexes: the S&amp;P 500, the Nasdaq 100 and the Dow. Each morning it checks how two simple test trades did in each index yesterday, then picks the play that has done best after days like that in the past. Some plays go with the market's early move and some go against it, and on some days the answer is no trade. Every trade has a stop that caps the loss, risks the same small share of the account, and closes by 16:00 New York time, so nothing is held overnight. The rules come from a backtest on past prices. They had losing years in that test, and past results do not promise future ones.</p></details>
+{mood_html}
+<nav class="links" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="ledger.html">My ledger</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></section>
 {tabchg}
 <section class="rules"><h3>Every day</h3>
-<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. One play in each index at most, and on days 1 to 15 a noon buy at half risk beside it. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
+<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. One play in each index at most, and on days 1 to 15 a noon buy beside it, at half risk or less under the daily cap. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
 <details class="fold log" id="record" open><summary>The page's own record <span>{e(rec_short)}</span></summary>
 <p>{e(rec)} These are the calls this page published before their session.</p>{fchart}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>

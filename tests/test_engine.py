@@ -163,7 +163,17 @@ class DailyPage(unittest.TestCase):
             R.write_page(o, out)
             page = open(out).read()
         self.assertIn("Mood: " + o["mood"]["name"], page)
-        self.assertIn("It is not a forecast", page)
+        self.assertNotIn("It is not a forecast", page)                 # the note is in the guide, not on the daily page
+        # the review of 2026-12-13: the steps come first, the checks are on the page
+        self.assertLess(page.index("Today in order"), page.index("Mood: "))
+        self.assertIn("Check the balance:", page)
+        self.assertIn("Change risk and contract sizes", page)
+        self.assertIn("Is your ' + t.dataset.label + ' sale still open?", page)
+        self.assertIn("is far from the ' + t.dataset.label", page)
+        self.assertIn("No trade: the daily cap leaves no room.", page)
+        self.assertIn("wildhorse-tickets-", page)
+        self.assertIn("Save to your ledger: balance", page)
+        self.assertNotIn("acctTimer = setTimeout(saveAccount", page)
 
 
 class Calendar(unittest.TestCase):
