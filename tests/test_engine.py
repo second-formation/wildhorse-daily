@@ -1,5 +1,6 @@
 """Checks of the Wild Horse daily engine. Standard library only. Run: python -m unittest discover -s tests"""
 import csv
+import json
 import os
 import unittest
 from datetime import datetime, timedelta, timezone, date
@@ -430,11 +431,16 @@ class MonthEnd(unittest.TestCase):
         series = {d: (v, k) for d, v, k in R.daily_series(ROOT, names)}
         for d in (date(2026, 11, 30), date(2026, 9, 28)):
             j = E.PLAYS.index(me[d])
-            self.assertAlmostEqual(series[d][0], sum(hist[n][d]["R"][j] for n in names), places=9)
+            self.assertAlmostEqual(series[d][0], sum(hist[n][d]["mx"] for n in names), places=9)     # the month end trade at its own stop
             self.assertEqual(series[d][1], 3)
         self.assertEqual((me[date(2026, 11, 30)], me[date(2026, 9, 28)]), ("P1", "P2"))
         whole = sum(v for d, (v, k) in series.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31))
-        self.assertAlmostEqual(whole, 242.59, places=1)          # 200.62 before the noon buy, 41.97 from it at half risk
+        self.assertAlmostEqual(whole, 257.14, places=1)          # 242.59 with the month end trade at 1 ATR; 45.03 against 30.48 at 0.75 ATR
+        mx = [hist[n][d]["mx"] for n in names for d, v in me.items() if date(2018, 1, 1) <= d <= date(2025, 12, 31) and hist[n][d]["traded"][E.PLAYS.index(v)] == "1"]
+        self.assertEqual(len(mx), 462)
+        self.assertAlmostEqual(sum(mx), 45.03, places=2)          # the timing test of 2026-12-13, row E0930_X1600_S0.75
+        mx26 = [hist[n][d]["mx"] for n in names for d, v in me.items() if date(2026, 1, 1) <= d <= date(2026, 11, 30) and hist[n][d]["traded"][E.PLAYS.index(v)] == "1"]
+        self.assertAlmostEqual(sum(mx26), 7.02, places=2)
 
     def test_the_yield_file(self):
         from wildhorse_daily import run as R
@@ -662,3 +668,11 @@ class TestDailyCap(unittest.TestCase):
             C = min(0.04, 0.9 * (bal - 45000) / bal); ms = 0.03; nb = 0.015
             fm, fn = (C / ms, 0.0) if ms > C else (1.0, (C - ms) / nb) if ms + nb > C else (1.0, 1.0)
             self.assertAlmostEqual(m, fm); self.assertAlmostEqual(n, 0.5 * fn)
+
+
+class TestMonthEndStop(unittest.TestCase):
+    def test_the_stop_and_the_ticket(self):
+        self.assertEqual(E.MONTH_END_STOP, 0.75)
+        from wildhorse_daily import run as R
+        o = {"balance": 46823.8, "day_cap": None}
+        self.assertIn("0.75 day ATR for the month end trade", R.md_block(dict(json.load(open(os.path.join(ROOT, "today.json"))), day_cap=None)))

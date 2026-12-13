@@ -38,6 +38,7 @@ def load_history(path):
             for r in csv.DictReader(f):
                 rows.append(dict(date=date.fromisoformat(r["date"]), state=int(r["state"]), R=[float(r[p]) for p in E.PLAYS], traded=r["traded"], day_atr=float(r["day_atr"]),
                                  sale=float(r[E.SALE]) if r.get(E.SALE) not in (None, "") else None, me=r.get("ME") or "",
+                                 mx=float(r["MX"]) if r.get("MX") not in (None, "") else None,
                                  nb=read_noon_buy(r.get(E.NOON_BUY))))
     return rows
 
@@ -53,11 +54,12 @@ def read_noon_buy(x):
 def save_history(path, rows):
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE, "ME", E.NOON_BUY])
+        w.writerow(["date", "state"] + E.PLAYS + ["traded", "day_atr", E.SALE, "ME", E.NOON_BUY, "MX"])
         for r in rows:
             w.writerow([r["date"].isoformat(), r["state"]] + [repr(float(x)) for x in r["R"]] + [r["traded"], repr(float(r["day_atr"])),
                                                                                           "" if r.get("sale") is None else repr(float(r["sale"])), r.get("me") or "",
-                                                                                          "" if r.get("nb") is None else "no" if r["nb"] == "no" else repr(float(r["nb"]))])
+                                                                                          "" if r.get("nb") is None else "no" if r["nb"] == "no" else repr(float(r["nb"])),
+                                                                                          "" if r.get("mx") is None else repr(float(r["mx"]))])
 
 
 def target_day(now_utc):
@@ -213,7 +215,13 @@ def run(data, root=HERE, target=None, now=None):
                 m = month_end_reading(r["date"], sp_closes, yields)
                 if m["missing"] is None and (r.get("me") or "") != (m["play"] or ""):
                     r["me"] = m["play"] or ""
+                    r["mx"] = None
                     changed = True
+        # the month end trade's own result, at its stop of MONTH_END_STOP day ATR (the MX column), where the prices are in the files
+        for r in hist[name]:
+            if r.get("me") and r.get("mx") is None and name in idx and r["date"] in idx[name].grid:
+                r["mx"] = idx[name].month_end_trade(r["date"], r["me"])
+                changed = changed or r["mx"] is not None
         if changed:
             save_history(os.path.join(root, "history", f"{name}.csv"), hist[name])
     month_end = month_end_reading(target, sp_closes, yields) if E.month_end_window(target) else None
@@ -268,6 +276,7 @@ def run(data, root=HERE, target=None, now=None):
         me = None if E.sale_window(target) else month_end
         play = E.SALE if E.sale_window(target) else me["play"] if me is not None else None if out_day else table_play
         atr = ix.atr_for(target)
+        stop_mult = E.MONTH_END_STOP if (me is not None and play) else 1.0      # the month end trade's stop is MONTH_END_STOP day ATR
         if atr is None:
             problems.append(f"{c['label']}: no day ATR for {target}.")
         last16 = ix.last16_now
@@ -288,8 +297,8 @@ def run(data, root=HERE, target=None, now=None):
                                               yield_now=me.get("yield_now"), yield_month_end=me.get("yield_month_end"))
         call.update(fade=outcome(r[6]), follow=outcome(r[2]), state=st, state_name=E.STATE_NAME[st], play=play, play_name=name_of_play,
                     table_play=table_play, table_play_name=E.PLAY_NAME.get(table_play, "No trade"), sits_out=out_day and me is None, month_end=me_out,
-                    instruction=words, day_atr=round(atr, 1) if atr else None, stop_points=round(atr, 1) if atr else None,
-                    dollars_per_point=round(risk_dollars / atr, 2) if atr else None, risk_dollars=round(risk_dollars, 0),
+                    instruction=words, day_atr=round(atr, 1) if atr else None, stop_points=round(stop_mult * atr, 1) if atr else None, stop_atr=stop_mult,
+                    dollars_per_point=round(risk_dollars / (stop_mult * atr), 2) if atr else None, risk_dollars=round(risk_dollars, 0),
                     yesterday_close=round(last16, 1) if last16 is not None else None,
                     last_price=round(last_px[name], 1) if last_px.get(name) is not None else None,
                     last_bar_new_york=E.to_ny(ix.last_bar + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M"))
@@ -326,7 +335,8 @@ def run(data, root=HERE, target=None, now=None):
             if d in h:
                 if row["play"] in E.PLAYS:
                     j = E.PLAYS.index(row["play"])
-                    row["result"] = f"{h[d]['R'][j]:.4f}" if h[d]["traded"][j] == "1" else "no trade"
+                    mx = h[d].get("mx") if h[d].get("me") == row["play"] else None    # a month end call is scored at its own stop
+                    row["result"] = ("no trade" if h[d]["traded"][j] != "1" else f"{mx:.4f}" if mx is not None else f"{h[d]['R'][j]:.4f}")
                 elif row["play"] == E.SALE:
                     row["result"] = f"{h[d]['sale']:.4f}" if h[d].get("sale") is not None else "no trade"
                 elif row["play"] == E.NOON_BUY:
@@ -396,10 +406,11 @@ def daily_series(root, names, units=False):
                     cell[2] += 1.0
                 continue
             if r.get("me"):
-                # a month end trade: the open bought or sold on one of the last three sessions of the month
+                # a month end trade: the open bought or sold on one of the last three sessions of the month, at its own stop
+                # (the MX column, MONTH_END_STOP day ATR); a session not yet scored at that stop falls back to the play's 1 ATR result
                 j = E.PLAYS.index(r["me"])
                 if r["traded"][j] == "1":
-                    cell[0] += r["R"][j]
+                    cell[0] += r["mx"] if r.get("mx") is not None else r["R"][j]
                     cell[1] += 1
                     cell[2] += 1.0
                 continue
@@ -519,7 +530,7 @@ def md_block(o):
             lines += [f"**12:00 New York, noon buy at {100 * nb['risk_share']:.3g}% of a full trade's risk, under the daily cap:** buy {c['label']} unless your trade in it is a sale that is still open. "
                       f"Stop {nb['stop_points']:,.1f} points from the fill. Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
     r = o["record"]
-    lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. "
+    lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. "
               f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "", cap_words(o), "",
               f"Tables in force: {o['tables_month']}. Updated {o['generated_new_york']} New York time.", "",
               (f"Record of the calls made by this page: {r['calls_scored']} scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"]
@@ -1669,7 +1680,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {noon}
 {tabchg}
 <section class="rules"><h3>Every day</h3>
-<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. One play in each index at most, and on days 1 to 15 a noon buy at half risk beside it. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
+<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. One play in each index at most, and on days 1 to 15 a noon buy at half risk beside it. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
 <details class="fold log" id="record" open><summary>The page's own record <span>{e(rec_short)}</span></summary>
 <p>{e(rec)} These are the calls this page published before their session.</p>{fchart}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>

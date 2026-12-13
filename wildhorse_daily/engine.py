@@ -60,6 +60,7 @@ def noon_buy_window(d):
     return d.day <= 15 and not sale_window(d) and not sits_out(d)
 
 
+MONTH_END_STOP = 0.75           # the month end trade's stop in day ATR (approved by the user on 2026-12-13 at 11:12); every other trade uses 1
 EVAL_FLOOR = 45000.0            # the evaluation's overall loss floor in dollars (TX3 Pro, $50,000 account, 10%)
 CAP_ROOM_SHARE = 0.9            # the daily cap: a day's total stop risk is at most this share of the room above the floor
 CAP_MAX = 0.04                  # and at most this share of the balance. Approved by the user on 2026-12-13 at 10:10
@@ -259,7 +260,8 @@ class Index:
         return self.trade(day, S1200, 1, self.atr_prev[day])
 
     def trade(self, day, s, d, A):
-        """R of a trade entered at slot s in direction d, closed at 16:00, stop 1 day ATR. None if a fill price is missing."""
+        """R of a trade entered at slot s in direction d, closed at 16:00, with a stop A points from the entry (A is the day ATR for the
+        plan's trades, MONTH_END_STOP times it for the month end trade). R is in units of A. None if a fill price is missing."""
         g = self.grid[day]
         if s not in g or S1600 not in g or g[s][3] is None or g[S1600][3] is None:
             return None
@@ -278,6 +280,13 @@ class Index:
                 return -(stop - entry) / A
         exit_px = g[S1600][0] if d > 0 else g[S1600][0] + g[S1600][3]
         return d * (exit_px - entry) / A
+
+    def month_end_trade(self, day, play):
+        """R of the month end trade: the open bought (P1) or sold (P2) at 09:30, stop MONTH_END_STOP day ATR, out at 16:00."""
+        A = self.atr_prev.get(day)
+        if not A or day not in self.grid:
+            return None
+        return self.trade(day, S0930, 1 if play == "P1" else -1, MONTH_END_STOP * A)
 
     def _score(self):
         self.res, self.valid, self.last16, self.state, self.stretch = {}, {}, {}, {}, {}
