@@ -298,6 +298,24 @@ def run(data, root=HERE, target=None, now=None):
                                     dollars_per_point=round(risk_dollars * E.NOON_BUY_RISK / atr, 2))
         calls.append(call)
 
+    # the daily cap on stop risk (approved 2026-12-13): the noon buys are cut first, then every trade of the day
+    floor = float(cfg.get("eval_floor", E.EVAL_FLOOR))
+    n_morning = sum(1 for c in calls if c.get("play") and c.get("stop_points"))
+    n_noon = sum(1 for c in calls if c.get("noon_buy"))
+    cap_dollars, m_share, n_share = E.day_cap(cfg["balance"], cfg["risk"], n_morning, n_noon, floor)
+    for c in calls:
+        if c.get("play") and c.get("stop_points"):
+            c["risk_share"] = round(m_share, 4)
+            c["risk_dollars"] = round(cfg["balance"] * cfg["risk"] * m_share, 0)
+            c["dollars_per_point"] = round(cfg["balance"] * cfg["risk"] * m_share / c["stop_points"], 2)
+        if c.get("noon_buy"):
+            nb = c["noon_buy"]
+            nb["risk_share"] = round(n_share, 4)
+            nb["risk_dollars"] = round(cfg["balance"] * cfg["risk"] * n_share, 0)
+            nb["dollars_per_point"] = round(cfg["balance"] * cfg["risk"] * n_share / nb["stop_points"], 2)
+    day_cap = dict(floor=floor, room_share=E.CAP_ROOM_SHARE, max_share=E.CAP_MAX, cap_dollars=round(cap_dollars, 0),
+                   morning_trades=n_morning, noon_buys=n_noon, morning_share=round(m_share, 4), noon_share=round(n_share, 4))
+
     # the call log: fill in the results of earlier calls, then record today's
     lpath = os.path.join(root, "log", "calls.csv")
     log = list(csv.DictReader(open(lpath, newline=""))) if os.path.exists(lpath) else []
@@ -334,12 +352,23 @@ def run(data, root=HERE, target=None, now=None):
                   first_call=min((r["date"] for r in log), default=None))
 
     out = dict(date=target.isoformat(), weekday=target.strftime("%A"), generated_utc=now.strftime("%Y-%m-%d %H:%M"), generated_new_york=E.to_ny(now).strftime("%Y-%m-%d %H:%M"),
-               balance=cfg["balance"], risk=cfg["risk"], tables_month=tabs["month"], calls=calls, problems=problems, record=record,
+               balance=cfg["balance"], risk=cfg["risk"], day_cap=day_cap, tables_month=tabs["month"], calls=calls, problems=problems, record=record,
                recent=[r for r in log if r["date"] != target.isoformat()][-15:])
     series = add_derived(out, root, cfg)
     json.dump(out, open(os.path.join(root, "today.json"), "w"), indent=1)
     write_pages(out, tabs, root, series)
     return out
+
+
+def cap_words(o):
+    """The sizing line for the daily cap, for the balance in the config."""
+    k = o.get("day_cap")
+    if not k:
+        return ""
+    return (f"**Daily cap:** a day's total stop risk is at most {k['room_share'] * 100:g}% of the room above ${k['floor']:,.0f} and at most "
+            f"{k['max_share'] * 100:g}% of the balance. At ${o['balance']:,.0f} that is ${k['cap_dollars']:,.0f} today: "
+            f"{k['morning_trades']} trade{'s' if k['morning_trades'] != 1 else ''} at {100 * k['morning_share']:.3g}% of full risk"
+            + (f" and {k['noon_buys']} noon buy{'s' if k['noon_buys'] != 1 else ''} at {100 * k['noon_share']:.3g}% of full risk each." if k["noon_buys"] else "."))
 
 
 def daily_series(root, names, units=False):
@@ -487,11 +516,11 @@ def md_block(o):
             lines += [f"Yesterday the fade {c['fade']} and the follow {c['follow']}.", ""]
         nb = c.get("noon_buy")
         if nb:
-            lines += [f"**12:00 New York, noon buy at half risk:** buy {c['label']} unless your trade in it is a sale that is still open. "
+            lines += [f"**12:00 New York, noon buy at {100 * nb['risk_share']:.3g}% of a full trade's risk, under the daily cap:** buy {c['label']} unless your trade in it is a sale that is still open. "
                       f"Stop {nb['stop_points']:,.1f} points from the fill. Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
     r = o["record"]
     lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. "
-              f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "",
+              f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "", cap_words(o), "",
               f"Tables in force: {o['tables_month']}. Updated {o['generated_new_york']} New York time.", "",
               (f"Record of the calls made by this page: {r['calls_scored']} scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"]
                else "Record of the calls made by this page: none scored yet.")]
@@ -1198,17 +1227,33 @@ TICKET_JS = """
     var p = el.dataset.nytime.split(':'), d = nyTime(Number(p[0]), Number(p[1]));
     if (d) { var local = pad(d.getHours()) + ':' + pad(d.getMinutes()); if (local !== el.dataset.nytime) el.textContent = local + ' on this device'; }
   });
+  // the daily cap on stop risk (approved 2026-12-13), the same arithmetic as engine.day_cap
+  function dayCap(b, rf, nm, nn) {
+    var C = data.cap || {floor: 45000, room: 0.9, max: 0.04, noon: 0.5};
+    if (!b || b <= 0 || !rf) return [0, 0, 0];
+    var cap = Math.max(0, Math.min(C.room * (b - C.floor), C.max * b)), unit = b * rf, m = nm * unit, n = nn * unit * C.noon;
+    if (m > cap) return [cap, cap / m, 0];
+    if (m + n > cap) return [cap, 1, n ? C.noon * (cap - m) / n : 0];
+    return [cap, 1, C.noon];
+  }
   function calc() {
     var b = num(bal), r = num(risk), keep = {bal: bal.value, risk: risk.value, pv: {}};
+    var nM = tickets.filter(function (t) { return t.dataset.play !== 'NB'; }).length, nN = tickets.length - nM;
+    var dc = dayCap(b, r ? r / 100 : 0, nM, nN), capLine = document.getElementById('cap-line');
+    if (capLine) capLine.textContent = (b && r) ? 'Daily cap today: $' + fmt(dc[0], 0) + ' of stop risk in all, ' + Math.round((data.cap ? data.cap.room : 0.9) * 100) + '% of the $' + fmt(Math.max(0, b - (data.cap ? data.cap.floor : 45000)), 0)
+      + ' room above $' + fmt(data.cap ? data.cap.floor : 45000, 0) + ' and at most ' + Math.round((data.cap ? data.cap.max : 0.04) * 100) + '% of the balance. '
+      + (nM ? nM + (nM === 1 ? ' trade at $' : ' trades at $') + fmt(b * r / 100 * dc[1], 0) + ' each' + (dc[1] < 1 ? ' (cut to fit the cap)' : '') : 'No trade before noon')
+      + (nN ? (dc[2] > 0 ? ', and ' + nN + (nN === 1 ? ' noon buy at $' : ' noon buys at $') + fmt(b * r / 100 * dc[2], 0) + ' each, ' + fmt(r * dc[2], 2) + '% of the balance.' : ', and no noon buy today: the cap leaves no room for it.') : '.')
+      + (b && dc[0] < 0.005 * b ? ' The cap is under 0.5% of the balance, and a position this small may be below the minimum size on your platform.' : '') : '';
     var sumEl = document.getElementById('acct-sum');
     if (sumEl) sumEl.textContent = (b && r) ? '$' + fmt(b, 0) + ' at ' + r + '% risk a trade' : 'fill in your account';
     Array.prototype.forEach.call(document.querySelectorAll('.nums'), function (nm) {
       var stp = parseFloat(nm.dataset.stop), sz = nm.querySelector('.n-size'), rk = nm.querySelector('.n-risk');
-      if (b && r && stp && sz && rk) { sz.textContent = '$' + fmt(b * r / 100 / stp, 2) + ' a point'; rk.textContent = '$' + fmt(b * r / 100, 0); }
+      if (b && r && stp && sz && rk) { sz.textContent = '$' + fmt(b * r / 100 * dc[1] / stp, 2) + ' a point'; rk.textContent = '$' + fmt(b * r / 100 * dc[1], 0); }
     });
     tickets.forEach(function (t) {
       var pvKey = t.dataset.pv || t.dataset.index, pvEl = document.getElementById('acct-pv-' + pvKey), pv = pvEl ? num(pvEl) : null, stop = parseFloat(t.dataset.stop);
-      var share = parseFloat(t.dataset.share) || 1;               // a noon buy risks half of the risk a trade
+      var share = t.dataset.play === 'NB' ? dc[2] : dc[1];        // the share of full risk under the daily cap
       if (pvEl) keep.pv[pvKey] = pvEl.value;
       var play = t.dataset.play, ref = parseFloat(t.dataset.ref), aEl = t.querySelector('.tk-a'), bEl = t.querySelector('.tk-b');
       var a = aEl ? num(aEl) : null, b2 = bEl ? num(bEl) : null, fill = num(t.querySelector('.tk-fill')), auto = '', est = null, from = '';
@@ -1501,7 +1546,7 @@ def write_page(o, path):
             f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.0f}'></label>"
             f"<label>Risk a trade, %<input id='acct-risk' inputmode='decimal' autocomplete='off' value='{o['risk'] * 100:g}'></label>{pv}</div>"
             "<p class='note'>The order tickets below use these numbers at once. On a device with the ledger key they are linked to your ledger: the balance is your ledger balance, and a change here is saved to the ledger and used on every device that has the key. Typing the balance from your platform sets the ledger to it, as an adjustment; the starting balance stays as it is. Without the key the balance is kept on this device only, because dollar amounts are not published. \"$ a point for 1 lot\" is in the contract details of each index on your platform. "
-            "Size is rounded down, so the risk stays inside your number.</p><p class='note acct-link' id='acct-link' role='status'></p></section>")
+            "Size is rounded down, so the risk stays inside your number.</p><p class='note cap-line' id='cap-line' role='status'></p><p class='note acct-link' id='acct-link' role='status'></p></section>")
     rows_s = ""
     for c in in_order(o["calls"]):
         if c.get("play"):
@@ -1521,15 +1566,15 @@ def write_page(o, path):
                     f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>, unless your trade in {e(c['label'])} is a sale that is still open. Market order.</p>"
                     f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
                     f"<div class='tk-row tk-row-fill'><label for='fill-{ix}-NB'>Your fill price</label><input id='fill-{ix}-NB' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
-                    f"<div class='tk-out'><div><span>Size, at half risk</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
+                    f"<div class='tk-out'><div><span>Size, under the daily cap</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
                     f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
         noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>12:00</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p>"
-                "<h2>All three indexes</h2><p class='play'>Noon buy at half risk</p>"
+                "<h2>All three indexes</h2><p class='play'>Noon buy, under the daily cap</p>"
                 "<p class='do'>At 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
                 "If your trade there is a buy, this is a second buy. If you were stopped out, or the stretch has not come yet, buy. "
                 "Close at 16:00 with the rest.</p>"
                 + "".join(nb_ticket(c) for c in noon_calls) +
-                "<p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades. In the tests the buy at noon paid where the table's "
+                "<p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades, cut further when the day's stop risk would go over the daily cap: at most 90% of the room above $45,000 and at most 4% of the balance. The ticket's size already includes the cut. In the tests the buy at noon paid where the table's "
                 "trade was a buy or had no position, and lost against an open sale, so it is left out there. "
                 "Tick its 12:00 row in \"Today in order\" to record it in your ledger. If you did not take it, choose \"I did not take this trade\".</p></section>")
     sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + rows_s + noon_row
@@ -1575,7 +1620,7 @@ def write_page(o, path):
         if c.get("noon_buy"):
             steps[f"{c['index']}:NB"] = f"12:00 {c['label']}, {E.PLAY_NAME[E.NOON_BUY]}"
     steps["close"] = "16:00, close every open trade"
-    page_data = dict(day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
+    page_data = dict(cap=dict(floor=(o.get('day_cap') or {}).get('floor', E.EVAL_FLOOR), room=E.CAP_ROOM_SHARE, max=E.CAP_MAX, noon=E.NOON_BUY_RISK), day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))
     scripts += ("<script id='wh-data' type='application/json'>" + json.dumps(page_data).replace("</", "<\\/") + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS
                 + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>")
@@ -1624,7 +1669,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {noon}
 {tabchg}
 <section class="rules"><h3>Every day</h3>
-<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. One play in each index at most, and on days 1 to 15 a noon buy at half risk beside it. A play with no signal has no trade.</p></section>
+<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. One play in each index at most, and on days 1 to 15 a noon buy at half risk beside it. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
 <details class="fold log" id="record" open><summary>The page's own record <span>{e(rec_short)}</span></summary>
 <p>{e(rec)} These are the calls this page published before their session.</p>{fchart}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>

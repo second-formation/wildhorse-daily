@@ -250,7 +250,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <div class="chart bars">@@RSVG@@</div>
 <p class="bar-tip" id="r1-tip" aria-live="polite">The number at the right is the share that passed. Tap a bar for its counts.</p>
 <div class="scroll"><table class="wide"><thead><tr><th>Risk a trade</th><th>Passed</th><th>Failed</th><th>Of those, failed on the daily limit</th><th>Median time to pass</th><th>Passed, worst case inside the day</th></tr></thead><tbody>@@RTABLE@@</tbody></table></div>
-<p class="note">A day has three trades at most, and on days 1 to 15 up to three noon buys at half risk beside them. So the worst day is 4.5 stops' worth. At 1% a trade that is a 4.5% loss, which is inside the 5% daily limit. At 1.5% a trade it is 6.75%, which is past it.</p>
+<p class="note">A day has three trades at most, and on days 1 to 15 up to three noon buys at half risk beside them. So the worst day is 4.5 stops' worth. At 1% a trade that is a 4.5% loss, which is inside the 5% daily limit. At 1.5% a trade it is 6.75%, which is past it. Since 13 December 2026 the plan also has a daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance, so a day with every stop hit stays above the floor and inside the daily limit.</p>
 </section>
 
 <section><h2>Three starts at 1% risk</h2>

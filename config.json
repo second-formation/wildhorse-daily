@@ -1,6 +1,7 @@
 {
  "balance": 100000,
  "risk": 0.01,
+ "eval_floor": 45000,
  "indexes": {
   "US500": {
    "label": "S&P 500",

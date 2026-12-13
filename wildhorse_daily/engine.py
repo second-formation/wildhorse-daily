@@ -60,6 +60,28 @@ def noon_buy_window(d):
     return d.day <= 15 and not sale_window(d) and not sits_out(d)
 
 
+EVAL_FLOOR = 45000.0            # the evaluation's overall loss floor in dollars (TX3 Pro, $50,000 account, 10%)
+CAP_ROOM_SHARE = 0.9            # the daily cap: a day's total stop risk is at most this share of the room above the floor
+CAP_MAX = 0.04                  # and at most this share of the balance. Approved by the user on 2026-12-13 at 10:10
+
+
+def day_cap(balance, risk, morning, noon, floor=EVAL_FLOOR):
+    """The daily cap on stop risk. balance in dollars, risk the plan's risk a trade as a share, morning the number of the day's
+    trades before noon (each at full risk), noon the number of noon buys (each at NOON_BUY_RISK). Returns (cap in dollars,
+    the share of full risk for each morning trade, the share of full risk for each noon buy). The noon buys are cut first;
+    if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy."""
+    if not balance or balance <= 0 or not risk:
+        return 0.0, 0.0, 0.0
+    cap = max(0.0, min(CAP_ROOM_SHARE * (balance - floor), CAP_MAX * balance))
+    unit = balance * risk
+    m, n = morning * unit, noon * unit * NOON_BUY_RISK
+    if m > cap:
+        return cap, cap / m, 0.0
+    if m + n > cap:
+        return cap, 1.0, NOON_BUY_RISK * (cap - m) / n if n else 0.0
+    return cap, 1.0, NOON_BUY_RISK
+
+
 BOND_LENGTH = 8.0               # a bond's price move in percent for a move of 1 point in the 10 year yield, the other way
 BIG_GAP = 3.0                   # the month end trade needs stocks and bonds this many points apart over the month so far
 

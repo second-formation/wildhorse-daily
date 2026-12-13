@@ -601,7 +601,10 @@ class NoonBuy(unittest.TestCase):
         self.assertIn("unless your Wild Horse trade in that index today is a sale that is still open", page)
         self.assertIn("b * r * share / 100", page)                       # the ticket sizes a noon buy at its share of the risk
         self.assertIn("rows[i].play === 'NB') === p.nb", page)           # the ledger tells the noon buy from the index's other trade
-        self.assertIn("12:00 New York, noon buy at half risk", R.md_block(o))
+        self.assertIn("12:00 New York, noon buy at 50% of a full trade's risk, under the daily cap", R.md_block(o))
+        self.assertIn("id='cap-line'", page)                           # the sizing line of the daily cap
+        self.assertIn("function dayCap(b, rf, nm, nn)", page)            # the tickets are sized under the cap on the device
+        self.assertIn("var share = t.dataset.play === 'NB' ? dc[2] : dc[1];", page)
 
     def test_the_ledger_scores_a_noon_buy_and_compares_it_with_its_call(self):
         from wildhorse_daily import ledger, ledger_page
@@ -623,3 +626,39 @@ class NoonBuy(unittest.TestCase):
         self.assertAlmostEqual(v["diff"], 0.0, places=2)
         v = ledger_page.compare([first], calls, {"TEST": ix})
         self.assertEqual((v["taken"], v["missed"]), (1, 1))                                  # a noon buy that was called and not taken
+
+
+class TestDailyCap(unittest.TestCase):
+    """The daily cap on stop risk, approved 2026-12-13: at most 90% of the room above $45,000 and at most 4% of the balance."""
+    def test_today(self):
+        cap, m, n = E.day_cap(46823.80, 0.01, 3, 3)
+        self.assertAlmostEqual(cap, 0.9 * 1823.80)
+        self.assertEqual(m, 1.0)
+        self.assertAlmostEqual(3 * 468.238 + 3 * 468.238 * n, cap)        # the day's stop risk is the cap exactly
+        self.assertAlmostEqual(468.238 * n, (cap - 3 * 468.238) / 3)
+
+    def test_the_four_percent_limit(self):
+        cap, m, n = E.day_cap(50000, 0.01, 3, 3)
+        self.assertAlmostEqual(cap, 2000.0)
+        self.assertAlmostEqual(n, 500 / 3 / 500)
+
+    def test_room_enough(self):
+        self.assertEqual(E.day_cap(60000, 0.01, 1, 3), (2400.0, 1.0, 0.5))
+
+    def test_morning_over_the_cap(self):
+        cap, m, n = E.day_cap(45600, 0.01, 3, 3)
+        self.assertAlmostEqual(cap, 540.0)
+        self.assertAlmostEqual(m * 3 * 456, 540.0)
+        self.assertEqual(n, 0.0)
+
+    def test_at_or_below_the_floor(self):
+        self.assertEqual(E.day_cap(45000, 0.01, 3, 3), (0.0, 0.0, 0.0))
+        self.assertEqual(E.day_cap(44000, 0.01, 1, 0), (0.0, 0.0, 0.0))
+
+    def test_matches_the_tested_sizing(self):
+        # the same arithmetic as the sizing test's row S6 (wildhorse_eval_sizing.py), on a full day
+        for bal in (45300, 46000, 46823.8, 48000, 52000):
+            cap, m, n = E.day_cap(bal, 0.01, 3, 3)
+            C = min(0.04, 0.9 * (bal - 45000) / bal); ms = 0.03; nb = 0.015
+            fm, fn = (C / ms, 0.0) if ms > C else (1.0, (C - ms) / nb) if ms + nb > C else (1.0, 1.0)
+            self.assertAlmostEqual(m, fm); self.assertAlmostEqual(n, 0.5 * fn)
