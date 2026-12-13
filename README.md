@@ -37,11 +37,11 @@ Yesterday the fade gained 0.48R and the follow lost 0.14R.
 
 ### Every day
 
-Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill. Size is for $46,824 at 1% risk a trade.
+Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. Size is for $46,824 at 1% risk a trade.
 
 **Daily cap:** a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. At $46,824 that is $1,641 today: 3 trades at 100% of full risk and 3 noon buys at 16.9% of full risk each.
 
-Tables in force: 2026-12. Updated 2026-12-13 10:24 New York time.
+Tables in force: 2026-12. Updated 2026-12-13 11:16 New York time.
 
 Record of the calls made by this page: 3 scored, a loss of 0.28R in total, 1 with a gain.
 <!-- TODAY:END -->

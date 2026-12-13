@@ -27,7 +27,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .hair { stroke: var(--soft); stroke-width: 1; }
 #tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
-.note { color: var(--soft); font-size: .85rem; } footer { margin-top: 18px; color: var(--soft); font-size: .82rem; }
+.note { color: var(--soft); font-size: .85rem; } .intro { margin-bottom: 12px; } footer { margin-top: 18px; color: var(--soft); font-size: .82rem; }
 @media (min-width: 760px) { .plays th { white-space: nowrap; } }
 @page { size: letter; margin: 9mm; }
 @media print { html { font-size: 9.6px; } body { line-height: 1.34; background: #fff; } main { padding: 0; max-width: none; } a { color: inherit; }
@@ -41,6 +41,18 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <p>A same day rule for the S&amp;P 500, the Nasdaq 100 and the Dow 30. <a href="./">Today's plays are on the daily page.</a></p>
 <nav class="nav" aria-label="More pages"><a href="./">Today's plays</a><a href="guide.html">How to use the daily page</a><a href="eval.html">Prop firm test</a><a href="https://claude.ai/artifact/WdCEpzbXbECf4QncVdkD1T" target="_blank" rel="noopener">Ask a question</a></nav></header>
 
+<section class="wide intro"><h2>Why the plan works</h2>
+<p>Wild Horse trades the days on which large investors must buy or sell on a calendar, whatever the price. Each part of the plan sits on one of those flows, and the plan stays out where the tests found no flow.</p>
+<ol>
+<li><b>Days 1 to 15: new money.</b> Pay cheques, pension and retirement contributions and fund inflows arrive around the turn of the month and are put into stocks over the first half of it. That steady buying is why the plan's opening plays earn most of their gain from buys on these days, and why a second buy at noon adds to it. The noon buy is skipped against an open sale, where it lost in the tests.</li>
+<li><b>The 16th to the third Friday: options expiry.</b> Monthly index options expire on the third Friday. In the days before it, the positions and hedges tied to those options are closed out, and that selling shows in the afternoon. The plan sells all three indexes at noon on these days. It is the plan's strongest part.</li>
+<li><b>After the third Friday: no scheduled flow.</b> Between expiry and the month end there is no calendar flow. More than two hundred rules were tested on these days, reading the morning, volume, bonds, currencies, the VIX and the month's trend; none held up. The plan does not trade them.</li>
+<li><b>The last three sessions: rebalancing.</b> Pension and balanced funds keep fixed shares of stocks and bonds. When stocks have run ahead of bonds over the month they must sell stocks at the month end, and buy them when bonds have run ahead. The plan trades with them when the gap is 3 points or more. Most of the signal comes from the bond side.</li>
+<li><b>Risk is fixed before the trade.</b> Every trade has a stop set from the day's normal range and risks a fixed share of the balance. The daily cap keeps a day's total stop risk inside the room above the evaluation's floor, so one bad day cannot end the account.</li>
+</ol>
+<p class="note">These reasons are the readings that fit the tests. The tests show that the parts made money over 2018 to 2025 and in 2026; they do not prove the reasons.</p>
+</section>
+
 <div class="cols">
 <section><h2>The strategy</h2>
 <ol>
@@ -52,7 +64,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <li><b>From the 16th to the third Friday, sell at noon.</b> On sessions from the 16th of the month up to the third Friday the table is set aside and all three indexes are sold at 12:00. That is 0 to 5 sessions a month.</li>
 <li><b>After the third Friday, no trade.</b> From the session after the third Friday to the end of the month the plan does not trade, with one exception, the month end trade. In the tests the table's plays showed no edge on those days. The table's play is traded on days 1 to 15.</li>
 <li><b>On the last three sessions of the month, the month end trade.</b> The plan measures stocks against bonds over the month so far: the S&amp;P 500's move less the move of a 10 year bond, read from the 10 year Treasury yield. Funds that hold both in fixed shares sell the one that has led. When the two are 3 points or more apart the plan trades with those funds: it sells all three indexes at 09:30 when stocks have led and buys them when bonds have led. Under 3 points there is no trade. That is about 19 sessions a year.</li>
-<li><b>Trade it with a fixed risk.</b> The stop is 1 day ATR from the fill (the 14 day ATR of daily bars through the day before). Each trade risks 1% of the balance.</li>
+<li><b>Trade it with a fixed risk.</b> The stop is 1 day ATR from the fill (the 14 day ATR of daily bars through the day before), and 0.75 day ATR for the month end trade (from 13 December 2026: it made 45.03R against 30.48R over 2018 to 2025, t 1.85 against 1.62). Each trade risks 1% of the balance.</li>
 </ol>
 <h3>The plays</h3>
 <table class="plays"><tbody><tr><th scope='row'>Buy the open</th><td>At 09:30, buy.</td></tr><tr><th scope='row'>Sell the open</th><td>At 09:30, sell.</td></tr><tr><th scope='row'>Follow the first half hour</th><td>At 10:00, buy if price is above the 09:30 price. Sell if it is below.</td></tr><tr><th scope='row'>Fade the first half hour</th><td>At 10:00, sell if price is above the 09:30 price. Buy if it is below.</td></tr><tr><th scope='row'>Follow the gap</th><td>At 09:30, buy if price is above yesterday&#x27;s 16:00 close. Sell if it is below.</td></tr><tr><th scope='row'>Fade the gap</th><td>At 09:30, sell if price is above yesterday&#x27;s 16:00 close. Buy if it is below.</td></tr><tr><th scope='row'>Fade the first stretch</th><td>From 09:45 to 15:00, at the first 15 minute close more than 2 ATR(14) from the average of the last 20 closes, trade back toward the average. No stretch means no trade.</td></tr><tr><th scope='row'>Sell at noon</th><td>At 12:00, sell. Only on sessions from the 16th of the month to the third Friday.</td></tr></tbody></table>
@@ -72,7 +84,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <p class="note">10 of the 12 years gained and 2 lost. Each year starts at $100,000. 2015 starts in February with the noon sale and the month end trade, and its tables trade from May, when they had enough days. 2026 runs to 10 December. Drawdown is the largest fall inside that year. The tables of 2015 to 2017 were fitted on less than three years of days.</p>
 <p class="note">The noon sale joined the plan on 12 December 2026, and the days after the third Friday left it the same day. The month end trade and the noon buy joined that evening. Every result on this page is a backtest of the plan as it stands now. Results in R are in units of the risk on a full trade, so a noon buy counts half.</p>
 <p class="note">The noon buy made 83.94R on 1,735 trades over 2018 to 2025 at full risk, with a gain in each stretch of years. Those are the years it was chosen on, as the best of five forms. On 2026, its one unseen year, it made 2.59R on 221 trades. At full risk it had seven days in eight years that lost 5R or more, so it was added at half risk at the trader's word. At half risk the worst day is a loss of 4.5R.</p>
-<p class="note">The month end trade is the least supported part of the plan. On 2018 to 2025 it made 30.48R on 462 trades with a gain in each stretch of years, but its t of 1.62 is under the 2.0 the other parts met. On 2026 it made 5.15R on 48 trades. It was added at the trader's word with that known.</p>
+<p class="note">The month end trade is the least supported part of the plan. On 2018 to 2025 it made 30.48R on 462 trades with a gain in each stretch of years, but its t of 1.62 is under the 2.0 the other parts met. On 2026 it made 5.15R on 48 trades. It was added at the trader's word with that known. On 13 December 2026 its stop became 0.75 day ATR, also at the trader's word: on the same trades it made 45.03R, t 1.85, over 2018 to 2025 and 7.02R on 2026 (not a clean holdout). Most of that gain is the larger position a tighter stop gives at the same risk.</p>
 <p class="note">The only cost in the test is the spread: 0.4 points on the S&amp;P 500 and the price file's spread on the other two. Commission and slippage are left out. The average trade is small, so a small extra cost takes a large share of it.</p>
 </section>
 </div>
@@ -92,7 +104,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <p class="note">Read a row by what the fade and the follow did yesterday in that index. The cell is today's play there.</p></div></div>
 </section>
 
-<footer>Updated 2026-12-13 10:24 New York time. This page describes a rule and its test. It places no trades. It is not investment advice. Whether to trade it is your decision.</footer>
+<footer>Updated 2026-12-13 11:16 New York time. This page describes a rule and its test. It places no trades. It is not investment advice. Whether to trade it is your decision.</footer>
 </main>
 <script>
 (function () {
