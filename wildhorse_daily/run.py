@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone, date
 
 from . import engine as E
 from . import clock12
+from . import job_button
 from . import strategy_page
 from . import charts
 from . import guide_page
@@ -1796,10 +1797,11 @@ header h1 {{ font-size: 1.7rem; margin: 0 0 4px; letter-spacing: .01em; }} heade
 .rules, .log {{ margin-top:26px; }} h3 {{ font-size:1rem; margin:0 0 8px; }}
 table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }}
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
-{charts.CSS}{TICKET_CSS}{DAY_CSS}</style></head><body><main>
+{charts.CSS}{TICKET_CSS}{DAY_CSS}{job_button.JOB_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}.</p></header>
 <section class='daybar' id='daybar' aria-live='polite' hidden></section>
+{job_button.JOB_HTML}
 {warn}
 {sched}
 {acct}
@@ -1822,7 +1824,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>
 {curve}
 <footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
-</main>{scripts}<script>/*CLOCK12*/</script></body></html>
+</main>{scripts}<script>{job_button.JOB_JS}</script><script>/*CLOCK12*/</script></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(clock12.html(page).replace("<script>/*CLOCK12*/</script>", "<script>" + clock12.JS + "</script>"))

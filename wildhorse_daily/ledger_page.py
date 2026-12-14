@@ -13,6 +13,7 @@ import json
 import os
 from datetime import date, timedelta
 
+from . import job_button
 from . import charts
 from . import engine as E
 
@@ -631,8 +632,9 @@ button {{ font:inherit; padding:9px 14px; border-radius:10px; border:1px solid v
 .ed-del {{ margin-top:10px; color:var(--bad); }} #ed-key button {{ margin-top:8px; }}
 .stale {{ border-left:4px solid var(--accent); font-weight:600; }}
 footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
-{charts.CSS}</style></head><body><main>
+{charts.CSS}{job_button.JOB_CSS}</style></head><body><main>
 <header><h1>My Wild Horse ledger</h1><p>Updated {e(s['updated_new_york'])} New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+{job_button.JOB_HTML}
 <p class="note" id="lg-mode" role="status">Percent of the starting balance and R are shown. Dollars show on a device that has your ledger key.</p>
 <div id="lg-main">
 {sections(s, False, labels)}
@@ -650,7 +652,7 @@ footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
 <p class="note" id="ed-status" role="status"></p></details>
 <footer><p>Trades come from the steps ticked on the daily page. Each is scored from your fill price on Dukascopy 15 minute prices: stopped when the price reached the stop, otherwise closed at 16:00. Your broker's prices can differ by a few points and commissions are not included, so your broker statement is the final record.</p>
 <p>The progress section uses a {t['pct'] * 100:.0f}% target, a {o['pct'] * 100:.0f}% overall loss limit and a {dl['pct'] * 100:.0f}% daily loss limit, all measured from the starting balance. This page is published with percent and R only. Dollar amounts stay in the private ledger.</p></footer>
-</main><script>{charts.JS}</script><script>{VIEW_JS}</script><script>{EDIT_JS}</script></body></html>
+</main><script>{charts.JS}</script><script>{VIEW_JS}</script><script>{EDIT_JS}</script><script>{job_button.JOB_JS}</script></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(page)
