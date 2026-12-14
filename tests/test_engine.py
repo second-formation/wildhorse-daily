@@ -371,7 +371,7 @@ class NoonSale(unittest.TestCase):
         self.assertEqual(page.count("data-side='sell' data-time='11:30'"), 3)
         self.assertIn("Between 11:30 and 12:00 New York, sell.", page)
         self.assertIn("the plan sells all three indexes at noon", page)
-        self.assertIn("Enter at 12:00 New York", page)
+        self.assertIn("Enter between 11:30 and 12:00 New York", page)
 
     def test_no_trade_after_the_third_friday(self):
         import json, os, tempfile
