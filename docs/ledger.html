@@ -34,8 +34,15 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 .c-dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; } .c-hair { stroke: var(--soft); stroke-width: 1; }
 .c-ref { stroke: var(--soft); stroke-width: 1.2; stroke-dasharray: 5 4; } .c-reft { fill: var(--soft); font-size: 11px; }
 .c-tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--ink); color: var(--bg); font-size: .78rem; padding: 3px 7px; border-radius: 6px; white-space: nowrap; visibility: hidden; }
+
+.jobbar { margin-top:14px; border-radius:14px; padding:10px 16px; background:var(--card); border:1px solid var(--line); }
+.jobbar .jb-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.jobbar button { min-height:44px; background:var(--accent); color:var(--bg); border:0; font-weight:700; border-radius:12px; padding:8px 16px; }
+.jobbar button[disabled] { opacity:.5; }
+.jobbar .jb-out { margin:8px 0 0; color:var(--soft); font-size:.9rem; }
 </style></head><body><main>
-<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-14 17:05 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-14 17:10 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
+<section class='jobbar' id='jobbar' aria-live='polite' hidden></section>
 <p class="note" id="lg-mode" role="status">Percent of the starting balance and R are shown. Dollars show on a device that has your ledger key.</p>
 <div id="lg-main">
 <div class='tiles'><div><span>Profit</span><b class='neg'>−6.15%</b><small>of the starting balance, −6.35% of it before the ledger</small></div><div><span>From the trades</span><b>−0.72R</b><small>in R</small></div><div><span>Trades</span><b>6</b><small>2 won, 33%</small></div><div><span>Average trade</span><b>−0.12R</b><small>in R</small></div></div>
@@ -306,5 +313,39 @@ function whChart(uid, pts) {
     }
   }).catch(function () {}); });
   window.addEventListener('beforeunload', function (ev) { if (dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+})();
+</script><script>
+(function () {
+  var box = document.getElementById('jobbar'); if (!box) return;
+  var key = ''; try { key = localStorage.getItem('wildhorse-ledger-key') || ''; } catch (err) {}
+  if (!key) return;
+  var SITE = 'second-formation/wildhorse-daily', reloadMs = 150000;
+  var row = document.createElement('div'); row.className = 'jb-row';
+  var out = document.createElement('p'); out.className = 'jb-out'; out.setAttribute('role', 'status');
+  function mk(label, done) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.addEventListener('click', function () { start(done); });
+    row.appendChild(b); return b;
+  }
+  var buttons = [mk('Score my trades', 'Scoring has started. Your results show in about two minutes; this page reloads itself then.'),
+                 mk("Build today's trades", "The build has started. The new page shows in about two minutes; this page reloads itself then.")];
+  function start(done) {
+    buttons.forEach(function (b) { b.disabled = true; });
+    out.textContent = 'Starting the job.';
+    fetch('https://api.github.com/repos/' + SITE + '/actions/workflows/daily.yml/dispatches', {method: 'POST',
+      headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
+      .then(function (r) {
+        if (r.status === 204) {
+          out.textContent = done;
+          setTimeout(function () { location.replace(location.pathname + '?t=' + Date.now()); }, reloadMs);
+          return;
+        }
+        buttons.forEach(function (b) { b.disabled = false; });
+        out.textContent = (r.status === 403 || r.status === 404 ? 'The ledger key cannot start the job. It needs Actions read and write on wildhorse-daily.' : 'GitHub answered with error ' + r.status + '.') + ' You can start "Wild Horse daily" on GitHub instead.';
+      }).catch(function () { buttons.forEach(function (b) { b.disabled = false; }); out.textContent = 'Could not reach GitHub. Check the connection and try again.'; });
+  }
+  box.appendChild(row); box.appendChild(out);
+  out.textContent = 'Both buttons run the same job: it scores the trades in your ledger and builds the page.';
+  box.hidden = false;
 })();
 </script></body></html>
