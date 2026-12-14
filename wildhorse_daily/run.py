@@ -126,7 +126,7 @@ def instruction(play, last16):
     if play == "P4":
         return "At 10:00, trade against the move from 09:30 to 10:00. Sell if the 10:00 price is above the 09:30 price. Buy if it is below."
     if play == E.SALE:
-        return "At 12:00, sell."
+        return "Between 11:30 and 12:00 New York, sell."
     if play == "OUT":
         return "No trade. The plan does not trade after the third Friday of the month."
     ref = f"{last16:,.1f}" if last16 is not None else "yesterday's 16:00 close"
@@ -555,7 +555,7 @@ def md_block(o):
             lines += [f"Yesterday the fade {c['fade']} and the follow {c['follow']}.", ""]
         nb = c.get("noon_buy")
         if nb:
-            lines += [f"**12:00 New York, noon buy at {100 * nb['risk_share']:.3g}% of a full trade's risk, under the daily cap:** buy {c['label']} unless your trade in it is a sale that is still open. "
+            lines += [f"**Between 11:30 and 12:00 New York, noon buy at {100 * nb['risk_share']:.3g}% of a full trade's risk, under the daily cap:** buy {c['label']} unless your trade in it is a sale that is still open. "
                       f"Stop {nb['stop_points']:,.1f} points from the fill. **{stop_how(nb['stop_points'], E.NOON_BUY)}** Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
     r = o["record"]
     lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. "
@@ -579,7 +579,7 @@ def write_readme_block(o, path):
         open(path, "w").write(text)
 
 
-WHEN = {"P1": "09:30", "P2": "09:30", "P5": "09:30", "P6": "09:30", "P7": "09:45", "P3": "10:00", "P4": "10:00", E.SALE: "12:00"}
+WHEN = {"P1": "09:30", "P2": "09:30", "P5": "09:30", "P6": "09:30", "P7": "09:45", "P3": "10:00", "P4": "10:00", E.SALE: "11:30"}
 
 
 def in_order(calls):
@@ -588,7 +588,7 @@ def in_order(calls):
 
 
 def when_words(play):
-    return "09:45 to 15:00" if play == "P7" else WHEN.get(play, "")
+    return "09:45 to 15:00" if play == "P7" else "11:30 to 12:00" if play == E.SALE else WHEN.get(play, "")
 
 
 TICKET_CSS = """
@@ -1406,7 +1406,7 @@ TICKET_JS = """
     if (t._skip) return t.dataset.label + ', ' + data.day + ': no noon buy. The sale is still open.';
     if (t._bad) return t.dataset.label + ', ' + data.day + ': check the prices typed in the ticket before trading.';
     if (t._lots !== null && t._lots <= 0) return t.dataset.label + ', ' + data.day + ': no trade. The daily cap leaves no room.';
-    var stop = parseFloat(t.dataset.stop), when = t.dataset.time ? 'at ' + t.dataset.time + ' New York' : 'at the first stretch, 09:45 to 15:00 New York';
+    var stop = parseFloat(t.dataset.stop), when = t.dataset.win ? t.dataset.win : t.dataset.time ? 'at ' + t.dataset.time + ' New York' : 'at the first stretch, 09:45 to 15:00 New York';
     var s = t.dataset.label + ', ' + data.day + ': ' + (t._side ? t._side.toUpperCase() : 'side by the rule') + ' ' + (t._lots !== null ? fmt(t._lots, 2) + ' lots ' : '') + when + ', market order. ';
     var how = !t._side ? 'if you buy, your Buy price minus ' + fmt(stop, 1) + '; if you sell, your Sell price plus ' + fmt(stop, 1) : t._side === 'buy' ? 'your Buy price minus ' + fmt(stop, 1) : 'your Sell price plus ' + fmt(stop, 1);
     s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + (t._stopNote || '') + ' (' + how + '). ' : 'Stop loss price: ' + how + '. ';
@@ -1613,8 +1613,8 @@ def write_page(o, path):
         ticket = ""
         if has and c.get("stop_points"):
             side = {"P1": "buy", "P2": "sell", E.SALE: "sell"}.get(c["play"], "")
-            when = {"P1": "09:30", "P2": "09:30", "P3": "10:00", "P4": "10:00", "P5": "09:30", "P6": "09:30", E.SALE: "12:00"}.get(c["play"], "")
-            tm = f"at {when} New York" if when else "at the first stretch, between 09:45 and 15:00 New York"
+            when = {"P1": "09:30", "P2": "09:30", "P3": "10:00", "P4": "10:00", "P5": "09:30", "P6": "09:30", E.SALE: "11:30"}.get(c["play"], "")
+            tm = ("between 11:30 and 12:00 New York" if c["play"] == E.SALE else f"at {when} New York") if when else "at the first stretch, between 09:45 and 15:00 New York"
             ix = e(c["index"])
             ref = c.get("yesterday_close")
             if c["play"] in ("P3", "P4"):
@@ -1695,25 +1695,25 @@ def write_page(o, path):
     quiet = [c["label"] for c in o["calls"] if not c.get("play")]
     noon_calls = [c for c in o["calls"] if c.get("noon_buy")]
     noon_row = "".join(
-        f"<li data-step='{e(c['index'])}:NB'><input type='checkbox' class='done' aria-label='Mark 12:00 {e(c['label'])} noon buy done'>"
-        f"<a href='#noon-buy'><b>12:00</b><span>{e(c['label'])}</span><em>{e(E.PLAY_NAME[E.NOON_BUY])}</em><strong class='ord' data-ord='{e(c['index'])}:NB'></strong></a></li>" for c in noon_calls)
+        f"<li data-step='{e(c['index'])}:NB'><input type='checkbox' class='done' aria-label='Mark 11:30 to 12:00 {e(c['label'])} noon buy done'>"
+        f"<a href='#noon-buy'><b>11:30 to 12:00</b><span>{e(c['label'])}</span><em>{e(E.PLAY_NAME[E.NOON_BUY])}</em><strong class='ord' data-ord='{e(c['index'])}:NB'></strong></a></li>" for c in noon_calls)
     noon = ""
     if noon_calls:
         def nb_ticket(c):
             ix, nb = e(c["index"]), c["noon_buy"]
             ref = c.get("yesterday_close")
-            return (f"<div class='ticket' data-index='{ix}:NB' data-pv='{ix}' data-label='{e(c['label'])}' data-stop='{nb['stop_points']}' data-side='buy' data-time='12:00' "
+            return (f"<div class='ticket' data-index='{ix}:NB' data-pv='{ix}' data-label='{e(c['label'])}' data-stop='{nb['stop_points']}' data-side='buy' data-time='11:30' data-win='between 11:30 and 12:00 New York' "
                     f"data-play='{E.NOON_BUY}' data-ref='{ref if ref is not None else ''}' data-share='{nb['risk_share']:g}'>"
                     f"<h3>{e(c['label'])}: order ticket</h3><p class='tk-sum' aria-live='polite'></p>"
                     f"<div class='tk-q' hidden><p class='tk-qtext'></p><div class='seg'><button type='button' data-ans='open'>Yes, still open</button><button type='button' data-ans='closed'>No</button></div></div>"
-                    f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p>"
+                    f"<p class='tk-when'>Enter between 11:30 and 12:00 New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p>"
                     f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
                     f"<div class='tk-row tk-row-fill'><label for='fill-{ix}-NB'>{e(c['label'])} fill price</label><input id='fill-{ix}-NB' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
                     f"<div class='tk-out'><div><span>Size, under the daily cap</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
                     f"<button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div>")
-        noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>12:00</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p>"
+        noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>11:30 to 12:00</b><span>New York</span><span class='when-local' data-nytime='11:30'></span></p>"
                 "<h2>All three indexes</h2><p class='play'>Noon buy</p>"
-                "<p class='do'>At 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
+                "<p class='do'>Between 11:30 and 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
                 "Where your morning trade is a sale, the ticket asks whether it is still open. Close at 16:00 with the rest.</p>"
                 + "".join(nb_ticket(c) for c in noon_calls) +
                 "<details class='why-fold'><summary>Why this buy</summary><p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades, or less under the daily cap; the ticket's size already includes it. In the tests the buy at noon paid where the table's "
@@ -1763,7 +1763,7 @@ def write_page(o, path):
     steps = {c["index"]: f"{when_words(c['play'])} {c['label']}, {c['play_name']}" for c in o["calls"] if c.get("play")}
     for c in o["calls"]:
         if c.get("noon_buy"):
-            steps[f"{c['index']}:NB"] = f"12:00 {c['label']}, {E.PLAY_NAME[E.NOON_BUY]}"
+            steps[f"{c['index']}:NB"] = f"11:30 to 12:00 {c['label']}, {E.PLAY_NAME[E.NOON_BUY]}"
     steps["close"] = "16:00, close every open trade"
     page_data = dict(cap=dict(floor=(o.get('day_cap') or {}).get('floor', E.EVAL_FLOOR), room=E.CAP_ROOM_SHARE, max=E.CAP_MAX, noon=E.NOON_BUY_RISK), day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))

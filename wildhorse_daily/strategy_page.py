@@ -22,7 +22,7 @@ PLAY_DOES = [
     ("P6", "At 09:30, sell if price is above yesterday's 16:00 close. Buy if it is below."),
     ("P7", "From 09:45 to 15:00, at the first 15 minute close more than 2 ATR(14) from the average of the last 20 closes, "
            "trade back toward the average. No stretch means no trade."),
-    (E.SALE, "At 12:00, sell. Only on sessions from the 16th of the month to the third Friday."),
+    (E.SALE, "Between 11:30 and 12:00, sell. Only on sessions from the 16th of the month to the third Friday."),
 ]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -190,12 +190,12 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <div class="cols">
 <section><h2>The strategy</h2>
 <ol>
-<li><b>Three indexes, one play a day in each at most.</b> Trades are opened in the New York morning, or at 12:00, and closed at 16:00 New York. Nothing is held overnight. On days 1 to 15 a noon buy at half risk is added beside the play.</li>
+<li><b>Three indexes, one play a day in each at most.</b> Trades are opened in the New York morning, or between 11:30 and 12:00, and closed at 16:00 New York. Nothing is held overnight. On days 1 to 15 a noon buy at half risk is added beside the play.</li>
 <li><b>Read yesterday.</b> In each index two plays are scored every day, whether or not they were traded: the fade (fade the first stretch) and the follow (follow the first half hour). The fade gained, lost or did not trade. The follow gained or did not. That gives six states.</li>
 <li><b>Look up today's play.</b> Each index has its own table from yesterday's state to today's play. For each state the table holds the play with the best average result on all earlier days in that state, with at least 15 such days and an average above zero. A state with no such play has no trade. The tables are refit on the first of each month.</li>
-<li><b>On days 1 to 15, add the noon buy at half risk.</b> At 12:00 the plan buys each index, unless the table's trade in that index is a sale that is still open. Where the table's trade is a buy, the noon buy is a second buy. Where that trade was stopped out, or its stretch has not come, the plan buys. The stop is 1 day ATR from the fill and the buy is closed at 16:00. It risks half of what the other trades risk, or less under the daily cap.</li>
+<li><b>On days 1 to 15, add the noon buy at half risk.</b> Between 11:30 and 12:00 the plan buys each index, unless the table's trade in that index is a sale that is still open. Where the table's trade is a buy, the noon buy is a second buy. Where that trade was stopped out, or its stretch has not come, the plan buys. The stop is 1 day ATR from the fill and the buy is closed at 16:00. It risks half of what the other trades risk, or less under the daily cap.</li>
 <li><b>The daily cap.</b> The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. Approved on 13 December 2026. The <a href="eval.html">prop firm test</a> page shows the pass rates with and without it from your balance, on the plan as it is traded now.</li>
-<li><b>From the 16th to the third Friday, sell at noon.</b> On sessions from the 16th of the month up to the third Friday the table is set aside and all three indexes are sold at 12:00. That is 0 to 5 sessions a month.</li>
+<li><b>From the 16th to the third Friday, sell at noon.</b> On sessions from the 16th of the month up to the third Friday the table is set aside and all three indexes are sold between 11:30 and 12:00. That is 0 to 5 sessions a month.</li>
 <li><b>After the third Friday, no trade.</b> From the session after the third Friday to the end of the month the plan does not trade, with two exceptions, the December gap day buy and the month end trade. In the tests the table's plays showed no edge on those days. The table's play is traded on days 1 to 15.</li>
 <li><b>In December, buy the open after the third Friday.</b> On the December sessions after the third Friday that come before the last three full sessions of the month, the plan buys all three indexes at 09:30, stop 1 day ATR, out at 16:00. Short sessions such as 24 December are not traded. That is 1 to 6 sessions a year.</li>
 <li><b>On the last three sessions of the month, the month end trade.</b> The plan measures stocks against bonds over the month so far: the S&amp;P 500's move less the move of a 10 year bond, read from the 10 year Treasury yield. Funds that hold both in fixed shares sell the one that has led. When the two are 3 points or more apart the plan trades with those funds: it sells all three indexes at 09:30 when stocks have led and buys them when bonds have led. Under 3 points there is no trade. That is about 19 sessions a year.</li>
@@ -229,8 +229,8 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <ol>
 <li><b>Before the open, read the <a href="./">daily page</a>.</b> It is rebuilt every weekday morning from fresh prices. For each index it gives the play, the stop in points and an order ticket. Type the prices into the ticket and it gives the side, the size in lots and the stop loss price.</li>
 <li><b>Size the trade.</b> Dollars a point = 1% of your balance divided by the stop in points. The daily page shows the size for $100,000.@@EXAMPLE@@</li>
-<li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, 12:00 on a noon sale day, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
-<li><b>On days 1 to 15, at 12:00, make the noon buy.</b> Buy each index at half size, unless your trade in it is a sale that is still open. The daily page gives the size.</li>
+<li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, between 11:30 and 12:00 on a noon sale day, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
+<li><b>On days 1 to 15, between 11:30 and 12:00, make the noon buy.</b> Buy each index at half size, unless your trade in it is a sale that is still open. The daily page gives the size.</li>
 <li><b>Place the stop</b> 1 day ATR from your fill, on the losing side (0.75 day ATR for the month end trade; the daily page gives it in points). The stop is not moved.</li>
 <li><b>Close at 16:00 New York</b> if the stop has not been hit. One play in each index a day at most, with the noon buy beside it on days 1 to 15.</li>
 <li><b>Do nothing else.</b> The states, the monthly refit of the tables and the record of every call are kept by the daily page. The page does not know market holidays, so there is no trade on a day the market is closed.</li>

@@ -350,8 +350,8 @@ class NoonSale(unittest.TestCase):
 
     def test_the_call_on_a_window_day(self):
         from wildhorse_daily import run as R
-        self.assertEqual(R.instruction(E.SALE, 7000.0), "At 12:00, sell.")
-        self.assertEqual(R.WHEN[E.SALE], "12:00")
+        self.assertEqual(R.instruction(E.SALE, 7000.0), "Between 11:30 and 12:00 New York, sell.")
+        self.assertEqual(R.WHEN[E.SALE], "11:30")
         calls = [dict(play="P3"), dict(play=E.SALE), dict(play="P1")]
         self.assertEqual([c["play"] for c in R.in_order(calls)], ["P1", "P3", E.SALE])
 
@@ -368,8 +368,8 @@ class NoonSale(unittest.TestCase):
             R.write_page(o, out)
             page = open(out).read()
         self.assertEqual(page.count("data-play='AS'"), 3)
-        self.assertEqual(page.count("data-side='sell' data-time='12:00'"), 3)
-        self.assertIn("At 12:00, sell.", page)
+        self.assertEqual(page.count("data-side='sell' data-time='11:30'"), 3)
+        self.assertIn("Between 11:30 and 12:00 New York, sell.", page)
         self.assertIn("the plan sells all three indexes at noon", page)
         self.assertIn("Enter at 12:00 New York", page)
 
@@ -653,7 +653,7 @@ class NoonBuy(unittest.TestCase):
         for name in ("US500", "NAS100", "US30"):
             self.assertIn(f"<li data-step='{name}:NB'><input type='checkbox' class='done'", page)   # and one tick box
             self.assertIn(f"data-index='{name}:NB' data-pv='{name}'", page)
-            self.assertIn(f'"{name}:NB": "12:00 ', page)                 # the step's name, for the page's questions
+            self.assertIn(f'"{name}:NB": "11:30 to 12:00 ', page)                 # the step's name, for the page's questions
         self.assertIn("unless your Wild Horse trade in that index today is a sale that is still open", page)
         self.assertIn("b * r * share / 100", page)                       # the ticket sizes a noon buy at its share of the risk
         self.assertIn("rows[i].play === 'NB') === p.nb", page)           # the ledger tells the noon buy from the index's other trade
