@@ -25,3 +25,10 @@ class Clock12(unittest.TestCase):
                          "At 9:30am, sell. From 9:45am to 3:00pm. Close between 4:00pm and 4:15pm.")
         self.assertEqual(c.html("<b data-time='10:00'>10:00</b><script>var t='12:00'</script>"),
                          "<b data-time='10:00'>10:00am</b><script>var t='12:00'</script>")
+
+
+class NoonTicketSaysHow(unittest.TestCase):
+    def test_noon_buy_ticket_has_the_line(self):
+        import inspect
+        self.assertIn("stop_how(nb['stop_points'], E.NOON_BUY)", inspect.getsource(run))
+        self.assertGreaterEqual(inspect.getsource(run).count("stop_how(nb['stop_points'], E.NOON_BUY)"), 2)

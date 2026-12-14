@@ -1707,7 +1707,7 @@ def write_page(o, path):
                     f"data-play='{E.NOON_BUY}' data-ref='{ref if ref is not None else ''}' data-share='{nb['risk_share']:g}'>"
                     f"<h3>{e(c['label'])}: order ticket</h3><p class='tk-sum' aria-live='polite'></p>"
                     f"<div class='tk-q' hidden><p class='tk-qtext'></p><div class='seg'><button type='button' data-ans='open'>Yes, still open</button><button type='button' data-ans='closed'>No</button></div></div>"
-                    f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p>"
+                    f"<p class='tk-when'>Enter at 12:00 New York<span class='tk-local'></span>. Market order.</p><p class='stop-how'><b>{e(stop_how(nb['stop_points'], E.NOON_BUY))}</b></p><p class='tk-warn' role='alert' hidden></p>"
                     f"<div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div>"
                     f"<div class='tk-row tk-row-fill'><label for='fill-{ix}-NB'>{e(c['label'])} fill price</label><input id='fill-{ix}-NB' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div>"
                     f"<div class='tk-out'><div><span>Size, under the daily cap</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div>"
