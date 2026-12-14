@@ -529,6 +529,17 @@ def write_pages(o, tabs, root, series):
     write_today(o, os.path.join(root, "TODAY.md"))
 
 
+def stop_how(points, play):
+    """The stop loss price in words: add the points to the Sell price, or subtract them from the Buy price (added 2026-12-13 19:14 at the user's word)."""
+    side = {"P1": "buy", "P2": "sell", E.SALE: "sell", E.NOON_BUY: "buy"}.get(play, "")
+    sub, add = f"subtract {points:,.1f} from your Buy price", f"add {points:,.1f} to your Sell price"
+    if side == "buy":
+        return f"Stop loss price: {sub}."
+    if side == "sell":
+        return f"Stop loss price: {add}."
+    return f"Stop loss price: if you buy, {sub}. If you sell, {add}."
+
+
 def md_block(o):
     d = datetime.fromisoformat(o["date"])
     lines = [f"## Plays for {d.strftime('%A')} {d.day} {d.strftime('%B %Y')}", ""]
@@ -538,13 +549,14 @@ def md_block(o):
         t = when_words(c.get("play")) if c.get("play") else ""
         lines += [f"### {t + ' New York. ' if t else ''}{c['label']}: {c['play_name']}", "", c["instruction"], ""]
         if c.get("play") and c.get("stop_points"):
-            lines += [f"**Stop:** {c['stop_points']:,.1f} points from the fill. **Size:** ${c['dollars_per_point']:,.2f} a point.", ""]
+            lines += [f"**Stop:** {c['stop_points']:,.1f} points from the fill. **Size:** ${c['dollars_per_point']:,.2f} a point.", "",
+                      f"**{stop_how(c['stop_points'], 'P1' if c.get('december_gap') else c['play'])}**", ""]
         if "state" in c:
             lines += [f"Yesterday the fade {c['fade']} and the follow {c['follow']}.", ""]
         nb = c.get("noon_buy")
         if nb:
             lines += [f"**12:00 New York, noon buy at {100 * nb['risk_share']:.3g}% of a full trade's risk, under the daily cap:** buy {c['label']} unless your trade in it is a sale that is still open. "
-                      f"Stop {nb['stop_points']:,.1f} points from the fill. Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
+                      f"Stop {nb['stop_points']:,.1f} points from the fill. **{stop_how(nb['stop_points'], E.NOON_BUY)}** Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
     r = o["record"]
     lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. "
               f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "", cap_words(o), "",
@@ -1377,7 +1389,8 @@ TICKET_JS = """
       else if (t._side) {
         sum.appendChild(document.createTextNode(t._side.toUpperCase() + lots + (second ? ', a second buy' : '')));
         var sm = document.createElement('small');
-        sm.textContent = t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + t._stopNote : 'Stop loss ' + fmt(stop, 1) + ' points ' + (t._side === 'buy' ? 'below' : 'above') + ' your fill';
+        var how = t._side === 'buy' ? 'your Buy price minus ' + fmt(stop, 1) : 'your Sell price plus ' + fmt(stop, 1);
+        sm.textContent = t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + t._stopNote + ' (' + how + ')' : 'Stop loss price: ' + how;
         sum.appendChild(sm);
         setOrd(id, t._side.toUpperCase() + lots);
       } else {
@@ -1395,7 +1408,8 @@ TICKET_JS = """
     if (t._lots !== null && t._lots <= 0) return t.dataset.label + ', ' + data.day + ': no trade. The daily cap leaves no room.';
     var stop = parseFloat(t.dataset.stop), when = t.dataset.time ? 'at ' + t.dataset.time + ' New York' : 'at the first stretch, 09:45 to 15:00 New York';
     var s = t.dataset.label + ', ' + data.day + ': ' + (t._side ? t._side.toUpperCase() : 'side by the rule') + ' ' + (t._lots !== null ? fmt(t._lots, 2) + ' lots ' : '') + when + ', market order. ';
-    s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + (t._stopNote || '') + ', which is ' + fmt(stop, 1) + ' points away. ' : 'Stop loss ' + fmt(stop, 1) + ' points from the fill. ';
+    var how = !t._side ? 'if you buy, your Buy price minus ' + fmt(stop, 1) + '; if you sell, your Sell price plus ' + fmt(stop, 1) : t._side === 'buy' ? 'your Buy price minus ' + fmt(stop, 1) : 'your Sell price plus ' + fmt(stop, 1);
+    s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + (t._stopNote || '') + ' (' + how + '). ' : 'Stop loss price: ' + how + '. ';
     return s + 'Close at 16:00 New York.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.acct input, .tk-fill, .tk-a, .tk-b'), function (el) { el.addEventListener('input', calc); });
@@ -1594,7 +1608,8 @@ def write_page(o, path):
         if has and c.get("stop_points"):
             nums = (f"<div class='nums' data-stop='{c['stop_points']}' data-pv='{e(c['index'])}'><div><span>Stop</span><b>{c['stop_points']:,.1f} points</b></div>"
                     f"<div><span>Size</span><b class='n-size'>{math.floor(c['dollars_per_point'] * 100) / 100:,.2f} lots</b></div>"
-                    f"<div><span>Risk</span><b class='n-risk'>${c['risk_dollars']:,.0f}</b></div></div>")
+                    f"<div><span>Risk</span><b class='n-risk'>${c['risk_dollars']:,.0f}</b></div></div>"
+                    f"<p class='stop-how'><b>{e(stop_how(c['stop_points'], 'P1' if c.get('december_gap') else c['play']))}</b></p>")
         ticket = ""
         if has and c.get("stop_points"):
             side = {"P1": "buy", "P2": "sell", E.SALE: "sell"}.get(c["play"], "")
@@ -1775,6 +1790,7 @@ header h1 {{ font-size: 1.7rem; margin: 0 0 4px; letter-spacing: .01em; }} heade
 .do {{ margin:0 0 12px; }} .why {{ margin:10px 0 0; color:var(--soft); font-size:.9rem; }}
 .nums {{ display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; border-top:1px solid var(--line); padding-top:10px; }}
 .nums span {{ display:block; font-size:.75rem; color:var(--soft); text-transform:uppercase; letter-spacing:.06em; }} .nums b {{ font-variant-numeric: tabular-nums; }}
+.stop-how {{ margin:8px 0 0; font-size:.95rem; }}
 .warn {{ margin-top:18px; border:1px solid var(--warn); border-radius:14px; padding:12px 18px; }} .warn h2 {{ color:var(--warn); font-size:1rem; margin:0 0 6px; }}
 .rules, .log {{ margin-top:26px; }} h3 {{ font-size:1rem; margin:0 0 8px; }}
 table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }}
