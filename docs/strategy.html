@@ -56,7 +56,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <div class="cols">
 <section><h2>The strategy</h2>
 <ol>
-<li><b>Three indexes, one play a day in each at most.</b> Trades are opened in the New York morning, or between 11:30 and 12:00, and closed at 16:00 New York. Nothing is held overnight. On days 1 to 15 a noon buy at half risk is added beside the play.</li>
+<li><b>Three indexes, one play a day in each at most.</b> Trades are opened in the New York morning, or between 11:30 and 12:00, and closed between 16:00 and 16:15 New York. Nothing is held overnight. On days 1 to 15 a noon buy at half risk is added beside the play.</li>
 <li><b>Read yesterday.</b> In each index two plays are scored every day, whether or not they were traded: the fade (fade the first stretch) and the follow (follow the first half hour). The fade gained, lost or did not trade. The follow gained or did not. That gives six states.</li>
 <li><b>Look up today's play.</b> Each index has its own table from yesterday's state to today's play. For each state the table holds the play with the best average result on all earlier days in that state, with at least 15 such days and an average above zero. A state with no such play has no trade. The tables are refit on the first of each month.</li>
 <li><b>On days 1 to 15, add the noon buy at half risk.</b> Between 11:30 and 12:00 the plan buys each index, unless the table's trade in that index is a sale that is still open. Where the table's trade is a buy, the noon buy is a second buy. Where that trade was stopped out, or its stretch has not come, the plan buys. The stop is 1 day ATR from the fill and the buy is closed at 16:00. It risks half of what the other trades risk, or less under the daily cap.</li>
@@ -98,7 +98,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <li><b>Enter at the time the play gives.</b> That is 09:30, 10:00, between 11:30 and 12:00 on a noon sale day, or the first stretch between 09:45 and 15:00. If the play is "Fade the first stretch" and no stretch comes, there is no trade in that index.</li>
 <li><b>On days 1 to 15, between 11:30 and 12:00, make the noon buy.</b> Buy each index at half size, unless your trade in it is a sale that is still open. The daily page gives the size.</li>
 <li><b>Place the stop</b> 1 day ATR from your fill, on the losing side (0.75 day ATR for the month end trade; the daily page gives it in points). The stop is not moved.</li>
-<li><b>Close at 16:00 New York</b> if the stop has not been hit. One play in each index a day at most, with the noon buy beside it on days 1 to 15.</li>
+<li><b>Close between 16:00 and 16:15 New York</b> if the stop has not been hit (16:15 tested 13 December 2026: 2.3% more than 16:00 over 2018 to 2025, within noise). One play in each index a day at most, with the noon buy beside it on days 1 to 15.</li>
 <li><b>Do nothing else.</b> The states, the monthly refit of the tables and the record of every call are kept by the daily page. The page does not know market holidays, so there is no trade on a day the market is closed.</li>
 </ol></div>
 <div><h2>Tables in force for December 2026</h2>
@@ -106,7 +106,7 @@ thead th { color: var(--soft); font-weight: 600; } tbody th { font-weight: 600; 
 <p class="note">Read a row by what the fade and the follow did yesterday in that index. The cell is today's play there.</p></div></div>
 </section>
 
-<footer>Updated 2026-12-13 19:44 New York time. This page describes a rule and its test. It places no trades. It is not investment advice. Whether to trade it is your decision.</footer>
+<footer>Updated 2026-12-13 20:07 New York time. This page describes a rule and its test. It places no trades. It is not investment advice. Whether to trade it is your decision.</footer>
 </main>
 <script>
 (function () {
