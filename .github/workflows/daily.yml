@@ -8,7 +8,7 @@ on:
     - cron: "17 11 * * 1-5"
     - cron: "47 12 * * 1-5"
     # 21:37 UTC is 16:37 in New York in winter and 17:37 in summer: after the close, so the ledger shows the day's results that evening.
-    - cron: "37 21 * * 1-5"
+    - cron: "38 21 * * 1-5"
   workflow_dispatch:
 
 # pages and id-token are used only by the public page job, which runs only when GitHub Pages is switched on.
