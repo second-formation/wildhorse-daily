@@ -1682,6 +1682,20 @@ def write_page(o, path):
     warn = ""
     if o["problems"]:
         warn = "<section class='warn'><h2>Check the data before trading</h2><ol>" + "".join(f"<li>{e(p)}</li>" for p in o["problems"]) + "</ol></section>"
+    # the data check: green when every index has its last session through the 16:15 close and nothing is missing.
+    # The page's script compares the page's date with today in New York and shows the result at the top.
+    gaps = []
+    for c in o.get("calls", []):
+        lb, ps = c.get("last_bar_new_york"), c.get("previous_session")
+        if not lb or not ps or lb < ps + " 16:15":
+            gaps.append(f"{c.get('label', c.get('index'))}: prices end at {lb or 'no price'}, before the 16:15 close of {ps or 'the last session'}")
+        me = c.get("month_end")
+        if me and me.get("missing"):
+            gaps.append(f"{c.get('label', c.get('index'))}: the month end trade is missing {me['missing']}")
+    gaps += list(o["problems"])
+    checkbox = (f"<section class='datacheck' id='datacheck' data-date='{e(o['date'])}' data-built='{e(o['generated_new_york'])}' "
+                f"data-ok='{'1' if not gaps else '0'}' aria-live='polite'><p class='dc-line'></p>"
+                + ("<ul>" + "".join(f"<li>{e(g)}</li>" for g in gaps) + "</ul>" if gaps else "") + "</section>")
     pv = "".join(f"<label>$ a point for 1 lot, {e(c['label'])}<input id='acct-pv-{e(c['index'])}' inputmode='decimal' autocomplete='off' value='1'></label>" for c in o["calls"])
     acct = (f"<section class='acct' id='acct'><h3>Your account</h3><div class='acct-grid'>"
             f"<label>Balance, $<input id='acct-bal' inputmode='decimal' autocomplete='off' value='{o['balance']:.2f}'></label></div>"
@@ -1797,9 +1811,10 @@ header h1 {{ font-size: 1.7rem; margin: 0 0 4px; letter-spacing: .01em; }} heade
 .rules, .log {{ margin-top:26px; }} h3 {{ font-size:1rem; margin:0 0 8px; }}
 table {{ width:100%; border-collapse:collapse; font-size:.92rem; }} td, th {{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }}
 footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
-{charts.CSS}{TICKET_CSS}{DAY_CSS}{job_button.JOB_CSS}</style></head><body><main>
+{charts.CSS}{TICKET_CSS}{DAY_CSS}{job_button.JOB_CSS}{job_button.CHECK_CSS}</style></head><body><main>
 <header><h1>Wild Horse: {e(d.strftime('%A'))} {d.day} {e(d.strftime('%B %Y'))}</h1>
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}.</p></header>
+{checkbox}
 <section class='daybar' id='daybar' aria-live='polite' hidden></section>
 {job_button.JOB_HTML}
 {warn}
@@ -1824,7 +1839,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>
 {curve}
 <footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
-</main>{scripts}<script>{job_button.JOB_JS}</script><script>/*CLOCK12*/</script></body></html>
+</main>{scripts}<script>{job_button.JOB_JS}</script><script>{job_button.CHECK_JS}</script><script>/*CLOCK12*/</script></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(clock12.html(page).replace("<script>/*CLOCK12*/</script>", "<script>" + clock12.JS + "</script>"))

@@ -50,3 +50,43 @@ JOB_JS = r"""
   box.hidden = false;
 })();
 """
+
+# The data check at the top of the daily page, added on 14 December 2026 at the user's word: a green check when the page is for
+# today or a later day and every index's prices run through the 16:15 close of its last session with nothing missing.
+CHECK_CSS = """
+.datacheck { margin-top:14px; border-radius:14px; padding:10px 16px; border:2px solid var(--line); background:var(--card); }
+.datacheck .dc-line { margin:0; font-weight:700; }
+.datacheck ul { margin:6px 0 0; padding-left:20px; font-size:.9rem; }
+.datacheck.ok { border-color:#1f9d55; } .datacheck.ok .dc-line { color:#1f9d55; }
+.datacheck.bad { border-color:var(--warn); } .datacheck.bad .dc-line { color:var(--warn); }
+"""
+
+CHECK_JS = r"""
+(function () {
+  var box = document.getElementById('datacheck'); if (!box) return;
+  var line = box.querySelector('.dc-line');
+  function today() {
+    try {
+      var o = {};
+      new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'})
+        .formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
+      return o.year + '-' + o.month + '-' + o.day;
+    } catch (err) { return ''; }
+  }
+  function h12(s) {
+    var m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})$/.exec(s || ''); if (!m) return s;
+    var h = +m[2], ap = h < 12 ? 'am' : 'pm'; h = h % 12 || 12;
+    return m[1] + ' at ' + h + ':' + m[3] + ap;
+  }
+  function show() {
+    var d = box.dataset.date, built = box.dataset.built, ok = box.dataset.ok === '1', t = today();
+    var stale = t && d < t;
+    box.className = 'datacheck ' + (ok && !stale ? 'ok' : 'bad');
+    if (stale) line.textContent = '✗ Old page. These plays were for ' + d + '. Press Build today\'s trades before 9:30am.';
+    else if (!ok) line.textContent = '! The data is not complete for ' + d + '. Do not trade from these numbers until a build shows the green check.';
+    else line.textContent = '✓ Current data for ' + d + '. Built ' + h12(built) + ' New York time, with every index through its last 4:15pm close.';
+  }
+  show();
+  setInterval(show, 60000);
+})();
+"""
