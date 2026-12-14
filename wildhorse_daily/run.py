@@ -556,9 +556,9 @@ def md_block(o):
         nb = c.get("noon_buy")
         if nb:
             lines += [f"**Between 11:30 and 12:00 New York, noon buy at {100 * nb['risk_share']:.3g}% of a full trade's risk, under the daily cap:** buy {c['label']} unless your trade in it is a sale that is still open. "
-                      f"Stop {nb['stop_points']:,.1f} points from the fill. **{stop_how(nb['stop_points'], E.NOON_BUY)}** Size ${nb['dollars_per_point']:,.2f} a point. Close at 16:00.", ""]
+                      f"Stop {nb['stop_points']:,.1f} points from the fill. **{stop_how(nb['stop_points'], E.NOON_BUY)}** Size ${nb['dollars_per_point']:,.2f} a point. Close between 16:00 and 16:15.", ""]
     r = o["record"]
-    lines += ["### Every day", "", "Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. "
+    lines += ["### Every day", "", "Every trade closes between 16:00 and 16:15 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. "
               f"Size is for ${o['balance']:,.0f} at {o['risk'] * 100:g}% risk a trade.", "", cap_words(o), "",
               f"Tables in force: {o['tables_month']}. Updated {o['generated_new_york']} New York time.", "",
               (f"Record of the calls made by this page: {r['calls_scored']} scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"]
@@ -1410,7 +1410,7 @@ TICKET_JS = """
     var s = t.dataset.label + ', ' + data.day + ': ' + (t._side ? t._side.toUpperCase() : 'side by the rule') + ' ' + (t._lots !== null ? fmt(t._lots, 2) + ' lots ' : '') + when + ', market order. ';
     var how = !t._side ? 'if you buy, your Buy price minus ' + fmt(stop, 1) + '; if you sell, your Sell price plus ' + fmt(stop, 1) : t._side === 'buy' ? 'your Buy price minus ' + fmt(stop, 1) : 'your Sell price plus ' + fmt(stop, 1);
     s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + (t._stopNote || '') + ' (' + how + '). ' : 'Stop loss price: ' + how + '. ';
-    return s + 'Close at 16:00 New York.';
+    return s + 'Close between 16:00 and 16:15 New York.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.acct input, .tk-fill, .tk-a, .tk-b'), function (el) { el.addEventListener('input', calc); });
   bal.addEventListener('input', function (ev) { if (ev.isTrusted) bal.dataset.src = 'typed on this device'; });
@@ -1582,7 +1582,7 @@ DAY_JS = """
     function go() { box.checked = want; box._ok = true; box.dispatchEvent(new Event('change', {bubbles: true})); }
     if (want) ask('Mark this step done?', step + ', for ' + words(data.date) + '. This device has no ledger key, so the tick is kept on this device only.', 'Mark it done', 'Not yet', go);
     else if (!k) ask('Untick this step?', step + '. The tick is kept on this device only.', 'Untick it', 'Keep it', go);
-    else if (id === 'close') ask('Untick the 16:00 close?', 'The close of the day is marked as not done. Trades that are already scored stay in your ledger.', 'Untick it', 'Keep it', go);
+    else if (id === 'close') ask('Untick the close?', 'The close of the day is marked as not done. Trades that are already scored stay in your ledger.', 'Untick it', 'Keep it', go);
     else ask('Remove this trade from the ledger?', step + '. Unticking deletes the row of this trade from your ledger. A trade that is already scored stays in the ledger.', 'Remove it', 'Keep it', go);
   }, true);
 
@@ -1714,14 +1714,14 @@ def write_page(o, path):
         noon = ("<section class='card nb' id='noon-buy'><p class='when'><b>11:30 to 12:00</b><span>New York</span><span class='when-local' data-nytime='11:30'></span></p>"
                 "<h2>All three indexes</h2><p class='play'>Noon buy</p>"
                 "<p class='do'>Between 11:30 and 12:00 buy each index below, unless your Wild Horse trade in that index today is a sale that is still open. "
-                "Where your morning trade is a sale, the ticket asks whether it is still open. Close at 16:00 with the rest.</p>"
+                "Where your morning trade is a sale, the ticket asks whether it is still open. Close between 16:00 and 16:15 with the rest.</p>"
                 + "".join(nb_ticket(c) for c in noon_calls) +
                 "<details class='why-fold'><summary>Why this buy</summary><p class='why'>On days 1 to 15 the plan adds this buy at half the risk of its other trades, or less under the daily cap; the ticket's size already includes it. In the tests the buy at noon paid where the table's "
                 "trade was a buy or had no position, and lost against an open sale, so it is left out there.</p></details></section>")
     balchk = ("<li class='balchk'><input type='checkbox' class='bal-ok' id='bal-ok' aria-label='The balance matches TX3'><label for='bal-ok' class='row'><b>Before 09:30</b>"
               "<span>Check the balance: <span id='balchk-amt'></span></span><em>Does it match TX3? <small id='balchk-src'></small></em></label></li>")
     sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + balchk + rows_s + noon_row
-             + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 close done'><span class='row'><b>16:00</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
+             + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 16:00 to 16:15 close done'><span class='row'><b>16:00 to 16:15</b><span>All three</span><em>Close every open trade</em></span></li></ol>"
              + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if (rows_s or noon_row) else ""
     curve, scripts = "", ""
     cv = o.get("curve")
@@ -1764,7 +1764,7 @@ def write_page(o, path):
     for c in o["calls"]:
         if c.get("noon_buy"):
             steps[f"{c['index']}:NB"] = f"11:30 to 12:00 {c['label']}, {E.PLAY_NAME[E.NOON_BUY]}"
-    steps["close"] = "16:00, close every open trade"
+    steps["close"] = "16:00 to 16:15, close every open trade"
     page_data = dict(cap=dict(floor=(o.get('day_cap') or {}).get('floor', E.EVAL_FLOOR), room=E.CAP_ROOM_SHARE, max=E.CAP_MAX, noon=E.NOON_BUY_RISK), day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))
     scripts += ("<script id='wh-data' type='application/json'>" + json.dumps(page_data).replace("</", "<\\/") + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS
@@ -1815,7 +1815,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <nav class="links" aria-label="More pages"><a href="guide.html">How to use this page</a><a href="strategy.html">The strategy</a><a href="eval.html">Prop firm test</a><a href="ledger.html">My ledger</a><a href="{ASK_URL}" target="_blank" rel="noopener">Ask a question</a></nav></section>
 {tabchg}
 <section class="rules"><h3>Every day</h3>
-<p>Every trade closes at 16:00 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. One play in each index at most, and on days 1 to 15 a noon buy beside it, at half risk or less under the daily cap. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
+<p>Every trade closes between 16:00 and 16:15 New York. The stop is 1 day ATR from the fill, and 0.75 day ATR for the month end trade. One play in each index at most, and on days 1 to 15 a noon buy beside it, at half risk or less under the daily cap. The daily cap: a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. The noon buys are cut first; if the morning trades alone are over the cap, every trade of the day is cut by the same share and there is no noon buy. A play with no signal has no trade.</p></section>
 <details class="fold log" id="record" open><summary>The page's own record <span>{e(rec_short)}</span></summary>
 <p>{e(rec)} These are the calls this page published before their session.</p>{fchart}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>
