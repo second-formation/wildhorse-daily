@@ -14,3 +14,14 @@ class StopHow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Clock12(unittest.TestCase):
+    """Times read on the pages are in 12 hour form; data attributes and scripts keep 24 hour times."""
+
+    def test_the_form(self):
+        from wildhorse_daily import clock12 as c
+        self.assertEqual(c.text("At 09:30, sell. From 09:45 to 15:00. Close between 4:00pm and 4:15pm."),
+                         "At 9:30am, sell. From 9:45am to 3:00pm. Close between 4:00pm and 4:15pm.")
+        self.assertEqual(c.html("<b data-time='10:00'>10:00</b><script>var t='12:00'</script>"),
+                         "<b data-time='10:00'>10:00am</b><script>var t='12:00'</script>")

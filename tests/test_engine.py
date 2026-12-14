@@ -369,9 +369,9 @@ class NoonSale(unittest.TestCase):
             page = open(out).read()
         self.assertEqual(page.count("data-play='AS'"), 3)
         self.assertEqual(page.count("data-side='sell' data-time='12:00'"), 3)
-        self.assertIn("At 12:00, sell.", page)
+        self.assertIn("At 12:00pm, sell.", page)
         self.assertIn("the plan sells all three indexes at noon", page)
-        self.assertIn("Enter at 12:00 New York", page)
+        self.assertIn("Enter at 12:00pm New York", page)
 
     def test_no_trade_after_the_third_friday(self):
         import json, os, tempfile
@@ -536,7 +536,7 @@ class MonthEnd(unittest.TestCase):
         self.assertEqual(page.count("data-play='P2'"), 3)
         self.assertEqual(page.count("data-side='sell' data-time='09:30'"), 3)
         self.assertEqual(page.count("<p class='play'>Month end trade: sell the open</p>"), 3)
-        self.assertEqual(page.count("Funds that hold both have stocks to sell, so the plan sells at 09:30."), 3)
+        self.assertEqual(page.count("Funds that hold both have stocks to sell, so the plan sells at 9:30am."), 3)
         self.assertIn("the S&amp;P 500 is up 3.0% and a 10 year bond is down 1.6%", page)
         self.assertIn("The gap is 4.6 points and stocks have led.", page)
         small = dict(play=None, missing=None, gap=-1.2, stocks=-0.4, bonds=0.8, yield_date="2026-12-28", yield_now=4.7, yield_month_end=4.8)

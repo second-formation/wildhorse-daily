@@ -1,4 +1,5 @@
 """The user guide: how to read the daily page and turn a call into an order."""
+from . import clock12
 import os
 
 PAGE = """<!DOCTYPE html>
@@ -136,4 +137,4 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 
 def write_guide(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, "w").write(PAGE)
+    open(path, "w").write(clock12.html(PAGE))

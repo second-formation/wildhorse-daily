@@ -9,6 +9,7 @@ import os
 from datetime import date, datetime
 
 from . import engine as E
+from . import clock12
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKTEST = os.path.join(HERE, "backtest_2025_2026.json")
@@ -129,7 +130,7 @@ def write_strategy(o, tabs, path, backtest_path=BACKTEST):
     }.items():
         page = page.replace(k, v)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, "w").write(page)
+    open(path, "w").write(clock12.html(page))
 
 
 TEMPLATE = """<!DOCTYPE html>

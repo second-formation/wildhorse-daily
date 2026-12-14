@@ -16,6 +16,7 @@ import sys
 from datetime import datetime, timedelta, timezone, date
 
 from . import engine as E
+from . import clock12
 from . import strategy_page
 from . import charts
 from . import guide_page
@@ -568,14 +569,14 @@ def md_block(o):
 
 def write_today(o, path):
     """TODAY.md: the day's plays alone, for a phone."""
-    open(path, "w").write("# Wild Horse\n\n" + md_block(o).replace("## Plays for", "## Plays for", 1) + "\n")
+    open(path, "w").write(clock12.text("# Wild Horse\n\n" + md_block(o).replace("## Plays for", "## Plays for", 1) + "\n"))
 
 
 def write_readme_block(o, path):
     a, b = "<!-- TODAY:START -->", "<!-- TODAY:END -->"
     text = open(path).read() if os.path.exists(path) else f"# Wild Horse daily\n\n{a}\n{b}\n"
     if a in text and b in text:
-        text = text[:text.index(a) + len(a)] + "\n" + md_block(o) + "\n" + text[text.index(b):]
+        text = text[:text.index(a) + len(a)] + "\n" + clock12.text(md_block(o)) + "\n" + text[text.index(b):]
         open(path, "w").write(text)
 
 
@@ -1410,7 +1411,7 @@ TICKET_JS = """
     var s = t.dataset.label + ', ' + data.day + ': ' + (t._side ? t._side.toUpperCase() : 'side by the rule') + ' ' + (t._lots !== null ? fmt(t._lots, 2) + ' lots ' : '') + when + ', market order. ';
     var how = !t._side ? 'if you buy, your Buy price minus ' + fmt(stop, 1) + '; if you sell, your Sell price plus ' + fmt(stop, 1) : t._side === 'buy' ? 'your Buy price minus ' + fmt(stop, 1) : 'your Sell price plus ' + fmt(stop, 1);
     s += t._stopPrice !== null ? 'Stop loss ' + fmt(t._stopPrice, 1) + (t._stopNote || '') + ' (' + how + '). ' : 'Stop loss price: ' + how + '. ';
-    return s + 'Close between 4:00pm and 4:15pm New York.';
+    return tw(s + 'Close between 4:00pm and 4:15pm New York.');
   }
   Array.prototype.forEach.call(document.querySelectorAll('.acct input, .tk-fill, .tk-a, .tk-b'), function (el) { el.addEventListener('input', calc); });
   bal.addEventListener('input', function (ev) { if (ev.isTrusted) bal.dataset.src = 'typed on this device'; });
@@ -1821,10 +1822,10 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>
 {curve}
 <footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
-</main>{scripts}</body></html>
+</main>{scripts}<script>/*CLOCK12*/</script></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, "w").write(page)
+    open(path, "w").write(clock12.html(page).replace("<script>/*CLOCK12*/</script>", "<script>" + clock12.JS + "</script>"))
 
 
 def fmt_result(x):
