@@ -1,19 +1,19 @@
 {
- "updated_new_york": "2026-12-14 17:23",
- "total_pct": -0.061488,
+ "updated_new_york": "2026-12-14 19:04",
+ "total_pct": -0.060461,
  "adjustment_pct": -0.063524,
- "total_R": -0.718,
- "trades": 6,
+ "total_R": -0.0299,
+ "trades": 4,
  "wins": 2,
- "average_R": -0.1197,
+ "average_R": -0.0075,
  "target": {
   "pct": 0.1,
-  "reached_pct": -0.6149
+  "reached_pct": -0.6046
  },
  "overall": {
   "pct": 0.1,
-  "room_pct": 0.038512,
-  "lost_frac": 0.6149
+  "room_pct": 0.039539,
+  "lost_frac": 0.6046
  },
  "daily": {
   "pct": 0.05,
@@ -26,55 +26,55 @@
  },
  "best_day": {
   "date": "2026-12-14",
-  "trades": 6,
+  "trades": 4,
   "wins": 2,
-  "pct": 0.002036,
-  "R": -0.718,
-  "since_start_pct": -0.061488
+  "pct": 0.003063,
+  "R": -0.0299,
+  "since_start_pct": -0.060461
  },
  "worst_day": {
   "date": "2026-12-14",
-  "trades": 6,
+  "trades": 4,
   "wins": 2,
-  "pct": 0.002036,
-  "R": -0.718,
-  "since_start_pct": -0.061488
+  "pct": 0.003063,
+  "R": -0.0299,
+  "since_start_pct": -0.060461
  },
  "days": [
   {
    "date": "2026-12-14",
-   "trades": 6,
+   "trades": 4,
    "wins": 2,
-   "pct": 0.002036,
-   "R": -0.718,
-   "since_start_pct": -0.061488
+   "pct": 0.003063,
+   "R": -0.0299,
+   "since_start_pct": -0.060461
   }
  ],
  "months": [
   {
    "month": "2026-12",
-   "trades": 6,
+   "trades": 4,
    "wins": 2,
-   "R": -0.718,
-   "pct": 0.002036
+   "R": -0.0299,
+   "pct": 0.003063
   }
  ],
  "by_index": [
   {
    "index": "NAS100",
    "label": "Nasdaq 100",
-   "trades": 2,
+   "trades": 1,
    "wins": 1,
-   "R": 0.2215,
-   "pct": 0.005043
+   "R": 0.6038,
+   "pct": 0.005603
   },
   {
    "index": "US30",
    "label": "Dow 30",
-   "trades": 2,
+   "trades": 1,
    "wins": 1,
-   "R": 0.3813,
-   "pct": 0.005947
+   "R": 0.6871,
+   "pct": 0.006414
   },
   {
    "index": "US500",
@@ -104,22 +104,6 @@
   },
   {
    "date": "2026-12-14",
-   "index": "NAS100",
-   "label": "Nasdaq 100",
-   "play": "NB",
-   "play_name": "Noon buy",
-   "side": "buy",
-   "entry": 26272.61,
-   "exit": 25961.42,
-   "exit_reason": "16:00 close",
-   "fill_source": "model",
-   "points": -311.19,
-   "pct": -0.00056,
-   "R": -0.3823,
-   "edited": false
-  },
-  {
-   "date": "2026-12-14",
    "index": "US30",
    "label": "Dow 30",
    "play": "P3",
@@ -133,22 +117,6 @@
    "pct": 0.006414,
    "R": 0.6871,
    "edited": true
-  },
-  {
-   "date": "2026-12-14",
-   "index": "US30",
-   "label": "Dow 30",
-   "play": "NB",
-   "play_name": "Noon buy",
-   "side": "buy",
-   "entry": 48764.29,
-   "exit": 48504.78,
-   "exit_reason": "16:00 close",
-   "fill_source": "model",
-   "points": -259.51,
-   "pct": -0.000467,
-   "R": -0.3058,
-   "edited": false
   },
   {
    "date": "2026-12-14",
@@ -202,15 +170,15 @@
   "called": 4,
   "taken": 4,
   "missed": 0,
-  "extra": 2,
+  "extra": 0,
   "opposite": 0,
   "typed_fills": 4,
   "rule_R": 0.0158,
-  "your_R": -0.1559,
-  "diff": -0.1718,
+  "your_R": 0.1881,
+  "diff": 0.1723,
   "parts": {
    "missed": 0.0,
-   "extra": -0.344,
+   "extra": 0.0,
    "side": 0.0,
    "fill": 0.1386,
    "rest": 0.0337
@@ -233,9 +201,9 @@
    }
   ],
   "risk": {
-   "yours_pct": 0.579,
+   "yours_pct": 0.788,
    "plan_pct": 1.0,
-   "n": 6
+   "n": 4
   }
  },
  "public": true
