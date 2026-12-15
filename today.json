@@ -1,8 +1,8 @@
 {
  "date": "2026-12-15",
  "weekday": "Tuesday",
- "generated_utc": "2026-12-15 00:37",
- "generated_new_york": "2026-12-14 19:37",
+ "generated_utc": "2026-12-15 00:46",
+ "generated_new_york": "2026-12-14 19:46",
  "balance": 46823.8,
  "risk": 0.01,
  "day_cap": {
@@ -40,8 +40,8 @@
    "dollars_per_point": 3.24,
    "risk_dollars": 468.0,
    "yesterday_close": 6982.6,
-   "last_price": 7019.5,
-   "last_bar_new_york": "2026-12-14 19:45",
+   "last_price": 7013.9,
+   "last_bar_new_york": "2026-12-14 20:00",
    "noon_buy": {
     "risk_share": 0.1685,
     "stop_points": 144.3,
@@ -73,8 +73,8 @@
    "dollars_per_point": 0.58,
    "risk_dollars": 468.0,
    "yesterday_close": 25961.4,
-   "last_price": 26121.4,
-   "last_bar_new_york": "2026-12-14 19:45",
+   "last_price": 26089.6,
+   "last_bar_new_york": "2026-12-14 20:00",
    "noon_buy": {
     "risk_share": 0.1685,
     "stop_points": 813.7,
@@ -106,8 +106,8 @@
    "dollars_per_point": 0.55,
    "risk_dollars": 468.0,
    "yesterday_close": 48504.8,
-   "last_price": 48671.2,
-   "last_bar_new_york": "2026-12-14 19:45",
+   "last_price": 48631.2,
+   "last_bar_new_york": "2026-12-14 20:00",
    "noon_buy": {
     "risk_share": 0.1685,
     "stop_points": 857.5,
