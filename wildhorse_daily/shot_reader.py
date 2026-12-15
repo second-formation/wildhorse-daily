@@ -137,7 +137,7 @@ SHOT_CORE_JS = r"""
       var reads = (b.profits || (b.profit ? [b.profit] : [])).map(function (p) { return p.sign ? p.sign * p.abs : (computed !== null ? (computed >= 0 ? 1 : -1) * p.abs : null); }).filter(function (v) { return v !== null; });
       if (computed !== null) { reads.some(function (v) { if (Math.abs(v - computed) <= tol(v)) { profit = v; how = 'read'; return true; } return false; }); }
       if (profit === null && reads.length) { profit = reads[0]; how = 'read'; if (computed !== null) flags.push('TX3 shows ' + money(profit) + ' but your fill of ' + fill + ' gives ' + money(computed) + '. Check the fill price.'); }
-      if (profit === null && computed !== null) { profit = Math.round(computed * 100) / 100; how = 'prices'; flags.push('The profit could not be read. ' + money(profit) + ' is worked out from your fill and TX3\'s close price.'); }
+      if (profit === null && computed !== null) { profit = Math.round(computed * 100) / 100; how = 'prices'; out.unread = 'The profit could not be read. ' + cap(money(profit)) + ' is worked out from your fill and TX3\'s close price.'; }
       if (profit === null) { flags.push('Neither the profit nor a fill price is available. Type the trade by hand.'); res.push(out); return; }
       var entry = fill, derived = false;
       if (entry === null) { entry = b.exit - d * profit / (pv * b.lots); derived = true; flags.push('No fill price was typed. The entry ' + entry.toFixed(2) + ' is worked out from TX3\'s profit.'); }
@@ -153,10 +153,13 @@ SHOT_CORE_JS = r"""
     });
     var missing = day.filter(function (r, i) { return !used[i]; });
     var sum = res.reduce(function (s, x) { return s + (x.save ? n(x.save.dollars) : 0); }, 0);
-    return {results: res, missing: missing, sum: Math.round(sum * 100) / 100, total: read.total,
-            totalOk: read.total !== null && Math.abs(sum - read.total) < 0.015 + 0.005 * res.length};
+    var totalOk = read.total !== null && Math.abs(sum - read.total) < 0.015 + 0.005 * res.length;
+    // a profit worked out from the fill is confirmed when every line together adds up to TX3's Total Profit
+    res.forEach(function (x) { if (x.unread) { if (totalOk) x.confirmed = 'Worked out from your fill and confirmed by TX3\'s Total Profit.'; else x.flags.push(x.unread); } });
+    return {results: res, missing: missing, sum: Math.round(sum * 100) / 100, total: read.total, totalOk: totalOk};
   }
   function money(v) { return (v < 0 ? 'a loss of $' : '$') + Math.abs(v).toFixed(2); }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   window.whShot = {parse: parse, merge: merge, match: match, money: money, NAME: NAME};
 })();
 """
@@ -183,21 +186,30 @@ SHOT_JS = r"""
       document.head.appendChild(s);
     });
   }
+  // the picture in several versions, best first: gray, then black and white at two cuts, then as it is
   function images(f) {
     return new Promise(function (ok, bad) {
       var img = new Image(), url = URL.createObjectURL(f);
       img.onload = function () {
         var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
         var g = c.getContext('2d'); g.drawImage(img, 0, 0);
-        var plain = c.toDataURL('image/png'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-        for (var i = 0; i < p.length; i += 4) { var v = Math.min(p[i], p[i + 1], p[i + 2]) < 180 ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
-        g.putImageData(d, 0, 0);
-        URL.revokeObjectURL(url); ok([c.toDataURL('image/png'), plain]);
+        var plain = c.toDataURL('image/png'), src = g.getImageData(0, 0, c.width, c.height);
+        function make(fn) {
+          var d = g.createImageData(src.width, src.height), p = d.data, q = src.data;
+          for (var i = 0; i < q.length; i += 4) { var v = fn(q[i], q[i + 1], q[i + 2]); p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+          g.putImageData(d, 0, 0); return c.toDataURL('image/png');
+        }
+        var gray = make(function (r, gr, b) { return Math.round(0.299 * r + 0.587 * gr + 0.114 * b); });
+        var bw210 = make(function (r, gr, b) { return Math.min(r, gr, b) < 210 ? 0 : 255; });
+        var bw150 = make(function (r, gr, b) { return Math.min(r, gr, b) < 150 ? 0 : 255; });
+        URL.revokeObjectURL(url);
+        ok([[gray, '3'], [bw210, '3'], [bw150, '3'], [plain, '6']]);
       };
       img.onerror = function () { bad(new Error('That file could not be opened as a picture.')); };
       img.src = url;
     });
   }
+  function complete(m) { return m.totalOk && !m.missing.length && m.results.every(function (x) { return x.save && !x.flags.length && !x.unread; }); }
   function draw(m, rows) {
     out.textContent = '';
     var ok = m.totalOk && !m.missing.length && m.results.every(function (x) { return x.save && !x.flags.length; });
@@ -211,7 +223,7 @@ SHOT_JS = r"""
       li.appendChild(el('b', null, (S.NAME[b.index] || 'Unknown') + (x.row ? ', ' + ((window.whLedger.PLAYS || {})[x.row.play] || x.row.play) : '')));
       if (x.save) li.appendChild(el('div', null, (x.save.side === 'sell' ? 'Sold ' : 'Bought ') + x.save.lots + ' lots at ' + x.save.entry + ', closed at ' + x.save.exit + ': ' + S.money(+x.save.dollars) + (x.save.R ? ' (' + Math.abs(+x.save.R).toFixed(2) + 'R)' : ', no R without a stop') + '.'));
       if (x.row && x.row.status === 'scored') li.appendChild(el('div', 'note', 'The ledger has ' + S.money(+x.row.dollars || 0) + ' for it now.'));
-      if (!x.flags.length && x.save) li.appendChild(el('div', 'sh-ok', 'Checked against your fill.'));
+      if (!x.flags.length && x.save) li.appendChild(el('div', 'sh-ok', x.confirmed || 'Checked against your fill.'));
       x.flags.forEach(function (f) { li.appendChild(el('div', 'sh-bad', f)); });
       ul.appendChild(li);
     });
@@ -248,18 +260,28 @@ SHOT_JS = r"""
   file.addEventListener('change', function () {
     var f = file.files && file.files[0]; if (!f) return;
     out.textContent = ''; say('Reading the screenshot. This takes about half a minute the first time.');
-    var T;
-    lib().then(function (t) { T = t; return images(f); }).then(function (imgs) {
+    var T, rows;
+    L.rows().then(function (r) { rows = r; return lib(); }).then(function (t) { T = t; return images(f); }).then(function (imgs) {
       return T.createWorker('eng', 1, Object.assign({}, OPTS, window.whShotOpts.paths || {})).then(function (w) {
         var texts = [];
-        return imgs.reduce(function (p, im) { return p.then(function () { return w.recognize(im).then(function (r) { texts.push(r.data.text); }); }); }, Promise.resolve())
-          .then(function () { w.terminate(); return texts; });
+        // read version after version, and stop once every line is read and checked
+        function next(i) {
+          if (i >= imgs.length) return Promise.resolve();
+          if (i > 0) say('Reading the screenshot again, another way (' + (i + 1) + ' of ' + imgs.length + ').');
+          return w.setParameters({tessedit_pageseg_mode: imgs[i][1]}).then(function () { return w.recognize(imgs[i][0]); }).then(function (r) {
+            texts.push(r.data.text);
+            var read = S.merge(texts.map(S.parse));
+            if (read.blocks.length && complete(S.match(read, rows))) return;
+            return next(i + 1);
+          });
+        }
+        return next(0).then(function () { w.terminate(); return texts; });
       });
     }).then(function (texts) {
       window.whShotTexts = texts;
       var read = S.merge(texts.map(S.parse));
       if (!read.blocks.length) { say('No closed trades were found in that picture. Use a screenshot of the Closed tab.'); return; }
-      return L.rows().then(function (rows) { draw(S.match(read, rows), rows); });
+      draw(S.match(read, rows), rows);
     }).catch(function (err) { say(err.message || 'The screenshot could not be read.'); });
   });
   if (box.getAttribute('data-mode') === 'step') {

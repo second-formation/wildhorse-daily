@@ -17,7 +17,7 @@ var window = global;
 var fs = require('fs'), a = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 var read = window.whShot.merge(a.texts.map(window.whShot.parse)), m = window.whShot.match(read, a.rows);
 console.log(JSON.stringify({total: m.total, sum: m.sum, ok: m.totalOk, missing: m.missing.map(function (r) { return r.index + ' ' + r.play; }),
-  res: m.results.map(function (x) { return {index: x.block.index, play: x.row && x.row.play, dollars: x.save && x.save.dollars, reason: x.save && x.save.exit_reason, flags: x.flags}; })}));
+  res: m.results.map(function (x) { return {index: x.block.index, play: x.row && x.row.play, dollars: x.save && x.save.dollars, reason: x.save && x.save.exit_reason, flags: x.flags, confirmed: x.confirmed || ''}; })}));
 """
 
 
@@ -41,6 +41,21 @@ class ShotReader(unittest.TestCase):
         got = {(r["index"], r["play"]): r["dollars"] for r in m["res"]}
         self.assertEqual(got, {("US30", "P3"): "320.72", ("US500", "P3"): "-413.34", ("NAS100", "P2"): "280.16", ("US500", "NB"): "-34.36"})
         self.assertTrue(all(not r["flags"] and r["reason"] == "16:00 close" for r in m["res"]))
+
+    def test_a_profit_not_read_is_confirmed_by_the_total(self):
+        m = self.run_core(self.texts("bw"), ROWS)                    # this read misses the Dow 30 profit
+        dow = [r for r in m["res"] if r["index"] == "US30"][0]
+        self.assertTrue(m["ok"])
+        self.assertEqual(dow["dollars"], "320.72")
+        self.assertEqual(dow["flags"], [])
+        self.assertIn("confirmed by TX3's Total Profit", dow["confirmed"])
+
+    def test_a_profit_not_read_is_flagged_when_the_total_is_off(self):
+        texts = [t.replace("+153.18", "+153.99") for t in self.texts("bw")]
+        m = self.run_core(texts, ROWS)
+        dow = [r for r in m["res"] if r["index"] == "US30"][0]
+        self.assertFalse(m["ok"])
+        self.assertTrue(any(f.startswith("The profit could not be read. $320.72") for f in dow["flags"]))
 
     def test_a_ledger_trade_missing_from_the_screenshot_is_flagged(self):
         rows = ROWS + [dict(date="2026-12-14", index="NAS100", play="NB", side="buy", lots="0.09", stop_points="809")]
