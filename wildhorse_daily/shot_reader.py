@@ -13,9 +13,10 @@ SHOT_CSS = """
 .shot h4 { margin:0 0 6px; } .shot input[type=file] { margin:6px 0; max-width:100%; }
 .shot .sh-list { list-style:none; padding:0; margin:8px 0; }
 .shot .sh-list li { padding:8px 0; border-top:1px solid var(--line); }
-.shot .sh-ok { color:#1f9d55; font-weight:700; } .shot .sh-bad { color:var(--bad); font-weight:700; }
+.shot .sh-ok { color:#1f9d55; font-weight:700; } .shot .sh-bad { color:var(--bad, var(--warn)); font-weight:700; }
 .shot .sh-sum { font-weight:700; margin:6px 0; }
-.shot button { min-height:44px; border-radius:12px; padding:8px 16px; font-weight:700; }
+.shot button { min-height:44px; border-radius:12px; padding:8px 16px; font-weight:700; background:var(--accent); color:var(--bg); border:1px solid var(--accent); }
+.shot { background:var(--card); }
 """
 
 SHOT_HTML = """<section class='shot' id='shot' hidden>
@@ -235,7 +236,10 @@ SHOT_JS = r"""
           if (!r.fill) r.fill = x.save.entry;
           r.note = (r.note ? r.note + ' ' : '') + 'From the TX3 screenshot.';
         });
-      }, 'Closed trades from a TX3 screenshot').then(function (msg) { say(msg); out.textContent = ''; file.value = ''; })
+      }, 'Closed trades from a TX3 screenshot').then(function (msg) {
+        say(msg); out.textContent = ''; file.value = '';
+        if (window.whShotSaved) window.whShotSaved(Object.keys(savable.reduce(function (o, x) { o[x.row.date] = true; return o; }, {})));
+      })
         .catch(function (err) { btn.disabled = false; say(err.message); });
     });
     out.appendChild(btn);
@@ -258,6 +262,10 @@ SHOT_JS = r"""
       return L.rows().then(function (rows) { draw(S.match(read, rows), rows); });
     }).catch(function (err) { say(err.message || 'The screenshot could not be read.'); });
   });
-  box.hidden = !L.hasKey();
+  if (box.getAttribute('data-mode') === 'step') {
+    // on the daily page the reader opens from its step, after the close
+    window.whShotOpen = function () { box.hidden = false; out.textContent = ''; say(''); box.scrollIntoView({behavior: 'smooth', block: 'start'}); };
+    window.whShotClose = function () { box.hidden = true; };
+  } else box.hidden = !L.hasKey();
 })();
 """
