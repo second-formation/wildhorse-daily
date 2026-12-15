@@ -1,5 +1,5 @@
 {
- "updated_new_york": "2026-12-14 19:04",
+ "updated_new_york": "2026-12-14 19:09",
  "total_pct": -0.060461,
  "adjustment_pct": -0.063524,
  "total_R": -0.0299,
@@ -153,6 +153,7 @@
  ],
  "pending": [],
  "unscorable": 0,
+ "no_fill": [],
  "account": {
   "risk_pct": 1.0,
   "pv": {
