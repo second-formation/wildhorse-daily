@@ -40,9 +40,16 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 .jobbar button { min-height:44px; background:var(--accent); color:var(--bg); border:0; font-weight:700; border-radius:12px; padding:8px 16px; }
 .jobbar button[disabled] { opacity:.5; }
 .jobbar .jb-out { margin:8px 0 0; color:var(--soft); font-size:.9rem; }
+
+.shot { margin:14px 0; padding:12px 14px; border:1px solid var(--line); border-radius:12px; }
+.shot h4 { margin:0 0 6px; } .shot input[type=file] { margin:6px 0; max-width:100%; }
+.shot .sh-list { list-style:none; padding:0; margin:8px 0; }
+.shot .sh-list li { padding:8px 0; border-top:1px solid var(--line); }
+.shot .sh-ok { color:#1f9d55; font-weight:700; } .shot .sh-bad { color:var(--bad); font-weight:700; }
+.shot .sh-sum { font-weight:700; margin:6px 0; }
+.shot button { min-height:44px; border-radius:12px; padding:8px 16px; font-weight:700; }
 </style></head><body><main>
-<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-14 19:09 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
-<section class='jobbar' id='jobbar' aria-live='polite' hidden></section>
+<header><h1>My Wild Horse ledger</h1><p>Updated 2026-12-14 19:37 New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
 <p class="note" id="lg-mode" role="status">Percent of the starting balance and R are shown. Dollars show on a device that has your ledger key.</p>
 <div id="lg-main">
 <div class='tiles'><div><span>Profit</span><b class='neg'>−6.05%</b><small>of the starting balance, −6.35% of it before the ledger</small></div><div><span>From the trades</span><b>−0.03R</b><small>in R</small></div><div><span>Trades</span><b>4</b><small>2 won, 50%</small></div><div><span>Average trade</span><b>−0.01R</b><small>in R</small></div></div>
@@ -53,6 +60,13 @@ footer { margin-top:24px; color:var(--soft); font-size:.85rem; }
 <section class='card'><h3>Every trading day</h3><table><thead><tr><th>Day</th><th>Percent</th><th>R</th><th>Since the start</th></tr></thead><tbody><tr><th>Mon 14 Dec</th><td class='neg'>+0.31%</td><td>−0.03R</td><td>−6.05%</td></tr></tbody></table></section><section class='card'><h3>By month</h3><table><thead><tr><th></th><th>Trades</th><th>Won</th><th>Percent</th><th>R</th></tr></thead><tbody><tr><th>December 2026</th><td>4</td><td>2</td><td class='neg'>+0.31%</td><td>−0.03R</td></tr></tbody></table></section><section class='card'><h3>By index</h3><table><thead><tr><th></th><th>Trades</th><th>Won</th><th>Percent</th><th>R</th></tr></thead><tbody><tr><th>Nasdaq 100</th><td>1</td><td>1</td><td class='pos'>+0.56%</td><td>0.60R</td></tr><tr><th>Dow 30</th><td>1</td><td>1</td><td class='pos'>+0.64%</td><td>0.69R</td></tr><tr><th>S&amp;P 500</th><td>2</td><td>0</td><td class='neg'>−0.90%</td><td>−1.32R</td></tr></tbody></table></section><section class='card'><h3>Every trade</h3><table class='trades'><thead><tr><th>Day</th><th>Trade</th><th>In and out</th><th>Result</th></tr></thead><tbody><tr><th>Mon 14 Dec</th><td>S&amp;P 500<br><small>Noon buy, buy</small></td><td>7,044.9<br><small>16:00 6,982.4</small></td><td class='neg'>−0.07%<br><small>−0.44R</small></td></tr><tr><th>Mon 14 Dec</th><td>S&amp;P 500<br><small>Follow the first half hour, buy</small></td><td>7,109.2<br><small>16:00 6,982.4</small></td><td class='neg'>−0.83%<br><small>−0.88R</small></td></tr><tr><th>Mon 14 Dec</th><td>Dow 30<br><small>Follow the first half hour, sell</small></td><td>49,084.4<br><small>16:00 48,501.2</small></td><td class='pos'>+0.64%<br><small>0.69R</small></td></tr><tr><th>Mon 14 Dec</th><td>Nasdaq 100<br><small>Sell the open, sell</small></td><td>26,430.1<br><small>16:00 25,938.6</small></td><td class='pos'>+0.56%<br><small>0.60R</small></td></tr></tbody></table></section>
 
 </div>
+<section class='card shot' id='shot' hidden>
+<h4>Read your closed trades from a screenshot</h4>
+<p class='note'>After the close, take a screenshot of the Closed tab in Match-Trader with every trade of the day and the Total Profit line showing. The page reads it on this device; the picture is not sent anywhere. You check the result before anything is saved.</p>
+<input type='file' id='sh-file' accept='image/*'>
+<p class='note' id='sh-status' role='status'></p>
+<div id='sh-out'></div>
+</section>
 <details class="card edit" id="edit"><summary>Edit the ledger</summary>
 <p class="note">Change any number to match your broker: lots, entry, exit, how it closed, dollars after commission and R. Changing a price or the lots works the dollars and R out again; type over them to set them yourself. Trades you edit are never rescored. You can also add a trade you did not tick, or delete one.</p>
 <div id="ed-key" hidden><label class="ed-f">Ledger key<input id="ed-keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" id="ed-connect">Connect</button></div>
@@ -92,21 +106,197 @@ function whChart(uid, pts) {
 }
 </script><script>
 (function () {
+  var LEDGER = 'https://api.github.com/repos/second-formation/wildhorse-ledger/contents/';
+  var TARGET = 0.10, OVERALL = 0.10, DAILY = 0.05;
+  var LABELS = {US500: 'S&P 500', NAS100: 'Nasdaq 100', US30: 'Dow 30'};
+  var PLAYS = {P1: 'Buy the open', P2: 'Sell the open', P3: 'Follow the first half hour', P4: 'Fade the first half hour', P5: 'Follow the gap',
+               P6: 'Fade the gap', P7: 'Fade the first stretch', AS: 'Sell at noon', NB: 'Noon buy'};
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function f(x) { var v = parseFloat(x); return isFinite(v) ? v : 0; }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function r4(v) { return Math.round(v * 10000) / 10000; }
+  function share(v, base) { return base ? Math.round(v / base * 1e6) / 1e6 : 0; }
+  function parse(text) {
+    var out = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); out.push(row); }
+    out = out.filter(function (r) { return r.length > 1 || r[0] !== ''; });
+    if (!out.length) return [];
+    var head = out[0];
+    return out.slice(1).map(function (r) { var o = {}; head.forEach(function (h, j) { o[h] = r[j] || ''; }); return o; });
+  }
+  function dec(b) { var bin = atob(b.replace(/\s/g, '')), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+  // the same sums as ledger_page.summarize
+  function summarize(rows, start, adj) {
+    var scored = rows.filter(function (r) { return r.status === 'scored' && r.index !== 'CLOSE'; });
+    var pending = rows.filter(function (r) { return r.index !== 'CLOSE' && r.play && !r.status; });
+    var noFill = rows.filter(function (r) { return r.index !== 'CLOSE' && r.status === 'no fill'; });
+    var trades = scored.map(function (r) {
+      return {date: r.date, index: r.index, label: r.label || LABELS[r.index] || r.index, play: r.play || '', play_name: PLAYS[r.play] || r.play || '',
+              side: r.side || '', lots: f(r.lots), entry: f(r.entry), exit: f(r.exit), exit_reason: r.exit_reason || '', fill_source: r.fill_source || '',
+              points: f(r.points), dollars: r2(f(r.dollars)), pct: share(f(r.dollars), start), R: r4(f(r.R)), edited: r.edited === 'yes', note: r.note || ''};
+    }).sort(function (a, b) { return (a.date + a.index) < (b.date + b.index) ? -1 : (a.date + a.index) > (b.date + b.index) ? 1 : 0; });
+    var first = r2(start + adj), days = [], bal = first, peak = Math.max(start, first), maxDd = Math.max(0, -adj), worst = 0;
+    var dates = trades.map(function (t) { return t.date; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort();
+    dates.forEach(function (d) {
+      var ts = trades.filter(function (t) { return t.date === d; }), dv = r2(ts.reduce(function (s, t) { return s + t.dollars; }, 0)), dayStart = bal;
+      bal = r2(bal + dv); peak = Math.max(peak, bal); maxDd = Math.max(maxDd, peak - bal);
+      if (dv < 0 && dayStart > 0) worst = Math.max(worst, -dv / dayStart);
+      days.push({date: d, trades: ts.length, wins: ts.filter(function (t) { return t.dollars > 0; }).length, dollars: dv, pct: share(dv, start),
+                 R: r4(ts.reduce(function (s, t) { return s + t.R; }, 0)), balance: bal, since_start_pct: share(bal - start, start)});
+    });
+    var streak = 0, kind = '';
+    for (var i = days.length - 1; i >= 0; i--) {
+      var k = days[i].dollars > 0 ? 'green' : days[i].dollars < 0 ? 'red' : 'flat';
+      if (!kind) kind = k; if (k !== kind) break; streak++;
+    }
+    function group(key, init) {
+      var m = {}, order = [];
+      trades.forEach(function (t) {
+        var g = key(t); if (!m[g]) { m[g] = init(t); order.push(g); }
+        m[g].trades++; if (t.dollars > 0) m[g].wins++; m[g].dollars = r2(m[g].dollars + t.dollars); m[g].R = r4(m[g].R + t.R);
+      });
+      return order.sort().map(function (g) { m[g].pct = share(m[g].dollars, start); return m[g]; });
+    }
+    var months = group(function (t) { return t.date.slice(0, 7); }, function (t) { return {month: t.date.slice(0, 7), trades: 0, wins: 0, dollars: 0, R: 0}; });
+    var byIndex = group(function (t) { return t.index; }, function (t) { return {index: t.index, label: t.label, trades: 0, wins: 0, dollars: 0, R: 0}; });
+    var total = r2(bal - start), n = trades.length, sumR = trades.reduce(function (s, t) { return s + t.R; }, 0), room = r2(bal - start * (1 - OVERALL));
+    var brief = function (r) { return {date: r.date, label: r.label || r.index, play_name: PLAYS[r.play] || ''}; };
+    return {start_balance: start, adjustment: r2(adj), balance: bal, total_dollars: total, total_pct: share(total, start), adjustment_pct: share(adj, start),
+            trades_dollars: r2(trades.reduce(function (s, t) { return s + t.dollars; }, 0)), total_R: r4(sumR), trades: n,
+            wins: trades.filter(function (t) { return t.dollars > 0; }).length, average_R: n ? r4(sumR / n) : null,
+            target: {pct: TARGET, dollars: r2(start * TARGET), reached_pct: start ? r4(total / (start * TARGET)) : 0},
+            overall: {pct: OVERALL, floor: r2(start * (1 - OVERALL)), room: room, room_pct: share(room, start), lost_frac: start ? r4(Math.max(0, -total) / (start * OVERALL)) : 0},
+            daily: {pct: DAILY, worst_day_pct: r4(worst)}, max_drawdown: r2(maxDd), max_drawdown_pct: share(maxDd, start), peak: r2(peak),
+            streak: {days: streak, kind: kind || 'none'}, days: days, months: months, by_index: byIndex, trades_list: trades,
+            pending: pending.map(brief), no_fill: noFill.map(brief)};
+  }
+  // reads the private ledger; base: the job's summary, for the starting balance when settings.json has none
+  function load(key, base) {
+    function get(name) {
+      return fetch(LEDGER + name, {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}})
+        .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (j) { return j ? dec(j.content || '') : null; });
+    }
+    return Promise.all([get('trades.csv'), get('settings.json')]).then(function (res) {
+      var st = {}; try { st = res[1] ? JSON.parse(res[1]) : {}; } catch (err) {}
+      var start = f(st.start_balance) || (base && f(base.start_balance)) || 0;
+      var adj = st.adjustment != null ? f(st.adjustment) : (base ? f(base.adjustment) : 0);
+      if (!start) throw new Error('no starting balance');
+      var s = summarize(res[0] ? parse(res[0]) : [], start, adj);
+      s.live = true;
+      s.stale = !!(base && (Math.abs(f(base.balance) - s.balance) > 0.005 || base.trades !== s.trades));
+      s.updated_new_york = base ? base.updated_new_york : '';
+      return s;
+    });
+  }
+  // ---- the dollar view, as ledger_page.sections writes it for a device with the key ----
+  function e(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;'); }
+  function comma(v, dp) { return Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: dp, maximumFractionDigits: dp}); }
+  function money(v, signed) { var s = '$' + comma(v, 2); return v < 0 ? '−' + s : (signed && v > 0 ? '+' + s : s); }
+  function rr(v) { return (v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + 'R'; }
+  function iso(d) { var p = d.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function longDate(d) { var t = iso(d); return DAYS[t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + MONTHS[t.getUTCMonth()]; }
+  function short(d) { var t = iso(d); return DAYS[t.getUTCDay()].slice(0, 3) + ' ' + t.getUTCDate() + ' ' + MONTHS[t.getUTCMonth()].slice(0, 3); }
+  function how(r) { return r === 'stop' ? 'Stopped out' : r === 'by hand' ? 'Closed by hand' : 'Closed at 16:00'; }
+  function cls(v) { return v >= 0 ? 'pos' : 'neg'; }
+  function bar(frac, c) { var w = Math.max(0, Math.min(1, frac)) * 100; return "<div class='bar " + (c || '') + "' role='presentation'><span style='width:" + w.toFixed(1) + "%'></span></div>"; }
+  function render(s, chartHtml, versusHtml) {
+    var tiles = "<div class='tiles'><div><span>Balance</span><b>" + money(s.balance) + '</b><small>started at ' + money(s.start_balance)
+      + (s.adjustment ? ', ' + money(s.adjustment, true) + ' before the ledger' : '') + '</small></div>'
+      + "<div><span>Profit</span><b class='" + cls(s.total_dollars) + "'>" + money(s.total_dollars, true) + '</b><small>' + rr(s.total_R) + " from the ledger's trades</small></div>"
+      + '<div><span>Trades</span><b>' + s.trades + '</b><small>' + s.wins + ' won' + (s.trades ? ', ' + Math.round(s.wins / s.trades * 100) + '%' : '') + '</small></div>'
+      + '<div><span>Average trade</span><b>' + (s.average_R !== null ? rr(s.average_R) : 'none yet') + '</b><small>in R</small></div></div>';
+    var t = s.target, o = s.overall, dl = s.daily;
+    var prog = "<section class='card'><h3>Progress against the prop firm rules</h3>"
+      + '<p><b>Profit target, ' + Math.round(t.pct * 100) + '%:</b> ' + money(Math.max(0, s.total_dollars)) + ' of ' + money(t.dollars) + ', ' + Math.round(Math.max(0, t.reached_pct) * 100) + '% of the way.</p>' + bar(t.reached_pct, 'good')
+      + '<p><b>Overall loss limit, ' + Math.round(o.pct * 100) + '%:</b> the balance must stay above ' + money(o.floor) + '. Room left: ' + money(o.room) + '.</p>' + bar(o.lost_frac, 'warn')
+      + '<p><b>Daily loss limit, ' + Math.round(dl.pct * 100) + '%:</b> worst day so far lost ' + (dl.worst_day_pct * 100).toFixed(2) + '% of the balance it started with.</p>' + bar(dl.worst_day_pct / dl.pct, 'warn')
+      + "<p class='note'>Largest drop from a high: " + money(s.max_drawdown) + '. '
+      + (s.streak.days ? 'Current run: ' + s.streak.days + ' ' + s.streak.kind + ' ' + (s.streak.days === 1 ? 'day' : 'days') + ' in a row.' : '') + '</p></section>';
+    var last = '';
+    if (s.days.length) {
+      var d = s.days[s.days.length - 1];
+      var lines = s.trades_list.filter(function (x) { return x.date === d.date; }).map(function (x) {
+        return '<li><b>' + e(x.label) + ': ' + e(x.play_name) + '</b><span>' + (x.side === 'buy' ? 'Bought' : 'Sold') + ' ' + x.lots.toFixed(2) + ' lots at ' + comma(x.entry, 1)
+          + (x.fill_source === 'model' ? ', the page price' : '') + '. ' + how(x.exit_reason) + ' at ' + comma(x.exit, 1) + '.' + (x.edited ? ' Edited by hand.' : '') + '</span>'
+          + "<span class='" + cls(x.dollars) + "'>" + money(x.dollars, true) + ', ' + rr(x.R) + '</span></li>';
+      }).join('');
+      last = "<section class='card'><h3>Last session: " + e(longDate(d.date)) + "</h3><ul class='tl'>" + lines + '</ul>'
+        + "<p class='tot'>Day total: " + money(d.dollars, true) + ', ' + rr(d.R) + '. Balance after: ' + money(d.balance) + '.</p></section>';
+    }
+    var pend = '';
+    if (s.pending.length) pend = "<p class='note'>Waiting to be scored: " + e(s.pending.map(function (p) { return p.label + ' ' + p.play_name + ' on ' + p.date; }).join('; ')) + '. Trades are scored after the 16:00 close, in the evening or the next morning.</p>';
+    if (s.no_fill.length) pend += "<p class='note'>Not scored, no fill price: " + e(s.no_fill.map(function (p) { return p.label + ' ' + p.play_name + ' on ' + p.date; }).join('; ')) + '. Type the entry and exit under Edit the ledger, or delete the trade if you did not take it.</p>';
+    function table(rows, first) {
+      return '<table><thead><tr><th></th><th>Trades</th><th>Won</th><th>Dollars</th><th>R</th></tr></thead><tbody>' + rows.map(function (m) {
+        return '<tr><th>' + e(first(m)) + '</th><td>' + m.trades + '</td><td>' + m.wins + "</td><td class='" + cls(m.dollars) + "'>" + money(m.dollars, true) + '</td><td>' + rr(m.R) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    var months = s.months.length ? "<section class='card'><h3>By month</h3>" + table(s.months.slice().reverse(), function (m) { return MONTHS[+m.month.slice(5) - 1] + ' ' + m.month.slice(0, 4); }) + '</section>' : '';
+    var idx = s.by_index.length ? "<section class='card'><h3>By index</h3>" + table(s.by_index, function (m) { return m.label; }) + '</section>' : '';
+    var days = s.days.length ? "<section class='card'><h3>Every trading day</h3><table><thead><tr><th>Day</th><th>Dollars</th><th>R</th><th>Balance</th></tr></thead><tbody>"
+      + s.days.slice().reverse().map(function (d) { return '<tr><th>' + e(short(d.date)) + "</th><td class='" + cls(d.dollars) + "'>" + money(d.dollars, true) + '</td><td>' + rr(d.R) + '</td><td>$' + Math.round(d.balance).toLocaleString('en-US') + '</td></tr>'; }).join('')
+      + '</tbody></table></section>' : '';
+    var alltr = s.trades_list.length ? "<section class='card'><h3>Every trade</h3><table class='trades'><thead><tr><th>Day</th><th>Trade</th><th>In and out</th><th>Result</th></tr></thead><tbody>"
+      + s.trades_list.slice().reverse().map(function (x) {
+        return '<tr><th>' + e(short(x.date)) + '</th><td>' + e(x.label) + '<br><small>' + e(x.play_name) + ', ' + e(x.side) + ' ' + x.lots.toFixed(2) + '</small></td>'
+          + '<td>' + comma(x.entry, 1) + '<br><small>' + (x.exit_reason === 'stop' ? 'stop' : x.exit_reason === 'by hand' ? 'by hand' : '16:00') + ' ' + comma(x.exit, 1) + '</small></td>'
+          + "<td class='" + cls(x.dollars) + "'>" + money(x.dollars, true) + '<br><small>' + rr(x.R) + '</small></td></tr>';
+      }).join('') + '</tbody></table></section>' : '';
+    var empty = s.trades ? '' : "<section class='card'><p>No scored trades yet. Tick a step on the daily page after you place the trade. It is scored after the 16:00 close.</p></section>";
+    var asOf = s.stale ? "<p class='note stale-note'>The chart and the comparison with the rule are from the last run" + (s.updated_new_york ? ', ' + e(s.updated_new_york) + ' New York' : '') + ', before your latest change. They update at the next run.</p>' : '';
+    var foot = "<p class='note'>The progress section measures from a starting balance of " + money(s.start_balance) + '.</p>'
+      + "<span id='ed-data' hidden></span>";
+    var vs = versusHtml ? asOf + versusHtml : '', ch = chartHtml ? (versusHtml ? '' : asOf) + chartHtml : '';
+    return tiles + empty + last + pend + vs + prog + ch + days + months + idx + alltr + foot;
+  }
+  // the edit form reads the starting balance from this mark, as it does from the job's view
+  function mark(s) { var m = document.getElementById('ed-data'); if (m) { m.dataset.start = s.start_balance.toFixed(2); m.dataset.adj = (s.adjustment || 0).toFixed(2); } }
+  window.whLive = {summarize: summarize, load: load, render: render, parse: parse, mark: mark};
+})();
+</script><script>
+(function () {
   var KEYNAME = 'wildhorse-ledger-key', API = 'https://api.github.com/repos/second-formation/wildhorse-ledger', MARK = '<!-- wild horse ledger view -->';
   var main = document.getElementById('lg-main'), modeEl = document.getElementById('lg-mode');
   function chart() { var c = document.getElementById('lg-chart'); if (c && window.whChart) { try { whChart('lg', JSON.parse(c.getAttribute('data-pts'))); } catch (err) {} } }
   chart();
   var key = ''; try { key = localStorage.getItem(KEYNAME) || ''; } catch (err) {}
   if (!key || !main) return;
-  fetch(API + '/contents/ledger_view.html', {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
-    .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-    .then(function (t) {
-      if (t.indexOf(MARK) !== 0) throw new Error('not the view');
-      main.innerHTML = t; chart();
-      if (modeEl) modeEl.textContent = 'Dollars are shown because this device has your ledger key. Other devices see percent and R only.';
-      document.dispatchEvent(new Event('wh-private-view'));
-    })
-    .catch(function () { if (modeEl) modeEl.textContent = 'Percent and R are shown. The dollar view could not be read from your private ledger. It is written at the next run.'; });
+  function raw(name) {
+    return fetch(API + '/contents/' + name, {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); });
+  }
+  // the job's dollar view gives the balance chart and the comparison with the rule; the rest is worked out here from the ledger
+  function show() {
+    var frag = raw('ledger_view.html').catch(function () { return ''; }), base = raw('summary.json').then(JSON.parse).catch(function () { return null; });
+    return Promise.all([frag, base]).then(function (res) {
+      var t = res[0] && res[0].indexOf(MARK) === 0 ? res[0] : '', box = document.createElement('div');
+      box.innerHTML = t;
+      var c = box.querySelector('#lg-chart'), v = box.querySelector('#versus');
+      var chartHtml = c ? c.closest('section').outerHTML : '', versusHtml = v ? v.outerHTML : '';
+      if (!window.whLive) throw new Error('no live view');
+      return window.whLive.load(key, res[1]).then(function (s) {
+        main.innerHTML = window.whLive.render(s, chartHtml, versusHtml); window.whLive.mark(s); chart();
+        if (modeEl) modeEl.textContent = 'Dollars are shown because this device has your ledger key. Other devices see percent and R only.';
+        document.dispatchEvent(new Event('wh-private-view'));
+      }).catch(function () {
+        if (!t) throw new Error('no view');
+        main.innerHTML = t; chart();
+        if (modeEl) modeEl.textContent = 'Dollars are shown as of the last run. Your latest changes could not be read from the ledger.';
+        document.dispatchEvent(new Event('wh-private-view'));
+      });
+    }).catch(function () { if (modeEl) modeEl.textContent = 'Percent and R are shown. The dollar view could not be read from your private ledger.'; });
+  }
+  show();
+  document.addEventListener('wh-ledger-changed', show);
 })();
 </script><script>
 (function () {
@@ -270,9 +460,22 @@ function whChart(uid, pts) {
     out.sort(function (a, b) { return (a.date + (a.ticked_ny || '') + a.index).localeCompare(b.date + (b.ticked_ny || '') + b.index); });
     return problem ? {problem: problem} : {rows: out};
   }
-  function publishNow() {
-    return call('https://api.github.com/repos/' + SITE + '/actions/workflows/daily.yml/dispatches', 'POST', {ref: 'main'}).then(function (res) { return res.status === 204; }).catch(function () { return false; });
-  }
+  // for the screenshot reader: read the ledger fresh, change rows, save, start the job
+  window.whLedger = {
+    PLAYS: PLAYS,
+    hasKey: function () { return !!key; },
+    rows: function () { return getFile('trades.csv').then(function (f) { return f.text ? parse(f.text) : []; }); },
+    saveRows: function (fn, msg) {
+      return getFile('trades.csv').then(function (f) {
+        var rs = f.text ? parse(f.text) : []; fn(rs);
+        return putFile('trades.csv', toText(rs), f.sha, msg);
+      }).then(function () {
+        if (!body.hidden) loadAll();
+        document.dispatchEvent(new Event('wh-ledger-changed'));
+        return 'Saved. The balance and the results above are updated.';
+      });
+    }
+  };
   $('ed-save').addEventListener('click', function () {
     var c = collect();
     if (c.problem) { say(c.problem); return; }
@@ -284,10 +487,10 @@ function whChart(uid, pts) {
     if ((sb && sb > 0 && sb !== num(settings.start_balance)) || adj !== (num(settings.adjustment) || 0)) {
       chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb && sb > 0 ? sb : settings.start_balance, adjustment: adj}), null, 1) + '\n', setSha, 'Set the starting balance'); });
     }
-    chain.then(function () { return publishNow(); }).then(function (ok) {
+    chain.then(function () {
       return loadAll().then(function () {
-        say(ok ? 'Saved. The results on this page and the daily page update in about two minutes. Reload then.'
-               : 'Saved to your ledger. The results update at the next scheduled run, after the close or before the open. To make them update within minutes, give the ledger key Actions read and write on wildhorse-daily.');
+        document.dispatchEvent(new Event('wh-ledger-changed'));
+        say('Saved. The balance and the results above are updated.');
       });
     }).catch(function (err) { say(err.message); });
   });
@@ -316,36 +519,231 @@ function whChart(uid, pts) {
 })();
 </script><script>
 (function () {
-  var box = document.getElementById('jobbar'); if (!box) return;
-  var key = ''; try { key = localStorage.getItem('wildhorse-ledger-key') || ''; } catch (err) {}
-  if (!key) return;
-  var SITE = 'second-formation/wildhorse-daily', reloadMs = 150000;
-  var row = document.createElement('div'); row.className = 'jb-row';
-  var out = document.createElement('p'); out.className = 'jb-out'; out.setAttribute('role', 'status');
-  function mk(label, done) {
-    var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.addEventListener('click', function () { start(done); });
-    row.appendChild(b); return b;
+  var LEVEL = [['US500', 1000, 15000], ['NAS100', 15000, 40000], ['US30', 40000, 90000]];  // index by the close price level
+  var NAME = {US500: 'S&P 500', NAS100: 'Nasdaq 100', US30: 'Dow 30'};
+  var TXSYM = {US500: 'SPX500', NAS100: 'NAS100', US30: 'US30'};
+  function byLevel(p) { for (var i = 0; i < LEVEL.length; i++) if (p >= LEVEL[i][1] && p < LEVEL[i][2]) return LEVEL[i][0]; return ''; }
+  function symOf(t) {
+    var s = t.toUpperCase().replace(/\s+/g, '');
+    if (/SPX|SP500|SPX5|PX500/.test(s)) return 'US500';
+    if (/NAS|NAS1|AS100/.test(s)) return 'NAS100';
+    if (/US30|USSO|US3O|U530/.test(s)) return 'US30';
+    return '';
   }
-  var buttons = [mk('Score my trades', 'Scoring has started. Your results show in about two minutes; this page reloads itself then.'),
-                 mk("Build today's trades", "The build has started. The new page shows in about two minutes; this page reloads itself then.")];
-  function start(done) {
-    buttons.forEach(function (b) { b.disabled = true; });
-    out.textContent = 'Starting the job.';
-    fetch('https://api.github.com/repos/' + SITE + '/actions/workflows/daily.yml/dispatches', {method: 'POST',
-      headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
-      .then(function (r) {
-        if (r.status === 204) {
-          out.textContent = done;
-          setTimeout(function () { location.replace(location.pathname + '?t=' + Date.now()); }, reloadMs);
-          return;
+  function sideOf(t) {
+    var s = ' ' + t.toLowerCase() + ' ';
+    if (/\bbuy\b|\bbuv\b|\bbuj\b/.test(s)) return 'buy';
+    if (/\bsel+\b|\bsen\b|\bsell\b|\bse11\b/.test(s)) return 'sell';
+    return '';
+  }
+  // the profit at the end of a header line: "+320.72", "-413.34", "=34.36" (a misread minus), "-41334" (a lost decimal point)
+  function profitOf(t) {
+    var m = /([+\-=−–—~])?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*[^\d]*$/.exec(t);
+    if (!m) return null;
+    var digits = m[2].replace(/,/g, ''), sign = m[1] ? (m[1] === '+' ? 1 : -1) : 0;
+    var v;
+    if (/\./.test(digits)) v = parseFloat(digits);
+    else if (digits.length >= 3) v = parseInt(digits, 10) / 100;           // TX3 shows two decimals; the point was lost
+    else return null;
+    return {abs: v, sign: sign, guessedPoint: !/\./.test(digits)};
+  }
+  function nyDate(y, mo, d, h, mi, s) {
+    var t = new Date(Date.UTC(y, mo - 1, d, h, mi, s)), o = {};
+    new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
+      .formatToParts(t).forEach(function (p) { o[p.type] = p.value; });
+    return {date: o.year + '-' + o.month + '-' + o.day, hm: o.hour + ':' + o.minute};
+  }
+  // One OCR text to blocks. A block is anchored on its "dd/mm/yyyy hh:mm:ss volume price" line, the steadiest line in the read;
+  // the header above it (symbol, side, profit) is read where it can be.
+  function parse(text) {
+    var lines = text.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean), out = [], total = null;
+    for (var i = 0; i < lines.length; i++) {
+      var a = /(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+(\d+[.,]\d{1,2})\s+(\d[\d,]*[.,]\d{1,2})/.exec(lines[i]);
+      if (a) {
+        var head = '';
+        for (var j = i - 1; j >= 0 && j >= i - 3; j--) { if (/close\s*time|volume/i.test(lines[j])) continue; head = lines[j]; break; }
+        var price = parseFloat(a[8].replace(/,(\d{1,2})$/, '.$1').replace(/,/g, '')), vol = parseFloat(a[7].replace(',', '.'));
+        var ny = nyDate(+a[3], +a[2], +a[1], +a[4], +a[5], +a[6]);
+        out.push({index: byLevel(price), readSymbol: symOf(head), side: sideOf(head), profit: profitOf(head), lots: vol, exit: price,
+                  utc: a[3] + '-' + a[2] + '-' + a[1] + ' ' + a[4] + ':' + a[5] + ':' + a[6], date: ny.date, nyTime: ny.hm, head: head});
+      }
+      if (/total\s*prof/i.test(lines[i])) {
+        for (var k = i; k < Math.min(lines.length, i + 4); k++) {
+          var tm = /([+\-=−–—])?\s*(\d[\d,]*\.\d{2})/.exec(lines[k].replace(/total\s*profit/i, ''));
+          if (tm) { total = (tm[1] && tm[1] !== '+' ? -1 : 1) * parseFloat(tm[2].replace(/,/g, '')); break; }
         }
-        buttons.forEach(function (b) { b.disabled = false; });
-        out.textContent = (r.status === 403 || r.status === 404 ? 'The ledger key cannot start the job. It needs Actions read and write on wildhorse-daily.' : 'GitHub answered with error ' + r.status + '.') + ' You can start "Wild Horse daily" on GitHub instead.';
-      }).catch(function () { buttons.forEach(function (b) { b.disabled = false; }); out.textContent = 'Could not reach GitHub. Check the connection and try again.'; });
+      }
+    }
+    return {blocks: out, total: total};
   }
-  box.appendChild(row); box.appendChild(out);
-  out.textContent = 'Both buttons run the same job: it scores the trades in your ledger and builds the page.';
-  box.hidden = false;
+  // several reads of the same screenshot into one: blocks are the same trade when their close price, volume and time agree
+  function merge(reads) {
+    var base = null;
+    reads.forEach(function (r) { if (!base || r.blocks.length > base.blocks.length) base = r; });
+    if (!base) return {blocks: [], total: null};
+    var blocks = base.blocks.map(function (b) { return Object.assign({profits: []}, b); });
+    var total = null;
+    reads.forEach(function (r) {
+      if (total === null && r.total !== null) total = r.total;
+      r.blocks.forEach(function (b) {
+        var t = null;
+        blocks.forEach(function (x) { if (!t && !x._taken && x.exit === b.exit && Math.abs(x.lots - b.lots) < 1e-9 && x.utc === b.utc) t = x; });
+        if (!t) return;
+        t._taken = true;
+        if (b.profit) t.profits.push(b.profit);
+        if (!t.side && b.side) t.side = b.side;
+        if (!t.readSymbol && b.readSymbol) t.readSymbol = b.readSymbol;
+      });
+      blocks.forEach(function (x) { delete x._taken; });
+    });
+    return {blocks: blocks, total: total};
+  }
+  function n(v) { var x = parseFloat(String(v == null ? '' : v).replace(/[,$ ]/g, '')); return isFinite(x) ? x : null; }
+  function tol(p) { return Math.max(0.05, 0.002 * Math.abs(p)); }
+  // Blocks to ledger rows. rows: the ledger's rows for any days. Returns one result per block and the rows of the same day
+  // with no block, each with what to save and anything to check.
+  function match(read, rows) {
+    var res = [], used = {}, dates = {};
+    read.blocks.forEach(function (b) { dates[b.date] = true; });
+    var day = rows.filter(function (r) { return dates[r.date] && r.index !== 'CLOSE' && r.play && r.play !== 'close'; });
+    read.blocks.forEach(function (b, bi) {
+      var flags = [], cands = day.filter(function (r, i) { r._i = i; return !used[i] && r.date === b.date && r.index === b.index; });
+      var row = null;
+      [function (r) { return Math.abs((n(r.lots) || 0) - b.lots) < 0.005 && (!b.side || r.side === b.side); },
+       function (r) { return Math.abs((n(r.lots) || 0) - b.lots) < 0.005; },
+       function (r) { return !b.side || r.side === b.side; }].some(function (ok) { row = cands.filter(ok)[0] || null; return !!row; });
+      if (row) used[row._i] = true;
+      if (!b.index) flags.push('The close price ' + b.exit + ' is not at any index\'s level.');
+      if (b.readSymbol && b.index && b.readSymbol !== b.index) flags.push('The symbol read as ' + TXSYM[b.readSymbol] + ' but the price is at the ' + NAME[b.index] + ' level.');
+      var out = {block: b, row: row, flags: flags, save: null};
+      if (!row) { flags.push('Your ledger has no ' + (NAME[b.index] || '') + ' trade of ' + b.lots + ' lots on ' + b.date + '. Add it by hand if you took it.'); res.push(out); return; }
+      var side = row.side || b.side, d = side === 'sell' ? -1 : 1, pv = n(row.dollars_per_point_1lot) || 1, stop = n(row.stop_points);
+      if (b.side && row.side && b.side !== row.side) flags.push('TX3 shows a ' + b.side + '; your ledger has a ' + row.side + '. The ledger\'s side is kept.');
+      if (Math.abs((n(row.lots) || 0) - b.lots) >= 0.005) flags.push('TX3 shows ' + b.lots + ' lots; your ledger has ' + (row.lots || 'none') + '. TX3\'s lots are saved.');
+      var fill = n(row.fill) !== null ? n(row.fill) : n(row.entry), computed = fill !== null ? d * (b.exit - fill) * pv * b.lots : null;
+      // choose the profit: a read that agrees with the prices first, then the read itself, then the prices
+      var profit = null, how = '';
+      var reads = (b.profits || (b.profit ? [b.profit] : [])).map(function (p) { return p.sign ? p.sign * p.abs : (computed !== null ? (computed >= 0 ? 1 : -1) * p.abs : null); }).filter(function (v) { return v !== null; });
+      if (computed !== null) { reads.some(function (v) { if (Math.abs(v - computed) <= tol(v)) { profit = v; how = 'read'; return true; } return false; }); }
+      if (profit === null && reads.length) { profit = reads[0]; how = 'read'; if (computed !== null) flags.push('TX3 shows ' + money(profit) + ' but your fill of ' + fill + ' gives ' + money(computed) + '. Check the fill price.'); }
+      if (profit === null && computed !== null) { profit = Math.round(computed * 100) / 100; how = 'prices'; flags.push('The profit could not be read. ' + money(profit) + ' is worked out from your fill and TX3\'s close price.'); }
+      if (profit === null) { flags.push('Neither the profit nor a fill price is available. Type the trade by hand.'); res.push(out); return; }
+      var entry = fill, derived = false;
+      if (entry === null) { entry = b.exit - d * profit / (pv * b.lots); derived = true; flags.push('No fill price was typed. The entry ' + entry.toFixed(2) + ' is worked out from TX3\'s profit.'); }
+      var pts = d * (b.exit - entry), reason = '16:00 close';
+      if (b.nyTime < '15:59') {
+        var stopPx = stop ? entry - d * stop : null;
+        reason = stopPx !== null && Math.abs(b.exit - stopPx) <= 0.15 * stop ? 'stop' : 'by hand';
+        flags.push('Closed at ' + b.nyTime + ' New York, before 16:00: saved as ' + (reason === 'stop' ? 'stopped out' : 'closed by hand') + '.');
+      }
+      out.save = {lots: String(b.lots), entry: entry.toFixed(2), exit: b.exit.toFixed(2), exit_reason: reason, points: pts.toFixed(2),
+                  dollars: profit.toFixed(2), R: stop ? (pts / stop).toFixed(4) : '', side: side, how: how, derived: derived};
+      res.push(out);
+    });
+    var missing = day.filter(function (r, i) { return !used[i]; });
+    var sum = res.reduce(function (s, x) { return s + (x.save ? n(x.save.dollars) : 0); }, 0);
+    return {results: res, missing: missing, sum: Math.round(sum * 100) / 100, total: read.total,
+            totalOk: read.total !== null && Math.abs(sum - read.total) < 0.015 + 0.005 * res.length};
+  }
+  function money(v) { return (v < 0 ? 'a loss of $' : '$') + Math.abs(v).toFixed(2); }
+  window.whShot = {parse: parse, merge: merge, match: match, money: money, NAME: NAME};
+})();
+</script><script>
+(function () {
+  var box = document.getElementById('shot'); if (!box || !window.whLedger || !window.whShot) return;
+  var L = window.whLedger, S = window.whShot;
+  var file = document.getElementById('sh-file'), st = document.getElementById('sh-status'), out = document.getElementById('sh-out');
+  var TJS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  var OPTS = {workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+              corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+              langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'};
+  window.whShotOpts = window.whShotOpts || {};
+  function say(t) { st.textContent = t; }
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; }
+  function lib() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (ok, bad) {
+      var s = document.createElement('script'); s.src = window.whShotOpts.script || TJS;
+      s.onload = function () { ok(window.Tesseract); }; s.onerror = function () { bad(new Error('The reader could not be loaded. Check the connection and try again.')); };
+      document.head.appendChild(s);
+    });
+  }
+  function images(f) {
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        var g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        var plain = c.toDataURL('image/png'), d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+        for (var i = 0; i < p.length; i += 4) { var v = Math.min(p[i], p[i + 1], p[i + 2]) < 180 ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
+        g.putImageData(d, 0, 0);
+        URL.revokeObjectURL(url); ok([c.toDataURL('image/png'), plain]);
+      };
+      img.onerror = function () { bad(new Error('That file could not be opened as a picture.')); };
+      img.src = url;
+    });
+  }
+  function draw(m, rows) {
+    out.textContent = '';
+    var ok = m.totalOk && !m.missing.length && m.results.every(function (x) { return x.save && !x.flags.length; });
+    var sum = el('p', 'sh-sum');
+    if (m.total === null) sum.appendChild(el('span', 'sh-bad', 'The Total Profit line could not be read, so the lines cannot be checked against it. '));
+    else sum.appendChild(el('span', m.totalOk ? 'sh-ok' : 'sh-bad', (m.totalOk ? 'The trades add up to TX3\'s Total Profit, ' : 'The trades add up to ' + S.money(m.sum) + ', not TX3\'s Total Profit of ') + S.money(m.total) + '. '));
+    out.appendChild(sum);
+    var ul = el('ul', 'sh-list');
+    m.results.forEach(function (x) {
+      var b = x.block, li = el('li');
+      li.appendChild(el('b', null, (S.NAME[b.index] || 'Unknown') + (x.row ? ', ' + ((window.whLedger.PLAYS || {})[x.row.play] || x.row.play) : '')));
+      if (x.save) li.appendChild(el('div', null, (x.save.side === 'sell' ? 'Sold ' : 'Bought ') + x.save.lots + ' lots at ' + x.save.entry + ', closed at ' + x.save.exit + ': ' + S.money(+x.save.dollars) + (x.save.R ? ' (' + Math.abs(+x.save.R).toFixed(2) + 'R)' : ', no R without a stop') + '.'));
+      if (x.row && x.row.status === 'scored') li.appendChild(el('div', 'note', 'The ledger has ' + S.money(+x.row.dollars || 0) + ' for it now.'));
+      if (!x.flags.length && x.save) li.appendChild(el('div', 'sh-ok', 'Checked against your fill.'));
+      x.flags.forEach(function (f) { li.appendChild(el('div', 'sh-bad', f)); });
+      ul.appendChild(li);
+    });
+    m.missing.forEach(function (r) {
+      var li = el('li'); li.appendChild(el('b', null, (S.NAME[r.index] || r.index) + ', ' + ((window.whLedger.PLAYS || {})[r.play] || r.play)));
+      li.appendChild(el('div', 'sh-bad', 'This trade is in your ledger on ' + r.date + ' but not in the screenshot. If you did not take it, delete it below. If the screenshot cut it off, take one that shows every trade.'));
+      ul.appendChild(li);
+    });
+    out.appendChild(ul);
+    var savable = m.results.filter(function (x) { return x.save; });
+    if (!savable.length) { say('Nothing could be matched to your ledger.'); return; }
+    var btn = el('button', 'ed-save', ok ? 'Save these results' : 'Save anyway, I checked them');
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      btn.disabled = true; say('Saving.');
+      L.saveRows(function (cur) {
+        savable.forEach(function (x) {
+          var r = cur.filter(function (c) { return c.date === x.row.date && c.index === x.row.index && (c.play === 'NB') === (x.row.play === 'NB') && c.play === x.row.play; })[0];
+          if (!r) return;
+          Object.assign(r, {lots: x.save.lots, entry: x.save.entry, exit: x.save.exit, exit_reason: x.save.exit_reason, points: x.save.points,
+                            dollars: x.save.dollars, R: x.save.R, status: 'scored', fill_source: 'typed', edited: 'yes', scored_utc: new Date().toISOString().slice(0, 16).replace('T', ' ')});
+          if (!r.fill) r.fill = x.save.entry;
+          r.note = (r.note ? r.note + ' ' : '') + 'From the TX3 screenshot.';
+        });
+      }, 'Closed trades from a TX3 screenshot').then(function (msg) { say(msg); out.textContent = ''; file.value = ''; })
+        .catch(function (err) { btn.disabled = false; say(err.message); });
+    });
+    out.appendChild(btn);
+    say(ok ? 'Everything checks. Tap Save.' : 'Check the lines marked in red before you save.');
+  }
+  file.addEventListener('change', function () {
+    var f = file.files && file.files[0]; if (!f) return;
+    out.textContent = ''; say('Reading the screenshot. This takes about half a minute the first time.');
+    var T;
+    lib().then(function (t) { T = t; return images(f); }).then(function (imgs) {
+      return T.createWorker('eng', 1, Object.assign({}, OPTS, window.whShotOpts.paths || {})).then(function (w) {
+        var texts = [];
+        return imgs.reduce(function (p, im) { return p.then(function () { return w.recognize(im).then(function (r) { texts.push(r.data.text); }); }); }, Promise.resolve())
+          .then(function () { w.terminate(); return texts; });
+      });
+    }).then(function (texts) {
+      window.whShotTexts = texts;
+      var read = S.merge(texts.map(S.parse));
+      if (!read.blocks.length) { say('No closed trades were found in that picture. Use a screenshot of the Closed tab.'); return; }
+      return L.rows().then(function (rows) { draw(S.match(read, rows), rows); });
+    }).catch(function (err) { say(err.message || 'The screenshot could not be read.'); });
+  });
+  box.hidden = !L.hasKey();
 })();
 </script></body></html>
