@@ -252,6 +252,7 @@ def summarize(rows, start_balance, labels, now_ny, adjustment=0.0):
     scored = [r for r in rows if r.get("status") == "scored" and r.get("index") != "CLOSE"]
     pending = [r for r in rows if r.get("index") != "CLOSE" and r.get("play") and r.get("status") in ("", None)]
     unscorable = [r for r in rows if r.get("index") != "CLOSE" and r.get("status") in ("no data", "no session")]
+    no_fill = [r for r in rows if r.get("index") != "CLOSE" and r.get("status") == "no fill"]
     trades = [dict(date=r["date"], index=r["index"], label=r.get("label") or labels.get(r["index"], r["index"]), play=r.get("play", ""),
                    play_name=E.PLAY_NAME.get(r.get("play", ""), r.get("play", "")), side=r.get("side", ""), lots=f(r.get("lots")),
                    entry=f(r.get("entry")), exit=f(r.get("exit")), exit_reason=r.get("exit_reason", ""), fill_source=r.get("fill_source", ""),
@@ -306,7 +307,8 @@ def summarize(rows, start_balance, labels, now_ny, adjustment=0.0):
         best_day=max(days, key=lambda x: x["dollars"]) if days else None, worst_day=min(days, key=lambda x: x["dollars"]) if days else None,
         days=days, months=sorted(months.values(), key=lambda m: m["month"]), by_index=sorted(by_index.values(), key=lambda m: m["index"]),
         trades_list=trades, pending=[dict(date=r["date"], label=r.get("label") or r["index"], play_name=E.PLAY_NAME.get(r.get("play", ""), "")) for r in pending],
-        unscorable=len(unscorable))
+        unscorable=len(unscorable),
+        no_fill=[dict(date=r["date"], label=r.get("label") or r["index"], play_name=E.PLAY_NAME.get(r.get("play", ""), "")) for r in no_fill])
 
 
 def public_view(s):
@@ -542,6 +544,9 @@ def sections(s, private, labels=None):
     if s["pending"]:
         pend = ("<p class='note'>Waiting to be scored: " + e("; ".join(f"{p['label']} {p['play_name']} on {p['date']}" for p in s["pending"]))
                 + ". Trades are scored after the 16:00 close, in the evening or the next morning.</p>")
+    if s.get("no_fill"):
+        pend += ("<p class='note'>Not scored, no fill price: " + e("; ".join(f"{p['label']} {p['play_name']} on {p['date']}" for p in s["no_fill"]))
+                 + ". Type the entry and exit under Edit the ledger, or delete the trade if you did not take it.</p>")
     head = "Dollars" if P else "Percent"
 
     def table(rows, first):

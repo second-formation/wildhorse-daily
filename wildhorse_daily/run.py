@@ -771,7 +771,7 @@ LEDGER_JS = """
   function mutate(fn, msg) {
     function attempt(n) {
       return load().then(function (cur) {
-        fn(cur.rows);
+        if (fn(cur.rows) === false) { rowsCache = cur.rows; return; }   // nothing to change: no save
         return save(cur.rows, cur.sha, msg).then(function () { rowsCache = cur.rows; say('Saved to your ledger at ' + nyNow() + ' New York time.'); });
       }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); report(err); });
     }
@@ -806,6 +806,12 @@ LEDGER_JS = """
     rows[i] = row;
   }
   function remove(rows, id) { var i = find(rows, id); if (i >= 0 && rows[i].status !== 'scored') rows.splice(i, 1); }
+  // A ticket that says SKIP (a noon buy against a sale still open) or No trade (the daily cap leaves no room) is not a trade:
+  // nothing is saved for it, and a row saved for it earlier is taken out.
+  function noTrade(id) {
+    var t = document.querySelector('.ticket[data-index="' + id + '"]');
+    return !!(t && (t._skip || (t._lots !== null && t._lots !== undefined && t._lots <= 0)));
+  }
 
   // ---- the prompt: ticking a step asks for the trade's real numbers before the step is closed out ----
   function modal(title, intro, build, onSave, extra) {
@@ -834,6 +840,13 @@ LEDGER_JS = """
   }
   function n(v) { var x = parseFloat(String(v || '').replace(/[,$ ]/g, '')); return isFinite(x) ? x : null; }
   function promptTrade(id, done) {
+    if (noTrade(id)) {
+      if (window.whDone) window.whDone.set(id, true);
+      mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date + ', no trade');
+      say('Marked done. The ticket says no trade, so nothing was saved to your ledger.');
+      if (done) done();
+      return;
+    }
     var r = rowFor(id), t = document.querySelector('.ticket[data-index="' + id + '"]');
     var side, lots, fill, stop;
     modal((r.label || id) + ': ' + (data.play_names[r.play] || 'trade'), 'Record the trade as your platform shows it. These numbers go to your ledger.', function (f) {
@@ -916,7 +929,15 @@ LEDGER_JS = """
     var box = boxOf(id);
     if (!box || !box.checked) return;
     clearTimeout(timers[id]);
-    timers[id] = setTimeout(function () { var r = rowFor(id); mutate(function (rows) { upsert(rows, r); }, 'Update ' + id + ' ' + data.date); }, 1500);
+    // only a trade already saved follows its ticket. A step marked done with "I did not take this trade" has no row and gets none
+    timers[id] = setTimeout(function () {
+      var r = rowFor(id), skip = noTrade(id);
+      mutate(function (rows) {
+        var i = find(rows, id);
+        if (i < 0 || rows[i].status === 'scored') return false;
+        if (skip) remove(rows, id); else upsert(rows, r);
+      }, (skip ? 'Remove ' : 'Update ') + id + ' ' + data.date);
+    }, 1500);
   }
   Array.prototype.forEach.call(document.querySelectorAll('.ticket'), function (t) {
     var id = t.dataset.index;
@@ -996,6 +1017,7 @@ LEDGER_JS = """
         panel.appendChild(el('p', 'note', 'No scored trades yet. Tick a step after you place the trade. It is scored after the 16:00 close.'));
       }
       if (L.pending && L.pending.length) panel.appendChild(el('p', 'note', L.pending.length + (L.pending.length === 1 ? ' trade is' : ' trades are') + ' waiting to be scored after the close.'));
+      if (L.no_fill && L.no_fill.length) panel.appendChild(el('p', 'note', L.no_fill.length + (L.no_fill.length === 1 ? ' trade has' : ' trades have') + ' no fill price and ' + (L.no_fill.length === 1 ? 'is' : 'are') + ' not scored. Type the entry and exit on the ledger page, or delete the trade if you did not take it.'));
       panel.appendChild(el('p', 'note', 'Updated ' + L.updated_new_york + ' New York time.' + (L.patched ? ' The account numbers saved from this device are shown. The ledger page catches up at the next run.' : '')
         + (pub ? (key ? ' Percent and R are shown. The dollar view is written to your private ledger at the next run.' : ' Percent and R are shown. Dollars show on a device that has the ledger key.') : '')));
     }).catch(function () { panel.hidden = true; });

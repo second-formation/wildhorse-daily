@@ -30,21 +30,40 @@ class LedgerScoring(unittest.TestCase):
         return dict(date=day.isoformat(), index="TEST", play=play, side=side, lots=lots, fill=fill,
                     stop_points=f"{self.ix.atr_prev[day]}", dollars_per_point_1lot=pv, ticked_ny="")
 
-    def test_model_fill_matches_the_engine(self):
+    def page_fill(self, day, side):
+        """The engine's own 09:30 price: the ask for a buy, the bid for a sell."""
+        c, sp = self.ix.grid[day][E.S0930][0], self.ix.grid[day][E.S0930][3]
+        return f"{c + sp if side == 'buy' else c:.6f}"
+
+    def test_no_fill_is_not_scored(self):
+        day = self.days[-1]
+        r = self.row(day, "NB", "buy")
+        self.assertFalse(L.score(self.ix, day, r))
+        self.assertEqual(r["status"], "no fill")
+        self.assertNotIn("dollars", r)
+        rows = [r]
+        counts = L.score_ledger(rows, {"TEST": self.ix}, day + timedelta(days=1))
+        self.assertEqual(counts["no_fill"], 1)
+        self.assertEqual(counts["scored"], 0)
+        r["fill"] = self.page_fill(day, "buy")
+        counts = L.score_ledger(rows, {"TEST": self.ix}, day + timedelta(days=1))
+        self.assertEqual(counts["scored"], 1)
+
+    def test_engine_fill_matches_the_engine(self):
         checked = 0
         for day in self.days:
             for play, side, j in (("P1", "buy", 0), ("P2", "sell", 1)):
-                r = self.row(day, play, side)
+                r = self.row(day, play, side, fill=self.page_fill(day, side))
                 self.assertTrue(L.score(self.ix, day, r))
                 self.assertAlmostEqual(float(r["R"]), self.ix.res[day][j], places=3)
-                self.assertEqual(r["fill_source"], "model")
+                self.assertEqual(r["fill_source"], "typed")
                 self.assertAlmostEqual(float(r["dollars"]), float(r["points"]) * 1.5 * 2, places=1)
                 checked += 1
         self.assertGreater(checked, 10)
 
     def test_typed_fill_moves_the_result_by_the_difference(self):
         day = self.days[-1]
-        base = self.row(day, "P1", "buy")
+        base = self.row(day, "P1", "buy", fill=self.page_fill(day, "buy"))
         L.score(self.ix, day, base)
         if base["exit_reason"] != "16:00 close":
             self.skipTest("the made-up day stopped out")
@@ -57,7 +76,7 @@ class LedgerScoring(unittest.TestCase):
         for side, play in (("buy", "P1"), ("sell", "P2")):
             stopped = 0
             for day in self.days:
-                r = self.row(day, play, side)
+                r = self.row(day, play, side, fill=self.page_fill(day, side))
                 r["stop_points"] = "2.0"
                 L.score(self.ix, day, r)
                 if r["exit_reason"] == "stop":
@@ -69,8 +88,9 @@ class LedgerScoring(unittest.TestCase):
     def test_waiting_and_close_rows(self):
         today = self.days[-1]
         later = today + timedelta(days=1)
-        rows = [self.row(today, "P1", "buy"), dict(date=today.isoformat(), index="CLOSE", play="close"),
-                self.row(self.days[-2], "P1", "buy"), dict(self.row(today, "P1", "buy"), date=later.isoformat())]
+        rows = [self.row(today, "P1", "buy", fill=self.page_fill(today, "buy")), dict(date=today.isoformat(), index="CLOSE", play="close"),
+                self.row(self.days[-2], "P1", "buy", fill=self.page_fill(self.days[-2], "buy")),
+                dict(self.row(today, "P1", "buy", fill=self.page_fill(today, "buy")), date=later.isoformat())]
         counts = L.score_ledger(rows, {"TEST": self.ix}, today)
         self.assertEqual(counts["scored"], 2)          # yesterday, and today because its 16:00 close is in the prices
         self.assertEqual(counts["waiting"], 1)
@@ -114,7 +134,7 @@ class LedgerScoring(unittest.TestCase):
 
     def test_scored_rows_are_left_alone(self):
         day = self.days[-3]
-        r = self.row(day, "P1", "buy")
+        r = self.row(day, "P1", "buy", fill=self.page_fill(day, "buy"))
         r.update(status="scored", R="9.9")
         L.score_ledger([r], {"TEST": self.ix}, self.days[-1])
         self.assertEqual(r["R"], "9.9")

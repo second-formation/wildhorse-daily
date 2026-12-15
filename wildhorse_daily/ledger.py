@@ -78,10 +78,9 @@ def score(ix, day, row):
         return False
     fill = num(row.get("fill"))
     if fill is None:
-        fill = g[s][0] + g[s][3] if d > 0 else g[s][0]
-        row["fill_source"] = "model"
-    else:
-        row["fill_source"] = "typed"
+        row["status"] = "no fill"           # never scored at the page's price: the reader types the fill or deletes the trade
+        return False
+    row["fill_source"] = "typed"
     stop = fill - d * stop_pts
     exit_px, reason, last_sp = None, "16:00 close", None
     for k in range(0, 33):
@@ -109,7 +108,7 @@ def score(ix, day, row):
 
 def score_ledger(rows, idx, today):
     """Scores every trade row of a finished session that has no result yet. idx: index name to engine.Index."""
-    counts = dict(scored=0, waiting=0, no_data=0)
+    counts = dict(scored=0, waiting=0, no_data=0, no_fill=0)
     for row in rows:
         if row.get("index") == "CLOSE":
             row["status"] = "step"
@@ -133,6 +132,8 @@ def score_ledger(rows, idx, today):
             continue
         if score(ix, day, row):
             counts["scored"] += 1
+        elif row.get("status") == "no fill":
+            counts["no_fill"] += 1
         else:
             counts["no_data"] += 1
     rows.sort(key=lambda r: (r.get("date", ""), r.get("ticked_ny", ""), r.get("index", "")))
@@ -230,7 +231,7 @@ def main(argv=None):
         today = E.to_ny(datetime.now(timezone.utc)).date()
         counts = score_ledger(rows, idx, today)
         write(a.ledger, rows)
-        print(f"Ledger: {counts['scored']} trades scored, {counts['waiting']} waiting, {counts['no_data']} without prices.")
+        print(f"Ledger: {counts['scored']} trades scored, {counts['waiting']} waiting, {counts['no_data']} without prices, {counts['no_fill']} without a fill price.")
     else:
         print("Ledger: no trades yet." if not rows else "Ledger: published without scoring.")
     if a.publish:

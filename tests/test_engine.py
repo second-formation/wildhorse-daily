@@ -666,10 +666,14 @@ class NoonBuy(unittest.TestCase):
         from wildhorse_daily import ledger, ledger_page
         ix, d, A = self.ix, self.day, self.A
         row = dict(date=d.isoformat(), index="TEST", play="NB", side="buy", lots="2", fill="", stop_points=str(A), dollars_per_point_1lot="1")
+        self.assertFalse(ledger.score(ix, d, row))                                          # no fill price typed: not scored
+        self.assertEqual(row["status"], "no fill")
+        g = ix.grid[d]
+        row["fill"] = f"{g[E.S1200][0] + g[E.S1200][3]:.6f}"                                 # the 12:00 ask, typed
         self.assertTrue(ledger.score(ix, d, row))
         self.assertAlmostEqual(float(row["R"]), ix.trade(d, E.S1200, 1, A), places=3)       # entered at the 12:00 close
         self.assertEqual(ledger.entry_slot(ix, d, row), E.S1200)
-        first = dict(date=d.isoformat(), index="TEST", play="P1", side="buy", lots="4", fill="", stop_points=str(A), dollars_per_point_1lot="1")
+        first = dict(date=d.isoformat(), index="TEST", play="P1", side="buy", lots="4", fill=f"{g[E.S0930][0] + g[E.S0930][3]:.6f}", stop_points=str(A), dollars_per_point_1lot="1")
         self.assertTrue(ledger.score(ix, d, first))
         full = ix.trade(d, E.S1200, 1, A)
         calls = [dict(date=d.isoformat(), index="TEST", play="P1", stop_points=str(A), result=f"{ix.res[d][0]:.4f}"),
