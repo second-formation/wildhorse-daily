@@ -107,7 +107,14 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <li>Change any number: side, lots, entry, exit, how it closed, stop, dollars after costs, R, or the note. Changing a price or the lots works the dollars and R out again. Type over them to set them yourself.</li>
 <li>Change the starting balance at the top of the section. Progress to the target and the loss limits is measured from it.</li>
 <li>Tap "Add a trade" for a trade you did not tick. Tap "Delete this trade" twice to remove one.</li>
-<li>Tap Save. A trade you edit is never rescored by the page. The results update at the next run, or within about two minutes if your ledger key also has Actions read and write on wildhorse-daily.</li>
+<li>Tap Save. A trade you edit is never rescored by the page. On a device with the ledger key the balance, the last session and the tables update at once. The balance chart and "The rule and you" update at the next run.</li>
+</ol>
+<h3>Closing out the day from a screenshot</h3>
+<ol>
+<li>After 16:00, take a screenshot of the Closed tab in Match-Trader with every trade of the day and the Total Profit line showing.</li>
+<li>On <a href="ledger.html">the ledger page</a>, under "Read your closed trades from a screenshot", choose the picture. It is read on the device and not sent anywhere.</li>
+<li>Check the result. Each trade is matched to your ledger and checked against your fill price, and the trades must add up to TX3's Total Profit. Lines marked in red need a look: a trade in the ledger but not in the screenshot, a fill that does not agree with TX3's profit, or a line that could not be read.</li>
+<li>Tap Save. TX3's lots, close price and profit go into the ledger, and the balance updates at once.</li>
 </ol>
 </section>
 
@@ -124,7 +131,7 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 
 <section><h2>6. If something looks wrong</h2>
 <ul>
-<li>A box says "These plays were for" an earlier day: the morning job did not run. Do not trade from those numbers. On a device with the ledger key, tap "Build today's page". The key needs Actions read and write on wildhorse-daily for that. Otherwise the owner of the page starts the job on GitHub: open the Actions tab, pick "Wild Horse daily" in the left sidebar, and use the Run workflow button. The page loads the new build by itself, in about two minutes.</li>
+<li>A box says "These plays were for" an earlier day: the morning job did not run. Do not trade from those numbers. The owner of the page starts the job on GitHub: open the Actions tab, pick "Wild Horse daily" in the left sidebar, and use the Run workflow button. The page loads the new build by itself, in about two minutes.</li>
 <li>A line says a newer page is ready: tap "Load it". The page loads a newer build by itself, except while prices are typed into a ticket, and except on the trading day when the newer page is for the next session.</li>
 <li>The size looks off: check the dollars a point for 1 lot against the contract details on your platform.</li>
 <li>The page places no trades, has no live prices and sends no alerts. All times are New York.</li>

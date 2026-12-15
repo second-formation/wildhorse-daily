@@ -14,7 +14,7 @@ import os
 from datetime import date, timedelta
 
 from . import job_button
-from . import charts
+from . import charts, live_summary, shot_reader
 from . import engine as E
 
 TARGET, OVERALL, DAILY = 0.10, 0.10, 0.05
@@ -183,9 +183,22 @@ EDIT_JS = r"""
     out.sort(function (a, b) { return (a.date + (a.ticked_ny || '') + a.index).localeCompare(b.date + (b.ticked_ny || '') + b.index); });
     return problem ? {problem: problem} : {rows: out};
   }
-  function publishNow() {
-    return call('https://api.github.com/repos/' + SITE + '/actions/workflows/daily.yml/dispatches', 'POST', {ref: 'main'}).then(function (res) { return res.status === 204; }).catch(function () { return false; });
-  }
+  // for the screenshot reader: read the ledger fresh, change rows, save, start the job
+  window.whLedger = {
+    PLAYS: PLAYS,
+    hasKey: function () { return !!key; },
+    rows: function () { return getFile('trades.csv').then(function (f) { return f.text ? parse(f.text) : []; }); },
+    saveRows: function (fn, msg) {
+      return getFile('trades.csv').then(function (f) {
+        var rs = f.text ? parse(f.text) : []; fn(rs);
+        return putFile('trades.csv', toText(rs), f.sha, msg);
+      }).then(function () {
+        if (!body.hidden) loadAll();
+        document.dispatchEvent(new Event('wh-ledger-changed'));
+        return 'Saved. The balance and the results above are updated.';
+      });
+    }
+  };
   $('ed-save').addEventListener('click', function () {
     var c = collect();
     if (c.problem) { say(c.problem); return; }
@@ -197,10 +210,10 @@ EDIT_JS = r"""
     if ((sb && sb > 0 && sb !== num(settings.start_balance)) || adj !== (num(settings.adjustment) || 0)) {
       chain = chain.then(function () { return putFile('settings.json', JSON.stringify(Object.assign({}, settings, {start_balance: sb && sb > 0 ? sb : settings.start_balance, adjustment: adj}), null, 1) + '\n', setSha, 'Set the starting balance'); });
     }
-    chain.then(function () { return publishNow(); }).then(function (ok) {
+    chain.then(function () {
       return loadAll().then(function () {
-        say(ok ? 'Saved. The results on this page and the daily page update in about two minutes. Reload then.'
-               : 'Saved to your ledger. The results update at the next scheduled run, after the close or before the open. To make them update within minutes, give the ledger key Actions read and write on wildhorse-daily.');
+        document.dispatchEvent(new Event('wh-ledger-changed'));
+        say('Saved. The balance and the results above are updated.');
       });
     }).catch(function (err) { say(err.message); });
   });
@@ -590,15 +603,33 @@ VIEW_JS = r"""
   chart();
   var key = ''; try { key = localStorage.getItem(KEYNAME) || ''; } catch (err) {}
   if (!key || !main) return;
-  fetch(API + '/contents/ledger_view.html', {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
-    .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-    .then(function (t) {
-      if (t.indexOf(MARK) !== 0) throw new Error('not the view');
-      main.innerHTML = t; chart();
-      if (modeEl) modeEl.textContent = 'Dollars are shown because this device has your ledger key. Other devices see percent and R only.';
-      document.dispatchEvent(new Event('wh-private-view'));
-    })
-    .catch(function () { if (modeEl) modeEl.textContent = 'Percent and R are shown. The dollar view could not be read from your private ledger. It is written at the next run.'; });
+  function raw(name) {
+    return fetch(API + '/contents/' + name, {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); });
+  }
+  // the job's dollar view gives the balance chart and the comparison with the rule; the rest is worked out here from the ledger
+  function show() {
+    var frag = raw('ledger_view.html').catch(function () { return ''; }), base = raw('summary.json').then(JSON.parse).catch(function () { return null; });
+    return Promise.all([frag, base]).then(function (res) {
+      var t = res[0] && res[0].indexOf(MARK) === 0 ? res[0] : '', box = document.createElement('div');
+      box.innerHTML = t;
+      var c = box.querySelector('#lg-chart'), v = box.querySelector('#versus');
+      var chartHtml = c ? c.closest('section').outerHTML : '', versusHtml = v ? v.outerHTML : '';
+      if (!window.whLive) throw new Error('no live view');
+      return window.whLive.load(key, res[1]).then(function (s) {
+        main.innerHTML = window.whLive.render(s, chartHtml, versusHtml); window.whLive.mark(s); chart();
+        if (modeEl) modeEl.textContent = 'Dollars are shown because this device has your ledger key. Other devices see percent and R only.';
+        document.dispatchEvent(new Event('wh-private-view'));
+      }).catch(function () {
+        if (!t) throw new Error('no view');
+        main.innerHTML = t; chart();
+        if (modeEl) modeEl.textContent = 'Dollars are shown as of the last run. Your latest changes could not be read from the ledger.';
+        document.dispatchEvent(new Event('wh-private-view'));
+      });
+    }).catch(function () { if (modeEl) modeEl.textContent = 'Percent and R are shown. The dollar view could not be read from your private ledger.'; });
+  }
+  show();
+  document.addEventListener('wh-ledger-changed', show);
 })();
 """
 
@@ -637,13 +668,13 @@ button {{ font:inherit; padding:9px 14px; border-radius:10px; border:1px solid v
 .ed-del {{ margin-top:10px; color:var(--bad); }} #ed-key button {{ margin-top:8px; }}
 .stale {{ border-left:4px solid var(--accent); font-weight:600; }}
 footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
-{charts.CSS}{job_button.JOB_CSS}</style></head><body><main>
+{charts.CSS}{job_button.JOB_CSS}{shot_reader.SHOT_CSS}</style></head><body><main>
 <header><h1>My Wild Horse ledger</h1><p>Updated {e(s['updated_new_york'])} New York time.</p><a class="back" href="index.html">Back to today's plays</a></header>
-{job_button.JOB_HTML}
 <p class="note" id="lg-mode" role="status">Percent of the starting balance and R are shown. Dollars show on a device that has your ledger key.</p>
 <div id="lg-main">
 {sections(s, False, labels)}
 </div>
+{shot_reader.SHOT_HTML.replace("class='shot'", "class='card shot'")}
 <details class="card edit" id="edit"><summary>Edit the ledger</summary>
 <p class="note">Change any number to match your broker: lots, entry, exit, how it closed, dollars after commission and R. Changing a price or the lots works the dollars and R out again; type over them to set them yourself. Trades you edit are never rescored. You can also add a trade you did not tick, or delete one.</p>
 <div id="ed-key" hidden><label class="ed-f">Ledger key<input id="ed-keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" id="ed-connect">Connect</button></div>
@@ -657,7 +688,7 @@ footer {{ margin-top:24px; color:var(--soft); font-size:.85rem; }}
 <p class="note" id="ed-status" role="status"></p></details>
 <footer><p>Trades come from the steps ticked on the daily page. Each is scored from your fill price on Dukascopy 15 minute prices: stopped when the price reached the stop, otherwise closed at 16:00. Your broker's prices can differ by a few points and commissions are not included, so your broker statement is the final record.</p>
 <p>The progress section uses a {t['pct'] * 100:.0f}% target, a {o['pct'] * 100:.0f}% overall loss limit and a {dl['pct'] * 100:.0f}% daily loss limit, all measured from the starting balance. This page is published with percent and R only. Dollar amounts stay in the private ledger.</p></footer>
-</main><script>{charts.JS}</script><script>{VIEW_JS}</script><script>{EDIT_JS}</script><script>{job_button.JOB_JS}</script></body></html>
+</main><script>{charts.JS}</script><script>{live_summary.LIVE_JS}</script><script>{VIEW_JS}</script><script>{EDIT_JS}</script><script>{shot_reader.SHOT_CORE_JS}</script><script>{shot_reader.SHOT_JS}</script></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(page)

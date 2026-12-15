@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone, date
 from . import engine as E
 from . import clock12
 from . import job_button
+from . import live_summary
 from . import strategy_page
 from . import charts
 from . import guide_page
@@ -705,6 +706,13 @@ LEDGER_JS = """
     summaryP = fetch(API + '/contents/summary.json', {cache: 'no-store', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github.raw+json'}})
       .then(function (res) { if (!res.ok) throw new Error('no private summary'); return res.json(); })
       .then(function (L) { if (!L || L.start_balance == null) throw new Error('not a summary'); return L; })
+      .catch(function () { return null; })
+      .then(function (base) {
+        // the balance and the last session are worked out here from the ledger itself, so a change shows at once
+        if (!window.whLive) { if (base) return base; throw new Error('no summary'); }
+        return window.whLive.load(key, base).then(function (live) { return Object.assign({}, base || {}, live); })
+          .catch(function () { if (base) return base; throw new Error('no summary'); });
+      })
       .catch(function () { return getPublic(); });
     return summaryP;
   }
@@ -1066,9 +1074,8 @@ LEDGER_JS = """
           if (!res.ok) throw failWith(res);
           if (S && b) { S.start_balance = d.start_balance; S.adjustment = d.adjustment; S.balance = b; }
           render();
-          acctLink.textContent = ' Saved to your ledger at ' + nyNow() + ' New York time. Other devices and the ledger page show it after the next run.';
-          fetch('https://api.github.com/repos/second-formation/wildhorse-daily/actions/workflows/daily.yml/dispatches', {method: 'POST', headers: {'Authorization': 'Bearer ' + key, 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
-            .then(function (x) { if (x.status === 204) acctLink.textContent = ' Saved to your ledger. The ledger page and other devices update in about two minutes.'; }).catch(function () {});
+          summaryP = null;
+          acctLink.textContent = ' Saved to your ledger at ' + nyNow() + ' New York time. The ledger page and your other devices show it when they are reloaded.';
         });
       });
     }
@@ -1534,22 +1541,11 @@ DAY_JS = """
     bar.appendChild(el('p', null, kind(now.date) === 'full' ? "Today's page has not been built. Do not trade from these numbers." : (t ? t + ' ' : '') + 'The next page has not been built yet.'));
     var act = el('div', 'db-act'), out = el('p', 'note');
     out.setAttribute('role', 'status');
-    if (key()) { var b = el('button', 'db-build', "Build today's page"); b.type = 'button'; b.addEventListener('click', function () { build(b, out); }); act.appendChild(b); }
     var a = el('a', null, 'Open the job on GitHub'); a.href = 'https://github.com/' + data.site_repo + '/actions'; a.target = '_blank'; a.rel = 'noopener'; act.appendChild(a);
     bar.appendChild(act);
-    out.textContent = key() ? 'The page loads the new build by itself once it is ready.' : 'On GitHub, open "Wild Horse daily" and use the Run workflow button. The page loads the new build by itself once it is ready.';
+    out.textContent = 'On GitHub, open "Wild Horse daily" and use the Run workflow button. The page loads the new build by itself once it is ready.';
     bar.appendChild(out);
     lock(true, 'These steps are locked. They belong to ' + words(data.date) + '.');
-  }
-  function build(btn, out) {
-    btn.disabled = true; out.textContent = 'Starting the job.';
-    fetch('https://api.github.com/repos/' + data.site_repo + '/actions/workflows/daily.yml/dispatches', {method: 'POST',
-      headers: {'Authorization': 'Bearer ' + key(), 'Accept': 'application/vnd.github+json'}, body: JSON.stringify({ref: 'main'})})
-      .then(function (r) {
-        if (r.status === 204) { fast = 12; out.textContent = 'The job has started. This page loads the new build by itself, in about two minutes.'; return; }
-        btn.disabled = false;
-        out.textContent = (r.status === 403 || r.status === 404 ? 'The ledger key cannot start the job. It needs Actions read and write on wildhorse-daily.' : 'GitHub answered with error ' + r.status + '.') + ' You can start the job on GitHub instead.';
-      }).catch(function () { btn.disabled = false; out.textContent = 'Could not reach GitHub. Check the connection and try again.'; });
   }
 
   // ---- a newer build of the page ----
@@ -1806,7 +1802,7 @@ def write_page(o, path):
     page_data = dict(cap=dict(floor=(o.get('day_cap') or {}).get('floor', E.EVAL_FLOOR), room=E.CAP_ROOM_SHARE, max=E.CAP_MAX, noon=E.NOON_BUY_RISK), day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))
     scripts += ("<script id='wh-data' type='application/json'>" + json.dumps(page_data).replace("</", "<\\/") + "</script><script>" + TICKET_JS + "</script><script>" + DONE_JS
-                + "</script><script>" + DAY_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>")
+                + "</script><script>" + DAY_JS + "</script><script>" + live_summary.LIVE_JS + "</script><script>" + LEDGER_JS + "</script>" + "<script>" + CELEBRATE_JS + "</script>")
     rows = "".join(f"<tr><td>{e(r['date'])}</td><td>{e(r['index'])}</td><td>{e(E.PLAY_NAME.get(r['play'], 'No trade'))}</td><td>{e(fmt_result(r['result']))}</td></tr>" for r in reversed(o["recent"]))
     r = o["record"]
     rec = (f"{r['calls_scored']} calls scored, {total_words(r['total_R'])}, {r['wins']} with a gain." if r["calls_scored"] else "No calls scored yet.")
@@ -1838,7 +1834,6 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <p>Updated {e(o['generated_new_york'])} New York time. Tables in force: {e(o['tables_month'])}.</p></header>
 {checkbox}
 <section class='daybar' id='daybar' aria-live='polite' hidden></section>
-{job_button.JOB_HTML}
 {warn}
 {sched}
 {acct}
@@ -1861,7 +1856,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 <table><thead><tr><th>Date</th><th>Index</th><th>Play</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table></details>
 {curve}
 <footer>This page reports the rules of the Wild Horse playbook from the latest price files. It places no trades. It is not investment advice.</footer>
-</main>{scripts}<script>{job_button.JOB_JS}</script><script>{job_button.CHECK_JS}</script><script>/*CLOCK12*/</script></body></html>
+</main>{scripts}<script>{job_button.CHECK_JS}</script><script>/*CLOCK12*/</script></body></html>
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "w").write(clock12.html(page).replace("<script>/*CLOCK12*/</script>", "<script>" + clock12.JS + "</script>"))
