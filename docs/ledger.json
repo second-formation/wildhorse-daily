@@ -1,6 +1,6 @@
 {
- "updated_new_york": "2026-12-14 20:11",
- "total_pct": -0.060461,
+ "updated_new_york": "2026-12-15 03:40",
+ "total_pct": -0.06046,
  "adjustment_pct": -0.063524,
  "total_R": -0.0299,
  "trades": 4,
@@ -12,7 +12,7 @@
  },
  "overall": {
   "pct": 0.1,
-  "room_pct": 0.039539,
+  "room_pct": 0.03954,
   "lost_frac": 0.6046
  },
  "daily": {
@@ -28,26 +28,26 @@
   "date": "2026-12-14",
   "trades": 4,
   "wins": 2,
-  "pct": 0.003063,
+  "pct": 0.003064,
   "R": -0.0299,
-  "since_start_pct": -0.060461
+  "since_start_pct": -0.06046
  },
  "worst_day": {
   "date": "2026-12-14",
   "trades": 4,
   "wins": 2,
-  "pct": 0.003063,
+  "pct": 0.003064,
   "R": -0.0299,
-  "since_start_pct": -0.060461
+  "since_start_pct": -0.06046
  },
  "days": [
   {
    "date": "2026-12-14",
    "trades": 4,
    "wins": 2,
-   "pct": 0.003063,
+   "pct": 0.003064,
    "R": -0.0299,
-   "since_start_pct": -0.060461
+   "since_start_pct": -0.06046
   }
  ],
  "months": [
@@ -56,7 +56,7 @@
    "trades": 4,
    "wins": 2,
    "R": -0.0299,
-   "pct": 0.003063
+   "pct": 0.003064
   }
  ],
  "by_index": [
