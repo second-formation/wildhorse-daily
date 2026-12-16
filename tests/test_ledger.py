@@ -209,6 +209,26 @@ class TwoViews(unittest.TestCase):
         self.assertEqual(private["start_balance"], 123456.78)
         self.assertEqual(private["balance"], round(123456.78 - 333.33 + 617.35 - 1234.56 + 2469.12, 2))
 
+    def test_the_marks_file_changes_no_number(self):
+        # checks.json holds the reader's own ticks (2026-12-16). It sits beside trades.csv and nothing that scores or sums reads it.
+        import copy, json, os, tempfile
+        from datetime import datetime, timezone
+        from wildhorse_daily import ledger as Lg
+        cfg = dict(balance=100000, risk=0.01, indexes={"NAS100": dict(label="Nasdaq 100"), "US500": dict(label="S&P 500"), "US30": dict(label="Dow 30")})
+        now = datetime(2026, 12, 16, 22, 0, tzinfo=timezone.utc)
+        out = []
+        for marks in (False, True):
+            with tempfile.TemporaryDirectory() as pub_dir, tempfile.TemporaryDirectory() as priv:
+                json.dump(dict(start_balance=50000, adjustment=0, risk_pct=1), open(os.path.join(priv, "settings.json"), "w"))
+                if marks:
+                    day = {"done": {k: {"on": True, "t": 1797440000000} for k in ("US500", "US500:NB", "NAS100", "US30", "close", "mirror", "shot")},
+                           "order": ["US500", "NAS100", "US30", "close", "mirror", "shot"], "steps": {}, "stamp": "2026-12-16T17:00:00.000Z"}
+                    json.dump({"days": {"2026-12-15": day, "2026-12-16": day}}, open(os.path.join(priv, "checks.json"), "w"))
+                Lg.publish(copy.deepcopy(self.rows), cfg, pub_dir, now_utc=now, settings_path=os.path.join(priv, "settings.json"), private_dir=priv, calls=[])
+                out.append((open(os.path.join(priv, "summary.json")).read(), open(os.path.join(priv, "ledger_view.html")).read(),
+                            open(os.path.join(pub_dir, "ledger.json")).read(), open(os.path.join(pub_dir, "ledger.html")).read()))
+        self.assertEqual(out[0], out[1])
+
 
 class RuleAndYou(unittest.TestCase):
     """The reader's trades against the page's calls. The parts must add up to the difference."""

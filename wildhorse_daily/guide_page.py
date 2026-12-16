@@ -82,14 +82,19 @@ footer { margin-top: 22px; color: var(--soft); font-size: .85rem; }
 <ol>
 <li>Place the trade, then tick its time in "Today in order".</li>
 <li>A box asks for the side, the lots, your fill price and the stop. They are filled in from the order ticket. Correct them to match your platform and tap "Save and mark done". The step is marked done only once the trade is saved.</li>
-<li>If you did not take the trade, tap "I did not take this trade. Mark it done". Nothing is saved for it.</li>
+<li>If you did not take the trade, tap "I did not take this trade. Mark it done". Nothing is saved for it, and the step stays ticked.</li>
+<li>A tick is your own mark that the step is dealt with. A step whose ticket says SKIP or No trade is ticked with one tap and saves nothing. The ledger never clears a tick. The marks are kept in their own file in your private ledger, apart from the trades, so every device with the key shows the same ticks.</li>
+<li>Under the list, a line counts the steps done. It reads "Every step for today is done" when none is left.</li>
 <li>A step can be ticked on its own trading day only, by the New York date. On any other day the tickets are a preview and the boxes are locked.</li>
-<li>Unticking a step first asks "Remove this trade from the ledger?". Unticking deletes the row of a trade that is not scored yet. A scored trade stays in the ledger, and you delete it on the ledger page.</li>
+<li>Unticking a trade that is in the ledger first asks "Remove this trade from the ledger?". Unticking deletes the row of a trade that is not scored yet. A scored trade stays in the ledger, and you delete it on the ledger page. Unticking a step that was only a mark removes the mark and nothing else.</li>
 <li>On a device without the key, a tick first asks "Mark this step done?", and the tick is kept on that device only.</li>
 </ol>
 <h3>Closing out the day</h3>
 <ol>
 <li>After the close, tick the close in "Today in order".</li>
+<li>On a device with the key, the next step is "Personal account: close the mirrored positions". It is a reminder only and saves nothing to the ledger. The screenshot reader opens once both are ticked.</li>
+<li>The screenshot step is ticked when a screenshot is saved. With nothing to upload, tap "No screenshot to upload. Mark it done" in the reader.</li>
+<li>In the evening the page moves to the next session. A block above the list then shows the day just closed: the steps still open, which you can tick there, or "every step is done".</li>
 <li>For each trade, choose how it closed: at 16:00, stopped out, or by hand. Type the exit price your platform shows. Choosing "Stopped out" fills in the stop price for you.</li>
 <li>The dollars are worked out from the exit. Type over them to match your broker after commission. Tap "Save and mark done".</li>
 <li>If you leave an exit blank, the page scores that trade from its own prices after the close.</li>

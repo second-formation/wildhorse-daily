@@ -777,10 +777,10 @@ LEDGER_JS = """
     say(err && err.words ? err.words : 'Could not reach GitHub. The tick is kept on this device only. Check the connection and tick it again.');
     if (err && (err.status === 401 || err.status === 404)) showForm(true);
   }
-  function mutate(fn, msg) {
+  function mutate(fn, msg, none) {
     function attempt(n) {
       return load().then(function (cur) {
-        if (fn(cur.rows) === false) { rowsCache = cur.rows; return; }   // nothing to change: no save
+        if (fn(cur.rows) === false) { rowsCache = cur.rows; say(none || 'Your ledger is unchanged.'); return; }   // nothing to change: no save
         return save(cur.rows, cur.sha, msg).then(function () { rowsCache = cur.rows; say('Saved to your ledger at ' + nyNow() + ' New York time.'); });
       }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); report(err); });
     }
@@ -791,11 +791,42 @@ LEDGER_JS = """
   // with ":NB" after it, and its ledger row carries the index itself with the play "NB".
   function split(id) { var nb = /:NB$/.test(id); return {ix: nb ? id.slice(0, -3) : id, nb: nb}; }
   function idOf(row) { return row.index === 'CLOSE' ? 'close' : row.index + (row.play === 'NB' ? ':NB' : ''); }
-  function find(rows, id) {
-    var p = id === 'close' ? {ix: 'CLOSE', nb: false} : split(id);
-    for (var i = 0; i < rows.length; i++) if (rows[i].date === data.date && rows[i].index === p.ix && ((rows[i].play === 'NB') === p.nb)) return i;
+  function find(rows, id, day) {
+    if (id === 'shot' || id === 'mirror') return -1;           // the reader's own marks: never a ledger row
+    var p = id === 'close' ? {ix: 'CLOSE', nb: false} : split(id), d = day || data.date;
+    for (var i = 0; i < rows.length; i++) if (rows[i].date === d && rows[i].index === p.ix && ((rows[i].play === 'NB') === p.nb)) return i;
     return -1;
   }
+  // ---- the reader's marks, kept in checks.json beside the ledger. The scorer never reads that file. ----
+  var W = window.whDone || {show: function () {}, mark: function () {}, on: function () { return false; }, day: function () { return null; }, openDay: function () {}, merge: function () { return {ahead: false, days: {}}; }, onChange: function () {}};
+  function loadChecks() {
+    return call('/contents/checks.json').then(function (res) {
+      if (res.status === 404) return {days: {}, sha: null};
+      if (!res.ok) throw failWith(res);
+      return res.json().then(function (j) { var d = {}; try { d = JSON.parse(dec(j.content || '')); } catch (err) {} return {days: (d && d.days) || {}, sha: j.sha}; });
+    });
+  }
+  var checksTimer = null;
+  function pushChecks() {
+    function attempt(n) {
+      return loadChecks().then(function (cur) {
+        var before = JSON.stringify(shown()), m = W.merge(cur.days);
+        if (JSON.stringify(shown()) !== before) paint();          // a mark made on another device shows at once
+        if (!m.ahead) return;                                    // the file already has everything this device has
+        var body = {message: 'Checklist ' + data.date, content: enc(JSON.stringify({days: m.days}, null, 1) + '\\n')};
+        if (cur.sha) body.sha = cur.sha;
+        return call('/contents/checks.json', 'PUT', body).then(function (res) {
+          if ((res.status === 409 || res.status === 422) && n < 3) return attempt(n + 1);
+          if (!res.ok) throw failWith(res);
+        });
+      });
+    }
+    // a mark that cannot be sent stays on this device and goes up with the next one, or when the page is next opened
+    queue = queue.then(function () { return key ? attempt(0) : null; }).catch(function () {});
+    return queue;
+  }
+  function pushSoon() { if (!key) return; clearTimeout(checksTimer); checksTimer = setTimeout(pushChecks, 600); }
+  W.onChange(function (kind) { if (kind === 'mark') pushSoon(); });
   function rowFor(id) {
     if (id === 'close') return {date: data.date, index: 'CLOSE', label: 'All three', play: 'close', ticked_ny: nyNow()};
     var p = split(id);
@@ -850,9 +881,9 @@ LEDGER_JS = """
   function n(v) { var x = parseFloat(String(v || '').replace(/[,$ ]/g, '')); return isFinite(x) ? x : null; }
   function promptTrade(id, done) {
     if (noTrade(id)) {
-      if (window.whDone) window.whDone.set(id, true);
-      mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date + ', no trade');
-      say('Marked done. The ticket says no trade, so nothing was saved to your ledger.');
+      W.mark(id, true);                                          // the reader's mark: it stays through a reload
+      mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date + ', no trade',
+             'Marked done. The ticket says no trade, so nothing was saved to your ledger.');
       if (done) done();
       return;
     }
@@ -869,21 +900,38 @@ LEDGER_JS = """
       if (!n(fill.value)) return 'Type the fill price.';
       r.side = side.value; r.lots = String(n(lots.value)); r.fill = String(n(fill.value)); r.stop_points = n(stop.value) ? String(n(stop.value)) : r.stop_points;
       if (t) { var fi = t.querySelector('.tk-fill'); if (fi) fi.value = r.fill; }
-      if (window.whDone) window.whDone.set(id, true);
+      W.show(id, true);                                          // a trade taken is ticked by its row in the ledger, not by a mark
       mutate(function (rows) { upsert(rows, r); }, 'Tick ' + id + ' ' + data.date);
       if (done) done();
-    }, {label: 'I did not take this trade. Mark it done', run: function () { if (window.whDone) window.whDone.set(id, true); say('Marked done. No trade was saved.'); }});
+    }, {label: 'I did not take this trade. Mark it done', run: function () { W.mark(id, true); say('Marked done. No trade was saved.'); }});
   }
-  // the close is marked done; the exits come from the TX3 screenshot in the next step
+  // the close is marked done; the exits come from the TX3 screenshot
   function closeDay() {
-    if (window.whDone) window.whDone.set('close', true);
-    mutate(function (rows) { var i = find(rows, 'close'); if (i >= 0) return false; upsert(rows, rowFor('close')); }, 'Tick close ' + data.date);
+    W.mark('close', true);
+    mutate(function (rows) { var i = find(rows, 'close'); if (i >= 0) return false; upsert(rows, rowFor('close')); }, 'Tick close ' + data.date, 'Marked done.');
+    afterClose();
+  }
+  // the screenshot reader opens once the close and the personal account step are both ticked, so that step is not scrolled past
+  function afterClose() {
+    var c = boxOf('close'), m = boxOf('mirror'), s = boxOf('shot'), mLi = m ? m.closest('li') : null;
+    if (c && c.checked && (!m || (mLi && mLi.hidden) || m.checked) && s && !s.checked) openShot(data.date);
+  }
+  var shotFor = data.date;
+  function openShot(day) {
+    shotFor = day || data.date;
     if (window.whShotOpen) window.whShotOpen();
+    var box = $('shot'); if (!box || $('sh-none')) return;
+    var b = el('button', 'sh-none', 'No screenshot to upload. Mark it done'); b.type = 'button'; b.id = 'sh-none';
+    b.addEventListener('click', function () { W.mark('shot', true, shotFor); if (window.whShotClose) window.whShotClose(); say('Marked done. Nothing was saved to your ledger.'); });
+    box.appendChild(b);
   }
   // for the screenshot reader on this page
   window.whLedger = {
     PLAYS: data.play_names,
     hasKey: function () { return !!key; },
+    has: function (day, id) { return inLedger(day, id); },                                         // does the ledger show this step done
+    any: function (day) { return (rowsCache || []).some(function (r) { return r.date === day && r.index !== 'CLOSE' && r.play !== 'close'; }); },
+    openShot: openShot,
     rows: function () { return load().then(function (cur) { rowsCache = cur.rows; return cur.rows; }); },
     saveRows: function (fn, msg) {
       function attempt(n) {
@@ -893,13 +941,13 @@ LEDGER_JS = """
         }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); throw new Error(err && err.words ? err.words : 'Could not save to the ledger. Check the connection and try again.'); });
       }
       return attempt(0).then(function () {
-        summaryP = null; render(); syncAccount();
+        summaryP = null; render(); syncAccount(); paint();
         return 'Saved. Your balance and the last session are updated.';
       });
     }
   };
   window.whShotSaved = function (dates) {
-    if (dates.indexOf(data.date) >= 0 && window.whDone) window.whDone.set('shot', true);
+    dates.forEach(function (d) { W.mark('shot', true, d); });    // the screenshot step of each day the picture holds
     if (window.whShotClose) setTimeout(window.whShotClose, 4000);
   };
 
@@ -910,11 +958,16 @@ LEDGER_JS = """
     box.addEventListener('change', function () {
       if (!key) return;
       if (box.checked) {
-        if (window.whDone) window.whDone.set(id, false);          // the step is closed out only once its numbers are saved
-        if (id === 'shot') { if (window.whShotOpen) window.whShotOpen(); }
-        else if (id === 'close') closeDay(); else promptTrade(id);
+        W.show(id, false);                                        // held until the step is dealt with below
+        if (id === 'shot') openShot(data.date);                   // ticked when a screenshot is saved, or by its "no screenshot" button
+        else if (id === 'close') closeDay();
+        else if (id === 'mirror') { W.mark(id, true); afterClose(); }
+        else promptTrade(id);
+      } else {
+        W.mark(id, false);
+        // a trade not yet scored leaves the ledger with its tick; a step that was only a mark has nothing there
+        if (id !== 'shot' && id !== 'mirror') mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date, 'Unticked.');
       }
-      else if (id !== 'shot') mutate(function (rows) { remove(rows, id); }, 'Untick ' + id + ' ' + data.date);
     });
   });
   // a ticked trade follows later changes to its ticket: the fill, the side, the account numbers
@@ -1110,7 +1163,24 @@ LEDGER_JS = """
   }
   syncAccount();
 
+  // the screenshot of a day is done in the ledger when every trade of that day carries a result read from a screenshot,
+  // on this page or on the ledger page
+  function shotIn(day) {
+    var rs = (rowsCache || []).filter(function (r) { return r.date === day && r.index !== 'CLOSE' && r.play !== 'close'; });
+    return rs.length > 0 && rs.every(function (r) { return r.status === 'scored' && /From the TX3 screenshot/.test(r.note || ''); });
+  }
+  function inLedger(day, id) { return id === 'shot' ? shotIn(day) : find(rowsCache || [], id, day) >= 0; }
+  function shown() { return lis.map(function (li) { var id = li.getAttribute('data-step'); return W.on(id) || inLedger(data.date, id); }); }
+  // a step is ticked when the reader marked it done or the ledger shows it done
+  function paint() {
+    lis.forEach(function (li) { var id = li.getAttribute('data-step'); W.show(id, W.on(id) || inLedger(data.date, id)); });
+    if (window.whDay && window.whDay.refresh) window.whDay.refresh();
+  }
   function showForm(on) {
+    W.owned = !on;
+    var own = document.querySelector('.sched li[data-step="mirror"]');
+    if (own) own.hidden = on;                                    // the personal account step is the key holder's own reminder
+    if (window.whDay && window.whDay.refresh) window.whDay.refresh();
     form.hidden = !on; forget.hidden = on;
     stateEl.textContent = on ? 'not connected on this device' : 'connected';
     help.textContent = on ? 'Paste your ledger key once and this device remembers it. Ticks are then saved to your private ledger, and your results show at the top of this page.'
@@ -1121,10 +1191,10 @@ LEDGER_JS = """
     say('Reading your ledger.');
     return load().then(function (cur) {
       rowsCache = cur.rows;
-      lis.forEach(function (li) {
-        var id = li.getAttribute('data-step'), on = find(cur.rows, id) >= 0;
-        if (window.whDone) window.whDone.set(id, on);
-      });
+      // the marks file is read with it. If it cannot be read, the marks on this device stand.
+      return loadChecks().then(function (c) { if (W.merge(c.days).ahead) pushSoon(); }, function () {});
+    }).then(function () {
+      paint();
       say('Ledger read at ' + nyNow() + ' New York time.');
     }).catch(function (err) { report(err); });
   }
@@ -1140,7 +1210,7 @@ LEDGER_JS = """
     key = ''; rowsCache = null;
     try { localStorage.removeItem(KEYNAME); } catch (err) {}
     summaryP = null;                             // without the key, back to percent and R
-    showForm(true); say('The key was removed from this device.'); render(); syncAccount();
+    showForm(true); paint(); say('The key was removed from this device.'); render(); syncAccount();
   });
   render();
   if (key) start(); else showForm(true);
@@ -1244,23 +1314,96 @@ CELEBRATE_JS = """
 })();
 """
 
+# The ticks in "Today in order" are the reader's own marks (at the user's word, 2026-12-16): a tick needs no ledger row and
+# the ledger never clears one. A step shows ticked when the reader marked it done or its trade is in the ledger. The marks
+# are kept on the device by day. A device with the ledger key also keeps them in checks.json in the private ledger, a file
+# the scorer never reads, so every device with the key shows the same ticks.
 DONE_JS = """
 (function () {
   var data = JSON.parse(document.getElementById('wh-data').textContent);
-  var KEY = 'wildhorse-done-' + data.date;
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { return {}; } }
-  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {} }
-  var done = load(), setters = {};
-  try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0 && k !== KEY) localStorage.removeItem(k); } } catch (err) {}
+  var STORE = 'wildhorse-marks', KEEP = 14, KEYNAME = 'wildhorse-ledger-key';
+  function read() { try { var v = JSON.parse(localStorage.getItem(STORE)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (err) { return {}; } }
+  function write() { try { localStorage.setItem(STORE, JSON.stringify(days)); } catch (err) {} }
+  function hasKey() { try { return !!localStorage.getItem(KEYNAME); } catch (err) { return false; } }
+  var days = read(), steps = {}, listeners = [];
+  function day(d, make) {
+    if (!days[d] && make) days[d] = {};
+    var r = days[d]; if (!r) return null;
+    if (!r.done || typeof r.done !== 'object') r.done = {};
+    if (!r.seen || typeof r.seen !== 'object') r.seen = {};
+    return r;
+  }
+  function prune() { var ks = Object.keys(days).sort(); while (ks.length > KEEP) delete days[ks.shift()]; }
+  function on(id, d) { var r = day(d || data.date), m = r && r.done[id]; return !!(m && m.on); }
+  function fire(kind) { listeners.forEach(function (fn) { try { fn(kind); } catch (err) {} }); }
+  function paint(id, v) { var s = steps[id]; if (!s) return; s.box.checked = !!v; s.li.classList.toggle('is-done', !!v); if (s.card) s.card.classList.toggle('is-done', !!v); }
+  // the page before 2026-12-16 kept one day of ticks under its own name. Every tick it showed for this day is carried
+  // over once as the reader's mark, with or without the key, so no tick is lost when this build first loads
+  // (the user's word, 2026-12-16: "don't lose the check boxes that have already been recorded today").
+  try {
+    var oldKey = 'wildhorse-done-' + data.date, old = JSON.parse(localStorage.getItem(oldKey) || 'null');
+    if (old && !days[data.date]) { var r0 = day(data.date, true); Object.keys(old).forEach(function (id) { if (old[id]) r0.done[id] = {on: true, t: Date.now()}; }); write(); }
+    for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0) localStorage.removeItem(k); }
+  } catch (err) {}
+  var api = {
+    owned: false,                                  // true on a device with the ledger key: the ledger script decides what a tick does
+    on: on,
+    day: function (d) { return day(d, false); },
+    // what a box shows: a mark of the reader's or a trade in the ledger. Nothing is marked by this.
+    show: function (id, v) { paint(id, v); var r = day(data.date, true); if (v) r.seen[id] = 1; else delete r.seen[id]; write(); fire('show'); },
+    // the reader's own mark for a step of a day
+    mark: function (id, v, d) {
+      d = d || data.date;
+      var r = day(d, true), was = r.done[id];
+      r.done[id] = {on: !!v, t: Math.max(Date.now(), was && was.t ? was.t + 1 : 0)};
+      if (d === data.date) { paint(id, v); if (!v) delete r.seen[id]; }
+      prune(); write(); fire('mark');
+    },
+    // the steps of the page's own day are kept with its marks, so the evening page can show what is left of the day
+    openDay: function () {
+      var order = [], words = {};
+      Object.keys(steps).forEach(function (id) { if (!steps[id].li.hidden) order.push(id); });
+      order.forEach(function (id) { words[id] = (data.steps && data.steps[id]) || id; });
+      var r = day(data.date, true);
+      if (JSON.stringify(r.order || []) === JSON.stringify(order) && JSON.stringify(r.steps || {}) === JSON.stringify(words)) return;
+      if (r.order && String(r.stamp || '') > String(data.stamp || '')) return;      // a later build's steps are already kept
+      r.order = order; r.steps = words; r.stamp = String(data.stamp || '');   // the build the steps came from: a later build's steps stand
+      prune(); write(); fire('mark');
+    },
+    // marks from the private ledger are joined with this device's: for each step the later change stands.
+    // Returns what belongs in the file, and whether this device has something the file lacks.
+    merge: function (remote) {
+      remote = remote && typeof remote === 'object' ? remote : {};
+      // which list of steps stands for a day: the later build's; on the same build the two are the same, and a fixed rule settles a difference
+      function later(a, b) { var sa = String(a.stamp || ''), sb = String(b.stamp || ''); return sa > sb || (sa === sb && JSON.stringify(a.order) > JSON.stringify(b.order)); }
+      Object.keys(remote).forEach(function (d) {
+        var R = remote[d]; if (!R || typeof R !== 'object' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(d)) return;
+        var L = day(d, true);
+        Object.keys(R.done || {}).forEach(function (id) { var x = R.done[id], l = L.done[id]; if (x && typeof x.t === 'number' && (!l || x.t > l.t)) L.done[id] = {on: !!x.on, t: x.t}; });
+        if (Array.isArray(R.order) && (!L.order || later(R, L))) { L.order = R.order; L.steps = R.steps || {}; L.stamp = R.stamp || ''; }
+      });
+      prune(); write();
+      var ahead = false, out = {};
+      Object.keys(days).sort().forEach(function (d) {
+        var L = day(d), R = remote[d] || {}, rd = R.done || {};
+        Object.keys(L.done).forEach(function (id) { if (!rd[id] || L.done[id].t > rd[id].t) ahead = true; });
+        if (L.order && (!Array.isArray(R.order) || later(L, R))) ahead = true;
+        out[d] = {done: L.done}; if (L.order) { out[d].order = L.order; out[d].steps = L.steps || {}; out[d].stamp = L.stamp || ''; }
+      });
+      return {ahead: ahead, days: out};
+    },
+    onChange: function (fn) { listeners.push(fn); }
+  };
   Array.prototype.forEach.call(document.querySelectorAll('.sched li[data-step]'), function (li) {
     var box = li.querySelector('input.done'), id = li.getAttribute('data-step');
-    var card = document.getElementById('card-' + id);
-    function show() { li.classList.toggle('is-done', box.checked); if (card) card.classList.toggle('is-done', box.checked); }
-    box.checked = !!done[id]; show();
-    box.addEventListener('change', function () { done[id] = box.checked; save(done); show(); });
-    setters[id] = function (on) { box.checked = !!on; done[id] = !!on; save(done); show(); };
+    steps[id] = {li: li, box: box, card: document.getElementById('card-' + id)};
+    if (li.classList.contains('own')) li.hidden = !hasKey();   // the key holder's own reminder: not shown on other devices
+    var r = day(data.date);
+    paint(id, on(id) || !!(r && r.seen[id]));      // the first paint, before the ledger is read
+    // without the ledger script in charge, a tick is simply the reader's mark
+    box.addEventListener('change', function () { if (api.owned) paint(id, box.checked); else api.mark(id, box.checked); });
   });
-  window.whDone = { set: function (id, on) { if (setters[id]) setters[id](on); } };
+  window.whDone = api;
 })();
 """
 
@@ -1459,6 +1602,15 @@ DAY_CSS = """
 .db-newer { margin-top:12px; border:1px solid var(--line); border-left:6px solid var(--accent); border-radius:14px; padding:10px 18px; background:var(--card); display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
 .db-newer p { margin:0; flex:1 1 220px; }
 .sched input.done:disabled { opacity:.3; cursor:not-allowed; }
+.sched li[hidden] { display:none; }
+.shot button.sh-none { display:block; width:100%; margin-top:10px; min-height:44px; background:none; border:1px solid var(--line); color:var(--soft); font-weight:600; }
+.sched-prog { margin:8px 0 6px; padding-top:8px; border-top:1px solid var(--line); color:var(--soft); font-size:.95rem; font-weight:600; } .sched-prog.all { color:var(--accent); font-weight:800; }
+.carry { margin-top:16px; background:var(--card); border:1px solid var(--line); border-left:6px solid var(--accent); border-radius:14px; padding:12px 18px 8px; }
+.carry h3 { font-size:1rem; margin:0 0 4px; } .carry ol { list-style:none; margin:0; padding:0; } .carry li { border-top:1px solid var(--line); } .carry li:first-child { border-top:0; }
+.carry label { display:flex; gap:12px; align-items:flex-start; padding:9px 0; cursor:pointer; } .carry label span { font-weight:600; }
+.carry input { flex:0 0 auto; width:26px; height:26px; margin:0; accent-color:var(--accent); cursor:pointer; } .carry input:disabled { cursor:not-allowed; }
+.carry .note { color:var(--soft); font-size:.88rem; margin:6px 0 4px; }
+.carry-done { margin:0 0 4px; font-weight:800; color:var(--accent); }
 .lock-note { color:var(--soft); font-size:.88rem; margin:0 0 6px; }
 .fold { margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
 .fold > summary { cursor:pointer; font-weight:700; } .fold > summary span { font-weight:400; color:var(--soft); } .fold[open] > summary { margin-bottom:10px; }
@@ -1502,8 +1654,8 @@ DAY_JS = """
     return now.mins >= 960 ? "Today's session is over." : '';
   }
   function lock(on, note) {
-    // after the evening build the page is for the next session; the screenshot step stays open for the day just closed
-    boxes.forEach(function (b) { var li = b.closest('li'); b.disabled = on && !(mode === 'preview' && li && li.getAttribute('data-step') === 'shot'); });
+    // after the evening build the page is for the next session; what is left of the day just closed is in its own block above the list
+    boxes.forEach(function (b) { b.disabled = on; });
     var old = document.getElementById('lock-note'); if (old) old.remove();
     if (schedH) schedH.textContent = on ? words(data.date) + ' in order. New York time' : schedHText;
     if (on && schedH && note) { var p = el('p', 'lock-note', note); p.id = 'lock-note'; schedH.parentNode.insertBefore(p, schedH.nextSibling); }
@@ -1514,7 +1666,8 @@ DAY_JS = """
     if (mode === was && built === mode + now.date + (now.mins >= 960)) return;
     built = mode + now.date + (now.mins >= 960);
     bar.textContent = ''; bar.className = 'daybar' + (mode === 'stale' ? ' stale' : '');
-    if (mode === 'live') { bar.hidden = true; lock(false); return; }
+    if (mode === 'live') { bar.hidden = true; lock(false); refresh(); return; }
+    setTimeout(refresh, 0);
     bar.hidden = false;
     var t = todayWords(now);
     if (mode === 'preview') {
@@ -1583,16 +1736,66 @@ DAY_JS = """
     if (box._ok) { box._ok = false; return; }                     // confirmed: the page's own handlers take it from here
     var li = box.closest('li'), id = li ? li.getAttribute('data-step') : '', want = box.checked, k = !!key();
     var step = (data.steps && data.steps[id]) || 'This step';
-    if (mode !== 'live' && !(id === 'shot' && mode === 'preview')) { box.checked = !want; ev.stopImmediatePropagation(); return; }
+    if (mode !== 'live') { box.checked = !want; ev.stopImmediatePropagation(); return; }
     if (want && k) return;                                         // with the ledger key, the trade box that opens is the confirmation
     box.checked = !want; ev.stopImmediatePropagation();           // hold the change until the reader answers
     function go() { box.checked = want; box._ok = true; box.dispatchEvent(new Event('change', {bubbles: true})); }
     if (want) ask('Mark this step done?', step + ', for ' + words(data.date) + '. This device has no ledger key, so the tick is kept on this device only.', 'Mark it done', 'Not yet', go);
     else if (!k) ask('Untick this step?', step + '. The tick is kept on this device only.', 'Untick it', 'Keep it', go);
-    else if (id === 'shot') go();
+    else if (id === 'shot' || id === 'mirror' || !(window.whLedger && window.whLedger.has && window.whLedger.has(data.date, id))) go();   // the reader's own mark: nothing in the ledger to remove
     else if (id === 'close') ask('Untick the close?', 'The close of the day is marked as not done. Trades that are already scored stay in your ledger.', 'Untick it', 'Keep it', go);
     else ask('Remove this trade from the ledger?', step + '. Unticking deletes the row of this trade from your ledger. A trade that is already scored stays in the ledger.', 'Remove it', 'Keep it', go);
   }, true);
+
+  // ---- the checklist: how much of today is done, and what is left of the day just closed ----
+  var prog = document.getElementById('sched-prog'), carry = document.getElementById('carry');
+  function lastSession() {
+    var d = utc(data.date);
+    for (var i = 0; i < 12; i++) { d.setUTCDate(d.getUTCDate() - 1); var iso = d.toISOString().slice(0, 10); if (kind(iso) === 'full') return iso; }
+    return '';
+  }
+  function progress() {
+    if (!prog) return;
+    var all = Array.prototype.filter.call(document.querySelectorAll('.sched ol > li > input[type="checkbox"]'), function (b) { return !b.closest('li').hidden; });
+    var done = all.filter(function (b) { return b.checked; }).length;
+    prog.hidden = mode !== 'live' || !all.length;
+    prog.className = 'sched-prog' + (done === all.length ? ' all' : '');
+    prog.textContent = done === all.length ? '\\u2713 Every step for today is done.' : done + ' of ' + all.length + ' steps done.';
+  }
+  function carryOver() {
+    if (!carry) return;
+    var D = window.whDone, L = window.whLedger, day = mode === 'preview' ? lastSession() : '';
+    carry.textContent = ''; carry.hidden = true;
+    if (!D || !day || day > nyNow().date) return;
+    var rec = D.day(day), order = rec && Array.isArray(rec.order) ? rec.order.slice() : [], names = (rec && rec.steps) || {};
+    function inLedger(id) { return !!(L && L.has && L.has(day, id)); }
+    // a day this page was never opened on, with trades in the ledger: its screenshot is still asked for
+    if (!order.length && L && L.any && L.any(day)) { order = ['shot']; names = {shot: '4:00pm, upload the TX3 screenshot of the Closed tab'}; }
+    if (!order.length) return;
+    var open = order.filter(function (id) { return !(D.on(id, day) || inLedger(id)); });
+    carry.hidden = false;
+    if (!open.length) { carry.appendChild(el('p', 'carry-done', '\\u2713 ' + words(day) + ': every step is done.')); return; }
+    carry.appendChild(el('h3', null, words(day) + ': ' + open.length + (open.length === 1 ? ' step' : ' steps') + ' still open'));
+    var ol = el('ol');
+    open.forEach(function (id) {                                 // only what is left: a step done is not listed
+      var li = el('li'), lab = el('label'), box = document.createElement('input');
+      box.type = 'checkbox';
+      lab.appendChild(box); lab.appendChild(el('span', null, names[id] || id)); li.appendChild(lab); ol.appendChild(li);
+      box.addEventListener('change', function () {
+        // the screenshot is ticked when it is saved, or by the "no screenshot" button of the reader
+        if (id === 'shot' && box.checked && L && L.hasKey && L.hasKey() && L.openShot) { box.checked = false; L.openShot(day); return; }
+        D.mark(id, box.checked, day);
+      });
+    });
+    carry.appendChild(ol);
+    carry.appendChild(el('p', 'note', 'These ticks are your own marks. They save nothing to the ledger. A trade you took and did not record is added on the ledger page.'));
+  }
+  function refresh() {
+    if (mode === 'live' && window.whDone) window.whDone.openDay();
+    progress(); carryOver();
+  }
+  if (window.whDone) window.whDone.onChange(function () { progress(); carryOver(); });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('.sched')) setTimeout(progress, 0); });
 
   work();
   setTimeout(check, 1500);
@@ -1601,7 +1804,7 @@ DAY_JS = """
   setInterval(function () { if (fast > 0) check(); }, 10000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { work(); check(); } });
   window.addEventListener('pageshow', function (ev) { if (ev.persisted) { work(); check(); } });
-  window.whDay = { mode: function () { return mode; } };
+  window.whDay = { mode: function () { return mode; }, refresh: refresh };
 })();
 """
 
@@ -1744,9 +1947,15 @@ def write_page(o, path):
               "<span>Check the balance: <span id='balchk-amt'></span></span><em>Does it match TX3? <small id='balchk-src'></small></em></label></li>")
     sched = ("<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol>" + balchk + rows_s + noon_row
              + "<li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 4:00pm close done'><span class='row'><b>4:00pm</b><span>All three</span><em>Close every open trade</em></span></li>"
+             # the user's own reminder (2026-12-16): the trades are mirrored on a personal account. Shown on a device with the ledger key only.
+             + "<li class='own' data-step='mirror' hidden><input type='checkbox' class='done' aria-label='Mark the personal account close done'><span class='row'><b>4:00pm</b><span>Personal account</span><em>Close the mirrored positions</em></span></li>"
              + "<li class='shotstep' data-step='shot'><input type='checkbox' class='done' aria-label='Mark the TX3 screenshot done'><span class='row'><b>4:00pm</b><span>TX3</span><em>Upload the screenshot of the Closed tab</em></span></li></ol>"
+             + "<p class='sched-prog' id='sched-prog' role='status' hidden></p>"
              + (f"<p class='note'>No trade today: {e(', '.join(quiet))}.</p>" if quiet else "") + "</section>") if (rows_s or noon_row) else ""
-    shot_panel = shot_reader.SHOT_HTML.replace("<section class='shot' id='shot' hidden>", "<section class='shot' id='shot' data-mode='step' hidden>") if sched else ""
+    # what is left of the day just closed, filled in by the page's script on the evening page
+    carry = "<section class='carry' id='carry' aria-live='polite' hidden></section>"
+    # the reader is on every daily page, so the screenshot of the day just closed can be read on a page with no trade of its own
+    shot_panel = shot_reader.SHOT_HTML.replace("<section class='shot' id='shot' hidden>", "<section class='shot' id='shot' data-mode='step' hidden>")
     curve, scripts = "", ""
     cv = o.get("curve")
     if cv:
@@ -1789,6 +1998,7 @@ def write_page(o, path):
         if c.get("noon_buy"):
             steps[f"{c['index']}:NB"] = f"12:00 {c['label']}, {E.PLAY_NAME[E.NOON_BUY]}"
     steps["close"] = "4:00pm, close every open trade"
+    steps["mirror"] = "4:00pm, personal account, close the mirrored positions"
     steps["shot"] = "4:00pm, upload the TX3 screenshot of the Closed tab"
     page_data = dict(cap=dict(floor=(o.get('day_cap') or {}).get('floor', E.EVAL_FLOOR), room=E.CAP_ROOM_SHARE, max=E.CAP_MAX, noon=E.NOON_BUY_RISK), day=day_words, date=o["date"], stamp=o["generated_utc"], ledger_repo=LEDGER_REPO, site_repo=SITE_REPO, play_names=E.PLAY_NAME,
                      steps=steps, calendar=cal.for_page(d.date()))
@@ -1826,7 +2036,7 @@ footer {{ margin-top:28px; color:var(--soft); font-size:.85rem; }}
 {checkbox}
 <section class='daybar' id='daybar' aria-live='polite' hidden></section>
 {warn}
-{sched}{shot_panel}
+{carry}{sched}{shot_panel}
 {acct}
 <section class='ledger-panel card' id='ledger-panel' aria-live='polite' hidden></section>
 <details class='ledger-conn' id='ledger-conn'><summary>Trade ledger: <span id='lg-state'>not connected on this device</span></summary>

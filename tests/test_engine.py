@@ -724,6 +724,66 @@ class TestDailyCap(unittest.TestCase):
             self.assertAlmostEqual(m, fm); self.assertAlmostEqual(n, 0.5 * fn)
 
 
+class TestOwnMarks(unittest.TestCase):
+    """The ticks are the reader's own marks (the user's word, 2026-12-16): a tick needs no ledger row, the ledger never clears
+    one, and the personal account close is a step of the key holder's."""
+
+    def page(self, change=None):
+        import tempfile
+        from wildhorse_daily import run as R
+        o = json.load(open(os.path.join(ROOT, "today.json")))
+        o["curve"] = R.recent_curve(ROOT, ["US500", "NAS100", "US30"])
+        if change:
+            change(o)
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "docs", "index.html")
+            R.write_page(o, out)
+            with open(out) as f:
+                return f.read()
+
+    def with_trades(self, o):
+        for c in o["calls"]:
+            c.setdefault("play", "P1")
+            if not c.get("play"):
+                c["play"], c["play_name"] = "P1", "Buy the open"
+
+    def test_the_personal_account_step(self):
+        page = self.page(self.with_trades)
+        close, own, shot = page.index("data-step='close'"), page.index("data-step='mirror'"), page.index("data-step='shot'")
+        self.assertTrue(close < own < shot)                               # after the close, before the screenshot
+        self.assertIn("<li class='own' data-step='mirror' hidden>", page)  # shown by the script on a device with the key only
+        self.assertIn("<span>Personal account</span><em>Close the mirrored positions</em>", page)
+        self.assertIn('"mirror": "4:00pm, personal account, close the mirrored positions"', page)
+        self.assertIn("if (li.classList.contains('own')) li.hidden = !hasKey();", page)
+
+    def test_a_mark_is_never_a_ledger_row(self):
+        page = self.page(self.with_trades)
+        self.assertIn("if (id === 'shot' || id === 'mirror') return -1;", page)        # these steps have no row to find, save or remove
+        self.assertIn("W.show(id, W.on(id) || inLedger(data.date, id));", page)          # ticked: marked done, or the ledger shows it done
+        self.assertIn("/contents/checks.json", page)                                    # the marks have their own file
+        self.assertNotIn("window.whDone.set(", page)                                    # no tick is reset from the ledger any more
+        here = os.path.join(ROOT, "wildhorse_daily")
+        for name in ("ledger.py", "ledger_page.py", "live_summary.py", "shot_reader.py", "engine.py"):
+            self.assertNotIn("checks.json", open(os.path.join(here, name)).read(), name)  # nothing that scores or sums reads the marks
+
+    def test_progress_and_the_day_just_closed(self):
+        page = self.page(self.with_trades)
+        self.assertIn("<p class='sched-prog' id='sched-prog' role='status' hidden></p>", page)
+        self.assertIn("<section class='carry' id='carry' aria-live='polite' hidden></section>", page)
+        self.assertLess(page.index("id='carry'"), page.index("<section class='sched'>"))   # above the list of the next session
+        self.assertIn("boxes.forEach(function (b) { b.disabled = on; });", page)             # every box of another day's page is locked
+
+    def test_a_page_with_no_trade_still_reads_the_screenshot(self):
+        def quiet(o):
+            for c in o["calls"]:
+                c["play"] = None
+                c.pop("noon_buy", None)
+        page = self.page(quiet)
+        self.assertNotIn("<section class='sched'>", page)
+        self.assertIn("<section class='carry' id='carry'", page)          # the day just closed is still shown
+        self.assertIn("<section class='shot' id='shot' data-mode='step' hidden>", page)
+
+
 class TestMonthEndStop(unittest.TestCase):
     def test_the_stop_and_the_ticket(self):
         self.assertEqual(E.MONTH_END_STOP, 0.75)
