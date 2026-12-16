@@ -1,27 +1,27 @@
 {
- "updated_new_york": "2026-12-16 15:17",
- "total_pct": -0.061404,
+ "updated_new_york": "2026-12-16 16:25",
+ "total_pct": -0.066055,
  "adjustment_pct": -0.063524,
- "total_R": -0.3537,
- "trades": 8,
+ "total_R": -0.8546,
+ "trades": 11,
  "wins": 4,
- "average_R": -0.0442,
+ "average_R": -0.0777,
  "target": {
   "pct": 0.1,
-  "reached_pct": -0.614
+  "reached_pct": -0.6605
  },
  "overall": {
   "pct": 0.1,
-  "room_pct": 0.038596,
-  "lost_frac": 0.614
+  "room_pct": 0.033945,
+  "lost_frac": 0.6605
  },
  "daily": {
   "pct": 0.05,
-  "worst_day_pct": 0.001
+  "worst_day_pct": 0.005
  },
- "max_drawdown_pct": 0.063524,
+ "max_drawdown_pct": 0.066055,
  "streak": {
-  "days": 1,
+  "days": 2,
   "kind": "red"
  },
  "best_day": {
@@ -33,12 +33,12 @@
   "since_start_pct": -0.06046
  },
  "worst_day": {
-  "date": "2026-12-15",
-  "trades": 4,
-  "wins": 2,
-  "pct": -0.000943,
-  "R": -0.3238,
-  "since_start_pct": -0.061404
+  "date": "2026-12-16",
+  "trades": 3,
+  "wins": 0,
+  "pct": -0.004651,
+  "R": -0.5009,
+  "since_start_pct": -0.066055
  },
  "days": [
   {
@@ -56,41 +56,49 @@
    "pct": -0.000943,
    "R": -0.3238,
    "since_start_pct": -0.061404
+  },
+  {
+   "date": "2026-12-16",
+   "trades": 3,
+   "wins": 0,
+   "pct": -0.004651,
+   "R": -0.5009,
+   "since_start_pct": -0.066055
   }
  ],
  "months": [
   {
    "month": "2026-12",
-   "trades": 8,
+   "trades": 11,
    "wins": 4,
-   "R": -0.3537,
-   "pct": 0.00212
+   "R": -0.8546,
+   "pct": -0.002531
   }
  ],
  "by_index": [
   {
    "index": "NAS100",
    "label": "Nasdaq 100",
-   "trades": 2,
+   "trades": 3,
    "wins": 2,
-   "R": 0.9956,
-   "pct": 0.009237
+   "R": 0.7627,
+   "pct": 0.007085
   },
   {
    "index": "US30",
    "label": "Dow 30",
-   "trades": 3,
+   "trades": 4,
    "wins": 1,
-   "R": -0.6044,
-   "pct": -0.003564
+   "R": -0.6775,
+   "pct": -0.004239
   },
   {
    "index": "US500",
    "label": "S&P 500",
-   "trades": 3,
+   "trades": 4,
    "wins": 1,
-   "R": -0.7449,
-   "pct": -0.003552
+   "R": -0.9398,
+   "pct": -0.005377
   }
  ],
  "trades_list": [
@@ -221,25 +229,57 @@
    "pct": 0.005402,
    "R": 0.5759,
    "edited": true
-  }
- ],
- "pending": [
+  },
   {
    "date": "2026-12-16",
+   "index": "NAS100",
    "label": "Nasdaq 100",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 26007.38,
+   "exit": 26192.88,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -185.5,
+   "pct": -0.002152,
+   "R": -0.2329,
+   "edited": true
   },
   {
    "date": "2026-12-16",
+   "index": "US30",
    "label": "Dow 30",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 47778.45,
+   "exit": 47843.35,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -64.9,
+   "pct": -0.000675,
+   "R": -0.0731,
+   "edited": true
   },
   {
    "date": "2026-12-16",
+   "index": "US500",
    "label": "S&P 500",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 6929.08,
+   "exit": 6957.5,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -28.42,
+   "pct": -0.001825,
+   "R": -0.1949,
+   "edited": true
   }
  ],
+ "pending": [],
  "unscorable": 0,
  "no_fill": [],
  "account": {
@@ -253,24 +293,24 @@
  "versus": {
   "ready": true,
   "first": "2026-12-14",
-  "last": "2026-12-15",
+  "last": "2026-12-16",
   "has_prices": true,
   "waiting": 0,
-  "called": 8,
-  "taken": 8,
+  "called": 11,
+  "taken": 11,
   "missed": 0,
   "extra": 0,
   "opposite": 0,
   "typed_fills": 8,
-  "rule_R": -0.1349,
-  "your_R": 0.0088,
-  "diff": 0.1436,
+  "rule_R": -0.8431,
+  "your_R": -0.4921,
+  "diff": 0.3509,
   "parts": {
    "missed": 0.0,
    "extra": 0.0,
    "side": 0.0,
    "fill": 0.1936,
-   "rest": -0.05
+   "rest": 0.1573
   },
   "fill_by_index": [
    {
@@ -290,9 +330,9 @@
    }
   ],
   "risk": {
-   "yours_pct": 0.798,
+   "yours_pct": 0.85,
    "plan_pct": 1.0,
-   "n": 8
+   "n": 11
   }
  },
  "public": true
