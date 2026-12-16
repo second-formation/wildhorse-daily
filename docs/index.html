@@ -109,6 +109,15 @@ button:disabled { opacity:.35; cursor:default; }
 .db-newer { margin-top:12px; border:1px solid var(--line); border-left:6px solid var(--accent); border-radius:14px; padding:10px 18px; background:var(--card); display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
 .db-newer p { margin:0; flex:1 1 220px; }
 .sched input.done:disabled { opacity:.3; cursor:not-allowed; }
+.sched li[hidden] { display:none; }
+.shot button.sh-none { display:block; width:100%; margin-top:10px; min-height:44px; background:none; border:1px solid var(--line); color:var(--soft); font-weight:600; }
+.sched-prog { margin:8px 0 6px; padding-top:8px; border-top:1px solid var(--line); color:var(--soft); font-size:.95rem; font-weight:600; } .sched-prog.all { color:var(--accent); font-weight:800; }
+.carry { margin-top:16px; background:var(--card); border:1px solid var(--line); border-left:6px solid var(--accent); border-radius:14px; padding:12px 18px 8px; }
+.carry h3 { font-size:1rem; margin:0 0 4px; } .carry ol { list-style:none; margin:0; padding:0; } .carry li { border-top:1px solid var(--line); } .carry li:first-child { border-top:0; }
+.carry label { display:flex; gap:12px; align-items:flex-start; padding:9px 0; cursor:pointer; } .carry label span { font-weight:600; }
+.carry input { flex:0 0 auto; width:26px; height:26px; margin:0; accent-color:var(--accent); cursor:pointer; } .carry input:disabled { cursor:not-allowed; }
+.carry .note { color:var(--soft); font-size:.88rem; margin:6px 0 4px; }
+.carry-done { margin:0 0 4px; font-weight:800; color:var(--accent); }
 .lock-note { color:var(--soft); font-size:.88rem; margin:0 0 6px; }
 .fold { margin-top:18px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 18px; }
 .fold > summary { cursor:pointer; font-weight:700; } .fold > summary span { font-weight:400; color:var(--soft); } .fold[open] > summary { margin-bottom:10px; }
@@ -130,11 +139,11 @@ button:disabled { opacity:.35; cursor:default; }
 .shot { background:var(--card); }
 </style></head><body><main>
 <header><h1>Wild Horse: Wednesday 16 December 2026</h1>
-<p>Updated 2026-12-16 4:37am New York time. Tables in force: 2026-12.</p></header>
-<section class='datacheck' id='datacheck' data-date='2026-12-16' data-built='2026-12-16 04:37' data-ok='1' aria-live='polite'><p class='dc-line'></p></section>
+<p>Updated 2026-12-16 12:19pm New York time. Tables in force: 2026-12.</p></header>
+<section class='datacheck' id='datacheck' data-date='2026-12-16' data-built='2026-12-16 12:19' data-ok='1' aria-live='polite'><p class='dc-line'></p></section>
 <section class='daybar' id='daybar' aria-live='polite' hidden></section>
 
-<section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol><li class='balchk'><input type='checkbox' class='bal-ok' id='bal-ok' aria-label='The balance matches TX3'><label for='bal-ok' class='row'><b>Before 9:30am</b><span>Check the balance: <span id='balchk-amt'></span></span><em>Does it match TX3? <small id='balchk-src'></small></em></label></li><li data-step='US500'><input type='checkbox' class='done' aria-label='Mark 12:00 S&amp;P 500 done'><a href='#card-US500'><b>12:00pm</b><span>S&amp;P 500</span><em>Sell at noon</em><strong class='ord' data-ord='US500'></strong></a></li><li data-step='NAS100'><input type='checkbox' class='done' aria-label='Mark 12:00 Nasdaq 100 done'><a href='#card-NAS100'><b>12:00pm</b><span>Nasdaq 100</span><em>Sell at noon</em><strong class='ord' data-ord='NAS100'></strong></a></li><li data-step='US30'><input type='checkbox' class='done' aria-label='Mark 12:00 Dow 30 done'><a href='#card-US30'><b>12:00pm</b><span>Dow 30</span><em>Sell at noon</em><strong class='ord' data-ord='US30'></strong></a></li><li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 4:00pm close done'><span class='row'><b>4:00pm</b><span>All three</span><em>Close every open trade</em></span></li><li class='shotstep' data-step='shot'><input type='checkbox' class='done' aria-label='Mark the TX3 screenshot done'><span class='row'><b>4:00pm</b><span>TX3</span><em>Upload the screenshot of the Closed tab</em></span></li></ol></section><section class='shot' id='shot' data-mode='step' hidden>
+<section class='carry' id='carry' aria-live='polite' hidden></section><section class='sched'><h3 id='sched-h'>Today in order. New York time</h3><ol><li class='balchk'><input type='checkbox' class='bal-ok' id='bal-ok' aria-label='The balance matches TX3'><label for='bal-ok' class='row'><b>Before 9:30am</b><span>Check the balance: <span id='balchk-amt'></span></span><em>Does it match TX3? <small id='balchk-src'></small></em></label></li><li data-step='US500'><input type='checkbox' class='done' aria-label='Mark 12:00 S&amp;P 500 done'><a href='#card-US500'><b>12:00pm</b><span>S&amp;P 500</span><em>Sell at noon</em><strong class='ord' data-ord='US500'></strong></a></li><li data-step='NAS100'><input type='checkbox' class='done' aria-label='Mark 12:00 Nasdaq 100 done'><a href='#card-NAS100'><b>12:00pm</b><span>Nasdaq 100</span><em>Sell at noon</em><strong class='ord' data-ord='NAS100'></strong></a></li><li data-step='US30'><input type='checkbox' class='done' aria-label='Mark 12:00 Dow 30 done'><a href='#card-US30'><b>12:00pm</b><span>Dow 30</span><em>Sell at noon</em><strong class='ord' data-ord='US30'></strong></a></li><li class='close' data-step='close'><input type='checkbox' class='done' aria-label='Mark 4:00pm close done'><span class='row'><b>4:00pm</b><span>All three</span><em>Close every open trade</em></span></li><li class='own' data-step='mirror' hidden><input type='checkbox' class='done' aria-label='Mark the personal account close done'><span class='row'><b>4:00pm</b><span>Personal account</span><em>Close the mirrored positions</em></span></li><li class='shotstep' data-step='shot'><input type='checkbox' class='done' aria-label='Mark the TX3 screenshot done'><span class='row'><b>4:00pm</b><span>TX3</span><em>Upload the screenshot of the Closed tab</em></span></li></ol><p class='sched-prog' id='sched-prog' role='status' hidden></p></section><section class='shot' id='shot' data-mode='step' hidden>
 <h4>Read your closed trades from a screenshot</h4>
 <p class='note'>After the close, take a screenshot of the Closed tab in Match-Trader with every trade of the day and the Total Profit line showing. The page reads it on this device; the picture is not sent anywhere. You check the result before anything is saved.</p>
 <input type='file' id='sh-file' accept='image/*'>
@@ -148,7 +157,7 @@ button:disabled { opacity:.35; cursor:default; }
 <div id='lg-form'><label for='lg-key'>Ledger key</label><div class='lg-row'><input id='lg-key' type='password' autocomplete='off' autocapitalize='off' spellcheck='false'><button type='button' id='lg-save'>Connect</button></div></div>
 <button type='button' id='lg-forget' hidden>Remove the key from this device</button>
 <p class='note' id='lg-status' role='status'></p></details>
-<div class="grid"><section class='card' id='card-US500'><p class='when'><b>12:00pm</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p><h2>S&amp;P 500</h2><p class='play'>Sell at noon</p><p class='do'>At 12:00pm, sell.</p><div class='nums' data-stop='145.8' data-pv='US500'><div><span>Stop</span><b>145.8 points</b></div><div><span>Size</span><b class='n-size'>3.21 lots</b></div><div><span>Risk</span><b class='n-risk'>$468</b></div></div><p class='stop-how'><b>Stop loss price: add 145.8 to your Sell price.</b></p><div class='ticket' data-index='US500' data-label='S&amp;P 500' data-stop='145.8' data-side='sell' data-time='12:00' data-play='AS' data-ref='6895.1'><h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter at 12:00pm New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p><div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div><div class='tk-row tk-row-fill'><label for='fill-US500'>S&amp;P 500 fill price</label><input id='fill-US500' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div><div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div><button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div><details class='why-fold'><summary>Why this play</summary><p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. The table's play for today, Fade the first stretch, is not traded. After hours: the last price in the data is 6,952.1 at 4:45am New York on 2026-12-16, 57.0 points above yesterday's 4:00pm close of 6,895.1.</p></details></section><section class='card' id='card-NAS100'><p class='when'><b>12:00pm</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p><h2>Nasdaq 100</h2><p class='play'>Sell at noon</p><p class='do'>At 12:00pm, sell.</p><div class='nums' data-stop='796.4' data-pv='NAS100'><div><span>Stop</span><b>796.4 points</b></div><div><span>Size</span><b class='n-size'>0.59 lots</b></div><div><span>Risk</span><b class='n-risk'>$468</b></div></div><p class='stop-how'><b>Stop loss price: add 796.4 to your Sell price.</b></p><div class='ticket' data-index='NAS100' data-label='Nasdaq 100' data-stop='796.4' data-side='sell' data-time='12:00' data-play='AS' data-ref='25724.7'><h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter at 12:00pm New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p><div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div><div class='tk-row tk-row-fill'><label for='fill-NAS100'>Nasdaq 100 fill price</label><input id='fill-NAS100' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div><div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div><button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div><details class='why-fold'><summary>Why this play</summary><p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. The table's play for today, Fade the first half hour, is not traded. After hours: the last price in the data is 26,055.8 at 4:45am New York on 2026-12-16, 331.1 points above yesterday's 4:00pm close of 25,724.7.</p></details></section><section class='card' id='card-US30'><p class='when'><b>12:00pm</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p><h2>Dow 30</h2><p class='play'>Sell at noon</p><p class='do'>At 12:00pm, sell.</p><div class='nums' data-stop='888.2' data-pv='US30'><div><span>Stop</span><b>888.2 points</b></div><div><span>Size</span><b class='n-size'>0.53 lots</b></div><div><span>Risk</span><b class='n-risk'>$468</b></div></div><p class='stop-how'><b>Stop loss price: add 888.2 to your Sell price.</b></p><div class='ticket' data-index='US30' data-label='Dow 30' data-stop='888.2' data-side='sell' data-time='12:00' data-play='AS' data-ref='47714.3'><h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter at 12:00pm New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p><div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div><div class='tk-row tk-row-fill'><label for='fill-US30'>Dow 30 fill price</label><input id='fill-US30' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div><div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div><button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div><details class='why-fold'><summary>Why this play</summary><p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. The table's play for today, Buy the open, is not traded. After hours: the last price in the data is 47,924.6 at 4:45am New York on 2026-12-16, 210.3 points above yesterday's 4:00pm close of 47,714.3.</p></details></section></div>
+<div class="grid"><section class='card' id='card-US500'><p class='when'><b>12:00pm</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p><h2>S&amp;P 500</h2><p class='play'>Sell at noon</p><p class='do'>At 12:00pm, sell.</p><div class='nums' data-stop='145.8' data-pv='US500'><div><span>Stop</span><b>145.8 points</b></div><div><span>Size</span><b class='n-size'>3.21 lots</b></div><div><span>Risk</span><b class='n-risk'>$468</b></div></div><p class='stop-how'><b>Stop loss price: add 145.8 to your Sell price.</b></p><div class='ticket' data-index='US500' data-label='S&amp;P 500' data-stop='145.8' data-side='sell' data-time='12:00' data-play='AS' data-ref='6895.1'><h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter at 12:00pm New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p><div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div><div class='tk-row tk-row-fill'><label for='fill-US500'>S&amp;P 500 fill price</label><input id='fill-US500' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div><div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div><button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div><details class='why-fold'><summary>Why this play</summary><p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. The table's play for today, Fade the first stretch, is not traded. After hours: the last price in the data is 6,930.2 at 12:30pm New York on 2026-12-16, 35.1 points above yesterday's 4:00pm close of 6,895.1.</p></details></section><section class='card' id='card-NAS100'><p class='when'><b>12:00pm</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p><h2>Nasdaq 100</h2><p class='play'>Sell at noon</p><p class='do'>At 12:00pm, sell.</p><div class='nums' data-stop='796.4' data-pv='NAS100'><div><span>Stop</span><b>796.4 points</b></div><div><span>Size</span><b class='n-size'>0.59 lots</b></div><div><span>Risk</span><b class='n-risk'>$468</b></div></div><p class='stop-how'><b>Stop loss price: add 796.4 to your Sell price.</b></p><div class='ticket' data-index='NAS100' data-label='Nasdaq 100' data-stop='796.4' data-side='sell' data-time='12:00' data-play='AS' data-ref='25724.7'><h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter at 12:00pm New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p><div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div><div class='tk-row tk-row-fill'><label for='fill-NAS100'>Nasdaq 100 fill price</label><input id='fill-NAS100' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div><div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div><button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div><details class='why-fold'><summary>Why this play</summary><p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. The table's play for today, Fade the first half hour, is not traded. After hours: the last price in the data is 26,001.6 at 12:30pm New York on 2026-12-16, 276.9 points above yesterday's 4:00pm close of 25,724.7.</p></details></section><section class='card' id='card-US30'><p class='when'><b>12:00pm</b><span>New York</span><span class='when-local' data-nytime='12:00'></span></p><h2>Dow 30</h2><p class='play'>Sell at noon</p><p class='do'>At 12:00pm, sell.</p><div class='nums' data-stop='888.2' data-pv='US30'><div><span>Stop</span><b>888.2 points</b></div><div><span>Size</span><b class='n-size'>0.53 lots</b></div><div><span>Risk</span><b class='n-risk'>$468</b></div></div><p class='stop-how'><b>Stop loss price: add 888.2 to your Sell price.</b></p><div class='ticket' data-index='US30' data-label='Dow 30' data-stop='888.2' data-side='sell' data-time='12:00' data-play='AS' data-ref='47714.3'><h3>Order ticket</h3><p class='tk-sum' aria-live='polite'></p><p class='tk-when'>Enter at 12:00pm New York<span class='tk-local'></span>. Market order.</p><p class='tk-warn' role='alert' hidden></p><div class='tk-row'><span>Side</span><div class='seg'><button type='button' data-side='buy'>Buy</button><button type='button' data-side='sell'>Sell</button></div></div><div class='tk-row tk-row-fill'><label for='fill-US30'>Dow 30 fill price</label><input id='fill-US30' class='tk-fill' inputmode='decimal' autocomplete='off' placeholder='type it after you are filled'></div><div class='tk-out'><div><span>Size</span><b class='tk-size'></b></div><div><span>Stop loss price</span><b class='tk-stop'></b></div></div><button type='button' class='tk-copy'>Copy the ticket</button><span class='tk-copied' aria-live='polite'></span></div><details class='why-fold'><summary>Why this play</summary><p class='why'>From the 16th of the month to the third Friday the plan sells all three indexes at noon. The table's play for today, Buy the open, is not traded. After hours: the last price in the data is 47,800.3 at 12:30pm New York on 2026-12-16, 86.0 points above yesterday's 4:00pm close of 47,714.3.</p></details></section></div>
 
 <section class='more'><details class="about"><summary>The strategy in plain words</summary><p>Wild Horse is a set of fixed rules for day trading three big US stock indexes: the S&amp;P 500, the Nasdaq 100 and the Dow. Each morning it checks how two simple test trades did in each index yesterday, then picks the play that has done best after days like that in the past. Some plays go with the market's early move and some go against it, and on some days the answer is no trade. Every trade has a stop that caps the loss, risks the same small share of the account, and closes by 4:00pm New York time, so nothing is held overnight. The rules come from a backtest on past prices. They had losing years in that test, and past results do not promise future ones.</p></details>
 <div class='mood'><svg class='mood-svg' viewBox='0 0 120 120' width='84' height='84' role='img' aria-label='Mood: Wary'><defs><clipPath id='mood-clip-1'><circle cx='60' cy='60' r='57'/></clipPath></defs><circle cx='60' cy='60' r='57' fill='#e4dcc8'/><g clip-path='url(#mood-clip-1)'><path d='M94 40 Q99 49 94 52 Q89 49 94 40 Z' fill='#8ec5e8' stroke='#5a9cc4' stroke-width='1'/><g transform='rotate(3 60 70)'><path d='M38 124 Q40 96 46 84 H74 Q80 96 82 124 Z' fill='#9a5f2a'/><path d='M80 32 Q93 46 91 66 Q95 86 88 106 L76 108 Q84 86 81 68 Q83 50 76 38 Z' fill='#3a2313'/><g transform='translate(44 31) rotate(-6) scale(1 1)'><path d='M-7 3 Q-12 -19 -1 -25 Q9 -17 8 2 Z' fill='#b9773c' stroke='#9a5f2a' stroke-width='1.5' stroke-linejoin='round'/><path d='M-3 0 Q-6 -13 -1 -18 Q4 -12 4 0 Z' fill='#ecd3b1'/></g><g transform='translate(76 31) rotate(40) scale(-1 1)'><path d='M-7 3 Q-12 -19 -1 -25 Q9 -17 8 2 Z' fill='#b9773c' stroke='#9a5f2a' stroke-width='1.5' stroke-linejoin='round'/><path d='M-3 0 Q-6 -13 -1 -18 Q4 -12 4 0 Z' fill='#ecd3b1'/></g><ellipse cx='60' cy='55' rx='26' ry='30' fill='#b9773c' stroke='#9a5f2a' stroke-width='1.5'/><path d='M56 30 Q60 25 64 30 L63.2 71 Q60 75 56.8 71 Z' fill='#f8ecd9'/><ellipse cx='60' cy='86' rx='19.5' ry='15.5' fill='#ecd3b1' stroke='#9a5f2a' stroke-width='1.5'/><ellipse cx='53' cy='82.5' rx='2.1' ry='3' fill='#3a2313' transform='rotate(14 53 82.5)'/><ellipse cx='67' cy='82.5' rx='2.1' ry='3' fill='#3a2313' transform='rotate(-14 67 82.5)'/><ellipse cx='47' cy='52' rx='6.6' ry='7.4' fill='#fff' stroke='#1c1b19' stroke-width='1.2'/><circle cx='44.8' cy='52.5' r='3.7' fill='#1c1b19'/><circle cx='46.099999999999994' cy='51.0' r='1.25' fill='#fff'/><ellipse cx='73' cy='52' rx='6.6' ry='7.4' fill='#fff' stroke='#1c1b19' stroke-width='1.2'/><circle cx='70.8' cy='52.5' r='3.7' fill='#1c1b19'/><circle cx='72.1' cy='51.0' r='1.25' fill='#fff'/><path d='M40 41.5 L52 38' stroke='#3a2313' stroke-width='2.6' stroke-linecap='round'/><path d='M80 41.5 L68 38' stroke='#3a2313' stroke-width='2.6' stroke-linecap='round'/><path d='M51 94 Q55 91 59 94 T67 94' fill='none' stroke='#1c1b19' stroke-width='2.4' stroke-linecap='round'/><path d='M48 30 Q51 15 61 14 Q72 17 72 31 Q68 36 64 40 Q62 31 57 38 Q54 30 48 30 Z' fill='#3a2313'/></g></g><circle cx='60' cy='60' r='57' fill='none' stroke='#9a5f2a' stroke-width='2'/></svg><div><p class='mood-name'>Mood: Wary</p><p class='mood-text'>A soft five sessions. The rule lost 0.4R over them.</p></div></div>
@@ -185,7 +194,7 @@ function whChart(uid, pts) {
   function hide() { line.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); tip.style.visibility = 'hidden'; }
   hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
 }
-whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[49.9,156.6,"2025-12-16",46370],[50.9,154.7,"2025-12-17",46820],[51.8,152.5,"2025-12-18",47335],[52.8,152.7,"2025-12-19",47286],[55.7,152.3,"2025-12-22",47369],[56.6,149.7,"2025-12-23",47976],[59.5,149.9,"2025-12-26",47929],[62.3,149.9,"2025-12-29",47929],[63.3,149.9,"2025-12-30",47929],[64.3,149.9,"2025-12-31",47929],[66.2,146.7,"2026-01-02",48669],[69.0,147.1,"2026-01-05",48589],[70.0,144.1,"2026-01-06",49283],[71.0,145.8,"2026-01-07",48880],[71.9,144.9,"2026-01-08",49097],[72.9,141.6,"2026-01-09",49870],[75.7,141.0,"2026-01-12",50005],[76.7,143.2,"2026-01-13",49500],[77.6,142.0,"2026-01-14",49768],[78.6,141.0,"2026-01-15",50006],[79.6,140.2,"2026-01-16",50182],[83.4,140.2,"2026-01-20",50182],[84.3,140.2,"2026-01-21",50182],[85.3,140.2,"2026-01-22",50182],[86.3,140.2,"2026-01-23",50182],[89.1,140.2,"2026-01-26",50182],[90.1,140.2,"2026-01-27",50182],[91.0,140.2,"2026-01-28",50182],[92.0,140.2,"2026-01-29",50182],[92.9,140.2,"2026-01-30",50182],[95.8,136.6,"2026-02-02",51033],[96.8,140.4,"2026-02-03",50133],[97.7,142.5,"2026-02-04",49640],[98.7,142.0,"2026-02-05",49756],[99.6,138.4,"2026-02-06",50595],[102.5,139.2,"2026-02-09",50413],[103.5,140.2,"2026-02-10",50179],[104.4,141.0,"2026-02-11",50000],[105.4,142.7,"2026-02-12",49598],[106.3,141.4,"2026-02-13",49909],[110.2,141.5,"2026-02-17",49894],[111.1,140.2,"2026-02-18",50187],[112.1,140.6,"2026-02-19",50090],[113.0,141.2,"2026-02-20",49959],[115.9,141.2,"2026-02-23",49959],[116.9,141.2,"2026-02-24",49959],[117.8,141.2,"2026-02-25",49959],[118.8,141.2,"2026-02-26",49959],[119.7,141.2,"2026-02-27",49959],[122.6,140.5,"2026-03-02",50121],[123.5,134.0,"2026-03-03",51630],[124.5,134.8,"2026-03-04",51444],[125.5,133.7,"2026-03-05",51707],[126.4,133.3,"2026-03-06",51790],[129.3,140.0,"2026-03-09",50236],[130.2,140.5,"2026-03-10",50121],[131.2,140.8,"2026-03-11",50044],[132.2,142.8,"2026-03-12",49592],[133.1,140.5,"2026-03-13",50122],[136.0,140.6,"2026-03-16",50090],[136.9,140.6,"2026-03-17",50103],[137.9,137.4,"2026-03-18",50827],[138.8,138.7,"2026-03-19",50535],[139.8,136.3,"2026-03-20",51083],[142.7,136.3,"2026-03-23",51083],[143.6,136.3,"2026-03-24",51083],[144.6,136.3,"2026-03-25",51083],[145.5,136.3,"2026-03-26",51083],[146.5,136.3,"2026-03-27",51083],[149.4,142.0,"2026-03-30",49763],[150.3,134.4,"2026-03-31",51544],[151.3,134.8,"2026-04-01",51449],[152.2,131.7,"2026-04-02",52153],[156.1,130.7,"2026-04-06",52403],[157.0,129.6,"2026-04-07",52653],[158.0,129.9,"2026-04-08",52583],[158.9,127.0,"2026-04-09",53257],[159.9,127.9,"2026-04-10",53055],[162.8,121.2,"2026-04-13",54604],[163.7,122.4,"2026-04-14",54318],[164.7,124.8,"2026-04-15",53758],[165.6,124.5,"2026-04-16",53833],[166.6,123.8,"2026-04-17",53998],[169.4,123.8,"2026-04-20",53998],[170.4,123.8,"2026-04-21",53998],[171.4,123.8,"2026-04-22",53998],[172.3,123.8,"2026-04-23",53998],[173.3,123.8,"2026-04-24",53998],[176.1,123.8,"2026-04-27",53998],[177.1,123.2,"2026-04-28",54130],[178.1,123.2,"2026-04-29",54138],[179.0,127.6,"2026-04-30",53118],[180.0,129.3,"2026-05-01",52727],[182.8,131.1,"2026-05-04",52312],[183.8,129.9,"2026-05-05",52576],[184.7,131.9,"2026-05-06",52127],[185.7,133.1,"2026-05-07",51836],[186.7,132.7,"2026-05-08",51938],[189.5,133.5,"2026-05-11",51751],[190.5,132.1,"2026-05-12",52074],[191.4,135.5,"2026-05-13",51275],[192.4,134.6,"2026-05-14",51499],[193.4,134.9,"2026-05-15",51427],[196.2,134.9,"2026-05-18",51427],[197.2,134.9,"2026-05-19",51427],[198.1,134.9,"2026-05-20",51427],[199.1,134.9,"2026-05-21",51427],[200.0,134.9,"2026-05-22",51427],[203.9,134.9,"2026-05-26",51427],[204.8,134.4,"2026-05-27",51540],[205.8,138.4,"2026-05-28",50596],[206.7,140.3,"2026-05-29",50174],[209.6,139.6,"2026-06-01",50333],[210.6,136.2,"2026-06-02",51111],[211.5,138.0,"2026-06-03",50705],[212.5,138.9,"2026-06-04",50483],[213.4,141.4,"2026-06-05",49898],[216.3,142.8,"2026-06-08",49571],[217.3,140.8,"2026-06-09",50052],[218.2,144.8,"2026-06-10",49124],[219.2,136.3,"2026-06-11",51099],[220.1,135.3,"2026-06-12",51330],[223.0,135.2,"2026-06-15",51346],[224.0,133.9,"2026-06-16",51648],[224.9,128.3,"2026-06-17",52964],[225.9,128.3,"2026-06-18",52965],[229.7,128.3,"2026-06-22",52965],[230.7,128.3,"2026-06-23",52965],[231.6,128.3,"2026-06-24",52965],[232.6,128.3,"2026-06-25",52965],[233.5,127.4,"2026-06-26",53155],[236.4,123.9,"2026-06-29",53974],[237.3,123.9,"2026-06-30",53974],[238.3,123.3,"2026-07-01",54125],[239.3,126.1,"2026-07-02",53458],[243.1,123.7,"2026-07-06",54025],[244.0,125.1,"2026-07-07",53700],[245.0,123.9,"2026-07-08",53968],[246.0,124.7,"2026-07-09",53800],[246.9,125.4,"2026-07-10",53622],[249.8,127.3,"2026-07-13",53188],[250.7,126.9,"2026-07-14",53288],[251.7,127.2,"2026-07-15",53206],[252.6,124.9,"2026-07-16",53733],[253.6,121.9,"2026-07-17",54449],[256.5,121.9,"2026-07-20",54449],[257.4,121.9,"2026-07-21",54449],[258.4,121.9,"2026-07-22",54449],[259.3,121.9,"2026-07-23",54449],[260.3,121.9,"2026-07-24",54449],[263.2,121.9,"2026-07-27",54449],[264.1,121.9,"2026-07-28",54449],[265.1,121.9,"2026-07-29",54449],[266.0,121.9,"2026-07-30",54449],[267.0,121.9,"2026-07-31",54449],[269.9,119.1,"2026-08-03",55091],[270.8,121.9,"2026-08-04",54452],[271.8,118.0,"2026-08-05",55347],[272.7,117.3,"2026-08-06",55520],[273.7,116.8,"2026-08-07",55637],[276.6,117.3,"2026-08-10",55501],[277.5,114.9,"2026-08-11",56070],[278.5,114.9,"2026-08-12",56062],[279.4,113.9,"2026-08-13",56298],[280.4,114.5,"2026-08-14",56161],[283.2,112.9,"2026-08-17",56525],[284.2,112.4,"2026-08-18",56642],[285.2,111.5,"2026-08-19",56864],[286.1,109.3,"2026-08-20",57382],[287.1,108.9,"2026-08-21",57473],[289.9,108.9,"2026-08-24",57473],[290.9,108.9,"2026-08-25",57473],[291.9,108.9,"2026-08-26",57473],[292.8,108.9,"2026-08-27",57473],[293.8,108.9,"2026-08-28",57473],[296.6,108.9,"2026-08-31",57473],[297.6,110.1,"2026-09-01",57178],[298.5,111.7,"2026-09-02",56822],[299.5,110.5,"2026-09-03",57085],[300.5,110.7,"2026-09-04",57047],[304.3,112.7,"2026-09-08",56582],[305.2,113.9,"2026-09-09",56298],[306.2,115.1,"2026-09-10",56025],[307.2,114.3,"2026-09-11",56220],[310.0,113.6,"2026-09-14",56376],[311.0,113.6,"2026-09-15",56376],[311.9,106.8,"2026-09-16",57962],[312.9,106.6,"2026-09-17",58005],[313.8,109.2,"2026-09-18",57385],[316.7,109.2,"2026-09-21",57385],[317.7,109.2,"2026-09-22",57385],[318.6,109.2,"2026-09-23",57385],[319.6,109.2,"2026-09-24",57385],[320.5,109.2,"2026-09-25",57385],[323.4,106.8,"2026-09-28",57943],[324.4,104.5,"2026-09-29",58490],[325.3,99.3,"2026-09-30",59697],[326.3,100.0,"2026-10-01",59546],[327.2,100.4,"2026-10-02",59432],[330.1,98.8,"2026-10-05",59806],[331.1,99.1,"2026-10-06",59739],[332.0,96.7,"2026-10-07",60304],[333.0,99.6,"2026-10-08",59617],[333.9,98.5,"2026-10-09",59883],[336.8,97.4,"2026-10-12",60140],[337.8,93.8,"2026-10-13",60985],[338.7,98.3,"2026-10-14",59928],[339.7,97.7,"2026-10-15",60060],[340.6,93.8,"2026-10-16",60967],[343.5,93.8,"2026-10-19",60967],[344.4,93.8,"2026-10-20",60967],[345.4,93.8,"2026-10-21",60967],[346.4,93.8,"2026-10-22",60967],[347.3,93.8,"2026-10-23",60967],[350.2,93.8,"2026-10-26",60967],[351.1,93.8,"2026-10-27",60967],[352.1,93.8,"2026-10-28",60967],[353.1,93.8,"2026-10-29",60967],[354.0,93.8,"2026-10-30",60967],[356.9,89.8,"2026-11-02",61909],[357.8,90.2,"2026-11-03",61804],[358.8,90.9,"2026-11-04",61659],[359.7,85.7,"2026-11-05",62872],[360.7,83.3,"2026-11-06",63416],[363.6,77.9,"2026-11-09",64670],[364.5,76.0,"2026-11-10",65112],[365.5,78.4,"2026-11-11",64559],[366.4,78.0,"2026-11-12",64656],[367.4,77.3,"2026-11-13",64822],[370.3,74.0,"2026-11-16",65577],[371.2,74.6,"2026-11-17",65436],[372.2,75.2,"2026-11-18",65311],[373.1,71.0,"2026-11-19",66282],[374.1,63.8,"2026-11-20",67963],[377.0,63.8,"2026-11-23",67963],[377.9,60.7,"2026-11-24",68679],[378.9,50.9,"2026-11-25",70962],[383.7,51.3,"2026-11-30",70852],[384.6,49.4,"2026-12-01",71313],[385.6,50.4,"2026-12-02",71065],[386.5,48.9,"2026-12-03",71420],[387.5,53.5,"2026-12-04",70342],[390.3,55.8,"2026-12-07",69805],[391.3,53.8,"2026-12-08",70268],[392.3,56.0,"2026-12-09",69774],[393.2,52.6,"2026-12-10",70557],[394.2,54.6,"2026-12-11",70089],[397.0,54.6,"2026-12-14",70100],[398.0,55.0,"2026-12-15",69995]]);</script><script id='wh-data' type='application/json'>{"cap": {"floor": 45000.0, "room": 0.9, "max": 0.04, "noon": 0.5}, "day": "Wednesday 16 December 2026", "date": "2026-12-16", "stamp": "2026-12-16 09:37", "ledger_repo": "second-formation/wildhorse-ledger", "site_repo": "second-formation/wildhorse-daily", "play_names": {"P1": "Buy the open", "P2": "Sell the open", "P3": "Follow the first half hour", "P4": "Fade the first half hour", "P5": "Follow the gap", "P6": "Fade the gap", "P7": "Fade the first stretch", "AS": "Sell at noon", "NB": "Noon buy"}, "steps": {"US500": "12:00 S&P 500, Sell at noon", "NAS100": "12:00 Nasdaq 100, Sell at noon", "US30": "12:00 Dow 30, Sell at noon", "close": "4:00pm, close every open trade", "shot": "4:00pm, upload the TX3 screenshot of the Closed tab"}, "calendar": {"holidays": {"2026-11-26": "Thanksgiving Day", "2026-12-25": "Christmas Day", "2027-01-01": "New Year's Day", "2027-01-18": "Martin Luther King, Jr. Day", "2027-02-15": "Washington's Birthday", "2027-03-26": "Good Friday", "2027-05-31": "Memorial Day", "2027-06-18": "Juneteenth, observed", "2027-07-05": "Independence Day, observed", "2027-09-06": "Labor Day", "2027-11-25": "Thanksgiving Day", "2027-12-24": "Christmas Day, observed", "2028-01-17": "Martin Luther King, Jr. Day", "2028-02-21": "Washington's Birthday", "2028-04-14": "Good Friday", "2028-05-29": "Memorial Day", "2028-06-19": "Juneteenth", "2028-07-04": "Independence Day", "2028-09-04": "Labor Day", "2028-11-23": "Thanksgiving Day", "2028-12-25": "Christmas Day"}, "short": {"2026-11-27": "the day after Thanksgiving", "2026-12-24": "Christmas Eve", "2027-11-26": "the day after Thanksgiving", "2028-07-03": "the day before Independence Day", "2028-11-24": "the day after Thanksgiving"}, "last": "2028-12-31"}}</script><script>
+whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[49.9,156.6,"2025-12-16",46370],[50.9,154.7,"2025-12-17",46820],[51.8,152.5,"2025-12-18",47335],[52.8,152.7,"2025-12-19",47286],[55.7,152.3,"2025-12-22",47369],[56.6,149.7,"2025-12-23",47976],[59.5,149.9,"2025-12-26",47929],[62.3,149.9,"2025-12-29",47929],[63.3,149.9,"2025-12-30",47929],[64.3,149.9,"2025-12-31",47929],[66.2,146.7,"2026-01-02",48669],[69.0,147.1,"2026-01-05",48589],[70.0,144.1,"2026-01-06",49283],[71.0,145.8,"2026-01-07",48880],[71.9,144.9,"2026-01-08",49097],[72.9,141.6,"2026-01-09",49870],[75.7,141.0,"2026-01-12",50005],[76.7,143.2,"2026-01-13",49500],[77.6,142.0,"2026-01-14",49768],[78.6,141.0,"2026-01-15",50006],[79.6,140.2,"2026-01-16",50182],[83.4,140.2,"2026-01-20",50182],[84.3,140.2,"2026-01-21",50182],[85.3,140.2,"2026-01-22",50182],[86.3,140.2,"2026-01-23",50182],[89.1,140.2,"2026-01-26",50182],[90.1,140.2,"2026-01-27",50182],[91.0,140.2,"2026-01-28",50182],[92.0,140.2,"2026-01-29",50182],[92.9,140.2,"2026-01-30",50182],[95.8,136.6,"2026-02-02",51033],[96.8,140.4,"2026-02-03",50133],[97.7,142.5,"2026-02-04",49640],[98.7,142.0,"2026-02-05",49756],[99.6,138.4,"2026-02-06",50595],[102.5,139.2,"2026-02-09",50413],[103.5,140.2,"2026-02-10",50179],[104.4,141.0,"2026-02-11",50000],[105.4,142.7,"2026-02-12",49598],[106.3,141.4,"2026-02-13",49909],[110.2,141.5,"2026-02-17",49894],[111.1,140.2,"2026-02-18",50187],[112.1,140.6,"2026-02-19",50090],[113.0,141.2,"2026-02-20",49959],[115.9,141.2,"2026-02-23",49959],[116.9,141.2,"2026-02-24",49959],[117.8,141.2,"2026-02-25",49959],[118.8,141.2,"2026-02-26",49959],[119.7,141.2,"2026-02-27",49959],[122.6,140.5,"2026-03-02",50121],[123.5,134.0,"2026-03-03",51630],[124.5,134.8,"2026-03-04",51444],[125.5,133.7,"2026-03-05",51707],[126.4,133.3,"2026-03-06",51790],[129.3,140.0,"2026-03-09",50236],[130.2,140.5,"2026-03-10",50121],[131.2,140.8,"2026-03-11",50044],[132.2,142.8,"2026-03-12",49592],[133.1,140.5,"2026-03-13",50122],[136.0,140.6,"2026-03-16",50090],[136.9,140.6,"2026-03-17",50103],[137.9,137.4,"2026-03-18",50827],[138.8,138.7,"2026-03-19",50535],[139.8,136.3,"2026-03-20",51083],[142.7,136.3,"2026-03-23",51083],[143.6,136.3,"2026-03-24",51083],[144.6,136.3,"2026-03-25",51083],[145.5,136.3,"2026-03-26",51083],[146.5,136.3,"2026-03-27",51083],[149.4,142.0,"2026-03-30",49763],[150.3,134.4,"2026-03-31",51544],[151.3,134.8,"2026-04-01",51449],[152.2,131.7,"2026-04-02",52153],[156.1,130.7,"2026-04-06",52403],[157.0,129.6,"2026-04-07",52653],[158.0,129.9,"2026-04-08",52583],[158.9,127.0,"2026-04-09",53257],[159.9,127.9,"2026-04-10",53055],[162.8,121.2,"2026-04-13",54604],[163.7,122.4,"2026-04-14",54318],[164.7,124.8,"2026-04-15",53758],[165.6,124.5,"2026-04-16",53833],[166.6,123.8,"2026-04-17",53998],[169.4,123.8,"2026-04-20",53998],[170.4,123.8,"2026-04-21",53998],[171.4,123.8,"2026-04-22",53998],[172.3,123.8,"2026-04-23",53998],[173.3,123.8,"2026-04-24",53998],[176.1,123.8,"2026-04-27",53998],[177.1,123.2,"2026-04-28",54130],[178.1,123.2,"2026-04-29",54138],[179.0,127.6,"2026-04-30",53118],[180.0,129.3,"2026-05-01",52727],[182.8,131.1,"2026-05-04",52312],[183.8,129.9,"2026-05-05",52576],[184.7,131.9,"2026-05-06",52127],[185.7,133.1,"2026-05-07",51836],[186.7,132.7,"2026-05-08",51938],[189.5,133.5,"2026-05-11",51751],[190.5,132.1,"2026-05-12",52074],[191.4,135.5,"2026-05-13",51275],[192.4,134.6,"2026-05-14",51499],[193.4,134.9,"2026-05-15",51427],[196.2,134.9,"2026-05-18",51427],[197.2,134.9,"2026-05-19",51427],[198.1,134.9,"2026-05-20",51427],[199.1,134.9,"2026-05-21",51427],[200.0,134.9,"2026-05-22",51427],[203.9,134.9,"2026-05-26",51427],[204.8,134.4,"2026-05-27",51540],[205.8,138.4,"2026-05-28",50596],[206.7,140.3,"2026-05-29",50174],[209.6,139.6,"2026-06-01",50333],[210.6,136.2,"2026-06-02",51111],[211.5,138.0,"2026-06-03",50705],[212.5,138.9,"2026-06-04",50483],[213.4,141.4,"2026-06-05",49898],[216.3,142.8,"2026-06-08",49571],[217.3,140.8,"2026-06-09",50052],[218.2,144.8,"2026-06-10",49124],[219.2,136.3,"2026-06-11",51099],[220.1,135.3,"2026-06-12",51330],[223.0,135.2,"2026-06-15",51346],[224.0,133.9,"2026-06-16",51648],[224.9,128.3,"2026-06-17",52964],[225.9,128.3,"2026-06-18",52965],[229.7,128.3,"2026-06-22",52965],[230.7,128.3,"2026-06-23",52965],[231.6,128.3,"2026-06-24",52965],[232.6,128.3,"2026-06-25",52965],[233.5,127.4,"2026-06-26",53155],[236.4,123.9,"2026-06-29",53974],[237.3,123.9,"2026-06-30",53974],[238.3,123.3,"2026-07-01",54125],[239.3,126.1,"2026-07-02",53458],[243.1,123.7,"2026-07-06",54025],[244.0,125.1,"2026-07-07",53700],[245.0,123.9,"2026-07-08",53968],[246.0,124.7,"2026-07-09",53800],[246.9,125.4,"2026-07-10",53622],[249.8,127.3,"2026-07-13",53188],[250.7,126.9,"2026-07-14",53288],[251.7,127.2,"2026-07-15",53206],[252.6,124.9,"2026-07-16",53733],[253.6,121.9,"2026-07-17",54449],[256.5,121.9,"2026-07-20",54449],[257.4,121.9,"2026-07-21",54449],[258.4,121.9,"2026-07-22",54449],[259.3,121.9,"2026-07-23",54449],[260.3,121.9,"2026-07-24",54449],[263.2,121.9,"2026-07-27",54449],[264.1,121.9,"2026-07-28",54449],[265.1,121.9,"2026-07-29",54449],[266.0,121.9,"2026-07-30",54449],[267.0,121.9,"2026-07-31",54449],[269.9,119.1,"2026-08-03",55091],[270.8,121.9,"2026-08-04",54452],[271.8,118.0,"2026-08-05",55347],[272.7,117.3,"2026-08-06",55520],[273.7,116.8,"2026-08-07",55637],[276.6,117.3,"2026-08-10",55501],[277.5,114.9,"2026-08-11",56070],[278.5,114.9,"2026-08-12",56062],[279.4,113.9,"2026-08-13",56298],[280.4,114.5,"2026-08-14",56161],[283.2,112.9,"2026-08-17",56525],[284.2,112.4,"2026-08-18",56642],[285.2,111.5,"2026-08-19",56864],[286.1,109.3,"2026-08-20",57382],[287.1,108.9,"2026-08-21",57473],[289.9,108.9,"2026-08-24",57473],[290.9,108.9,"2026-08-25",57473],[291.9,108.9,"2026-08-26",57473],[292.8,108.9,"2026-08-27",57473],[293.8,108.9,"2026-08-28",57473],[296.6,108.9,"2026-08-31",57473],[297.6,110.1,"2026-09-01",57178],[298.5,111.7,"2026-09-02",56822],[299.5,110.5,"2026-09-03",57085],[300.5,110.7,"2026-09-04",57047],[304.3,112.7,"2026-09-08",56582],[305.2,113.9,"2026-09-09",56298],[306.2,115.1,"2026-09-10",56025],[307.2,114.3,"2026-09-11",56220],[310.0,113.6,"2026-09-14",56376],[311.0,113.6,"2026-09-15",56376],[311.9,106.8,"2026-09-16",57962],[312.9,106.6,"2026-09-17",58005],[313.8,109.2,"2026-09-18",57385],[316.7,109.2,"2026-09-21",57385],[317.7,109.2,"2026-09-22",57385],[318.6,109.2,"2026-09-23",57385],[319.6,109.2,"2026-09-24",57385],[320.5,109.2,"2026-09-25",57385],[323.4,106.8,"2026-09-28",57943],[324.4,104.5,"2026-09-29",58490],[325.3,99.3,"2026-09-30",59697],[326.3,100.0,"2026-10-01",59546],[327.2,100.4,"2026-10-02",59432],[330.1,98.8,"2026-10-05",59806],[331.1,99.1,"2026-10-06",59739],[332.0,96.7,"2026-10-07",60304],[333.0,99.6,"2026-10-08",59617],[333.9,98.5,"2026-10-09",59883],[336.8,97.4,"2026-10-12",60140],[337.8,93.8,"2026-10-13",60985],[338.7,98.3,"2026-10-14",59928],[339.7,97.7,"2026-10-15",60060],[340.6,93.8,"2026-10-16",60967],[343.5,93.8,"2026-10-19",60967],[344.4,93.8,"2026-10-20",60967],[345.4,93.8,"2026-10-21",60967],[346.4,93.8,"2026-10-22",60967],[347.3,93.8,"2026-10-23",60967],[350.2,93.8,"2026-10-26",60967],[351.1,93.8,"2026-10-27",60967],[352.1,93.8,"2026-10-28",60967],[353.1,93.8,"2026-10-29",60967],[354.0,93.8,"2026-10-30",60967],[356.9,89.8,"2026-11-02",61909],[357.8,90.2,"2026-11-03",61804],[358.8,90.9,"2026-11-04",61659],[359.7,85.7,"2026-11-05",62872],[360.7,83.3,"2026-11-06",63416],[363.6,77.9,"2026-11-09",64670],[364.5,76.0,"2026-11-10",65112],[365.5,78.4,"2026-11-11",64559],[366.4,78.0,"2026-11-12",64656],[367.4,77.3,"2026-11-13",64822],[370.3,74.0,"2026-11-16",65577],[371.2,74.6,"2026-11-17",65436],[372.2,75.2,"2026-11-18",65311],[373.1,71.0,"2026-11-19",66282],[374.1,63.8,"2026-11-20",67963],[377.0,63.8,"2026-11-23",67963],[377.9,60.7,"2026-11-24",68679],[378.9,50.9,"2026-11-25",70962],[383.7,51.3,"2026-11-30",70852],[384.6,49.4,"2026-12-01",71313],[385.6,50.4,"2026-12-02",71065],[386.5,48.9,"2026-12-03",71420],[387.5,53.5,"2026-12-04",70342],[390.3,55.8,"2026-12-07",69805],[391.3,53.8,"2026-12-08",70268],[392.3,56.0,"2026-12-09",69774],[393.2,52.6,"2026-12-10",70557],[394.2,54.6,"2026-12-11",70089],[397.0,54.6,"2026-12-14",70100],[398.0,55.0,"2026-12-15",69995]]);</script><script id='wh-data' type='application/json'>{"cap": {"floor": 45000.0, "room": 0.9, "max": 0.04, "noon": 0.5}, "day": "Wednesday 16 December 2026", "date": "2026-12-16", "stamp": "2026-12-16 17:19", "ledger_repo": "second-formation/wildhorse-ledger", "site_repo": "second-formation/wildhorse-daily", "play_names": {"P1": "Buy the open", "P2": "Sell the open", "P3": "Follow the first half hour", "P4": "Fade the first half hour", "P5": "Follow the gap", "P6": "Fade the gap", "P7": "Fade the first stretch", "AS": "Sell at noon", "NB": "Noon buy"}, "steps": {"US500": "12:00 S&P 500, Sell at noon", "NAS100": "12:00 Nasdaq 100, Sell at noon", "US30": "12:00 Dow 30, Sell at noon", "close": "4:00pm, close every open trade", "mirror": "4:00pm, personal account, close the mirrored positions", "shot": "4:00pm, upload the TX3 screenshot of the Closed tab"}, "calendar": {"holidays": {"2026-11-26": "Thanksgiving Day", "2026-12-25": "Christmas Day", "2027-01-01": "New Year's Day", "2027-01-18": "Martin Luther King, Jr. Day", "2027-02-15": "Washington's Birthday", "2027-03-26": "Good Friday", "2027-05-31": "Memorial Day", "2027-06-18": "Juneteenth, observed", "2027-07-05": "Independence Day, observed", "2027-09-06": "Labor Day", "2027-11-25": "Thanksgiving Day", "2027-12-24": "Christmas Day, observed", "2028-01-17": "Martin Luther King, Jr. Day", "2028-02-21": "Washington's Birthday", "2028-04-14": "Good Friday", "2028-05-29": "Memorial Day", "2028-06-19": "Juneteenth", "2028-07-04": "Independence Day", "2028-09-04": "Labor Day", "2028-11-23": "Thanksgiving Day", "2028-12-25": "Christmas Day"}, "short": {"2026-11-27": "the day after Thanksgiving", "2026-12-24": "Christmas Eve", "2027-11-26": "the day after Thanksgiving", "2028-07-03": "the day before Independence Day", "2028-11-24": "the day after Thanksgiving"}, "last": "2028-12-31"}}</script><script>
 (function () {
   var KEY = 'wildhorse-account';
   var data = JSON.parse(document.getElementById('wh-data').textContent);
@@ -371,20 +380,89 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
 </script><script>
 (function () {
   var data = JSON.parse(document.getElementById('wh-data').textContent);
-  var KEY = 'wildhorse-done-' + data.date;
-  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { return {}; } }
-  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (err) {} }
-  var done = load(), setters = {};
-  try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0 && k !== KEY) localStorage.removeItem(k); } } catch (err) {}
+  var STORE = 'wildhorse-marks', KEEP = 14, KEYNAME = 'wildhorse-ledger-key';
+  function read() { try { var v = JSON.parse(localStorage.getItem(STORE)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (err) { return {}; } }
+  function write() { try { localStorage.setItem(STORE, JSON.stringify(days)); } catch (err) {} }
+  function hasKey() { try { return !!localStorage.getItem(KEYNAME); } catch (err) { return false; } }
+  var days = read(), steps = {}, listeners = [];
+  function day(d, make) {
+    if (!days[d] && make) days[d] = {};
+    var r = days[d]; if (!r) return null;
+    if (!r.done || typeof r.done !== 'object') r.done = {};
+    if (!r.seen || typeof r.seen !== 'object') r.seen = {};
+    return r;
+  }
+  function prune() { var ks = Object.keys(days).sort(); while (ks.length > KEEP) delete days[ks.shift()]; }
+  function on(id, d) { var r = day(d || data.date), m = r && r.done[id]; return !!(m && m.on); }
+  function fire(kind) { listeners.forEach(function (fn) { try { fn(kind); } catch (err) {} }); }
+  function paint(id, v) { var s = steps[id]; if (!s) return; s.box.checked = !!v; s.li.classList.toggle('is-done', !!v); if (s.card) s.card.classList.toggle('is-done', !!v); }
+  // the page before 2026-12-16 kept one day of ticks under its own name. Every tick it showed for this day is carried
+  // over once as the reader's mark, with or without the key, so no tick is lost when this build first loads
+  // (the user's word, 2026-12-16: "don't lose the check boxes that have already been recorded today").
+  try {
+    var oldKey = 'wildhorse-done-' + data.date, old = JSON.parse(localStorage.getItem(oldKey) || 'null');
+    if (old && !days[data.date]) { var r0 = day(data.date, true); Object.keys(old).forEach(function (id) { if (old[id]) r0.done[id] = {on: true, t: Date.now()}; }); write(); }
+    for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('wildhorse-done-') === 0) localStorage.removeItem(k); }
+  } catch (err) {}
+  var api = {
+    owned: false,                                  // true on a device with the ledger key: the ledger script decides what a tick does
+    on: on,
+    day: function (d) { return day(d, false); },
+    // what a box shows: a mark of the reader's or a trade in the ledger. Nothing is marked by this.
+    show: function (id, v) { paint(id, v); var r = day(data.date, true); if (v) r.seen[id] = 1; else delete r.seen[id]; write(); fire('show'); },
+    // the reader's own mark for a step of a day
+    mark: function (id, v, d) {
+      d = d || data.date;
+      var r = day(d, true), was = r.done[id];
+      r.done[id] = {on: !!v, t: Math.max(Date.now(), was && was.t ? was.t + 1 : 0)};
+      if (d === data.date) { paint(id, v); if (!v) delete r.seen[id]; }
+      prune(); write(); fire('mark');
+    },
+    // the steps of the page's own day are kept with its marks, so the evening page can show what is left of the day
+    openDay: function () {
+      var order = [], words = {};
+      Object.keys(steps).forEach(function (id) { if (!steps[id].li.hidden) order.push(id); });
+      order.forEach(function (id) { words[id] = (data.steps && data.steps[id]) || id; });
+      var r = day(data.date, true);
+      if (JSON.stringify(r.order || []) === JSON.stringify(order) && JSON.stringify(r.steps || {}) === JSON.stringify(words)) return;
+      if (r.order && String(r.stamp || '') > String(data.stamp || '')) return;      // a later build's steps are already kept
+      r.order = order; r.steps = words; r.stamp = String(data.stamp || '');   // the build the steps came from: a later build's steps stand
+      prune(); write(); fire('mark');
+    },
+    // marks from the private ledger are joined with this device's: for each step the later change stands.
+    // Returns what belongs in the file, and whether this device has something the file lacks.
+    merge: function (remote) {
+      remote = remote && typeof remote === 'object' ? remote : {};
+      // which list of steps stands for a day: the later build's; on the same build the two are the same, and a fixed rule settles a difference
+      function later(a, b) { var sa = String(a.stamp || ''), sb = String(b.stamp || ''); return sa > sb || (sa === sb && JSON.stringify(a.order) > JSON.stringify(b.order)); }
+      Object.keys(remote).forEach(function (d) {
+        var R = remote[d]; if (!R || typeof R !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        var L = day(d, true);
+        Object.keys(R.done || {}).forEach(function (id) { var x = R.done[id], l = L.done[id]; if (x && typeof x.t === 'number' && (!l || x.t > l.t)) L.done[id] = {on: !!x.on, t: x.t}; });
+        if (Array.isArray(R.order) && (!L.order || later(R, L))) { L.order = R.order; L.steps = R.steps || {}; L.stamp = R.stamp || ''; }
+      });
+      prune(); write();
+      var ahead = false, out = {};
+      Object.keys(days).sort().forEach(function (d) {
+        var L = day(d), R = remote[d] || {}, rd = R.done || {};
+        Object.keys(L.done).forEach(function (id) { if (!rd[id] || L.done[id].t > rd[id].t) ahead = true; });
+        if (L.order && (!Array.isArray(R.order) || later(L, R))) ahead = true;
+        out[d] = {done: L.done}; if (L.order) { out[d].order = L.order; out[d].steps = L.steps || {}; out[d].stamp = L.stamp || ''; }
+      });
+      return {ahead: ahead, days: out};
+    },
+    onChange: function (fn) { listeners.push(fn); }
+  };
   Array.prototype.forEach.call(document.querySelectorAll('.sched li[data-step]'), function (li) {
     var box = li.querySelector('input.done'), id = li.getAttribute('data-step');
-    var card = document.getElementById('card-' + id);
-    function show() { li.classList.toggle('is-done', box.checked); if (card) card.classList.toggle('is-done', box.checked); }
-    box.checked = !!done[id]; show();
-    box.addEventListener('change', function () { done[id] = box.checked; save(done); show(); });
-    setters[id] = function (on) { box.checked = !!on; done[id] = !!on; save(done); show(); };
+    steps[id] = {li: li, box: box, card: document.getElementById('card-' + id)};
+    if (li.classList.contains('own')) li.hidden = !hasKey();   // the key holder's own reminder: not shown on other devices
+    var r = day(data.date);
+    paint(id, on(id) || !!(r && r.seen[id]));      // the first paint, before the ledger is read
+    // without the ledger script in charge, a tick is simply the reader's mark
+    box.addEventListener('change', function () { if (api.owned) paint(id, box.checked); else api.mark(id, box.checked); });
   });
-  window.whDone = { set: function (id, on) { if (setters[id]) setters[id](on); } };
+  window.whDone = api;
 })();
 </script><script>
 (function () {
@@ -420,8 +498,8 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     return now.mins >= 960 ? "Today's session is over." : '';
   }
   function lock(on, note) {
-    // after the evening build the page is for the next session; the screenshot step stays open for the day just closed
-    boxes.forEach(function (b) { var li = b.closest('li'); b.disabled = on && !(mode === 'preview' && li && li.getAttribute('data-step') === 'shot'); });
+    // after the evening build the page is for the next session; what is left of the day just closed is in its own block above the list
+    boxes.forEach(function (b) { b.disabled = on; });
     var old = document.getElementById('lock-note'); if (old) old.remove();
     if (schedH) schedH.textContent = on ? words(data.date) + ' in order. New York time' : schedHText;
     if (on && schedH && note) { var p = el('p', 'lock-note', note); p.id = 'lock-note'; schedH.parentNode.insertBefore(p, schedH.nextSibling); }
@@ -432,7 +510,8 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     if (mode === was && built === mode + now.date + (now.mins >= 960)) return;
     built = mode + now.date + (now.mins >= 960);
     bar.textContent = ''; bar.className = 'daybar' + (mode === 'stale' ? ' stale' : '');
-    if (mode === 'live') { bar.hidden = true; lock(false); return; }
+    if (mode === 'live') { bar.hidden = true; lock(false); refresh(); return; }
+    setTimeout(refresh, 0);
     bar.hidden = false;
     var t = todayWords(now);
     if (mode === 'preview') {
@@ -501,16 +580,66 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     if (box._ok) { box._ok = false; return; }                     // confirmed: the page's own handlers take it from here
     var li = box.closest('li'), id = li ? li.getAttribute('data-step') : '', want = box.checked, k = !!key();
     var step = (data.steps && data.steps[id]) || 'This step';
-    if (mode !== 'live' && !(id === 'shot' && mode === 'preview')) { box.checked = !want; ev.stopImmediatePropagation(); return; }
+    if (mode !== 'live') { box.checked = !want; ev.stopImmediatePropagation(); return; }
     if (want && k) return;                                         // with the ledger key, the trade box that opens is the confirmation
     box.checked = !want; ev.stopImmediatePropagation();           // hold the change until the reader answers
     function go() { box.checked = want; box._ok = true; box.dispatchEvent(new Event('change', {bubbles: true})); }
     if (want) ask('Mark this step done?', step + ', for ' + words(data.date) + '. This device has no ledger key, so the tick is kept on this device only.', 'Mark it done', 'Not yet', go);
     else if (!k) ask('Untick this step?', step + '. The tick is kept on this device only.', 'Untick it', 'Keep it', go);
-    else if (id === 'shot') go();
+    else if (id === 'shot' || id === 'mirror' || !(window.whLedger && window.whLedger.has && window.whLedger.has(data.date, id))) go();   // the reader's own mark: nothing in the ledger to remove
     else if (id === 'close') ask('Untick the close?', 'The close of the day is marked as not done. Trades that are already scored stay in your ledger.', 'Untick it', 'Keep it', go);
     else ask('Remove this trade from the ledger?', step + '. Unticking deletes the row of this trade from your ledger. A trade that is already scored stays in the ledger.', 'Remove it', 'Keep it', go);
   }, true);
+
+  // ---- the checklist: how much of today is done, and what is left of the day just closed ----
+  var prog = document.getElementById('sched-prog'), carry = document.getElementById('carry');
+  function lastSession() {
+    var d = utc(data.date);
+    for (var i = 0; i < 12; i++) { d.setUTCDate(d.getUTCDate() - 1); var iso = d.toISOString().slice(0, 10); if (kind(iso) === 'full') return iso; }
+    return '';
+  }
+  function progress() {
+    if (!prog) return;
+    var all = Array.prototype.filter.call(document.querySelectorAll('.sched ol > li > input[type="checkbox"]'), function (b) { return !b.closest('li').hidden; });
+    var done = all.filter(function (b) { return b.checked; }).length;
+    prog.hidden = mode !== 'live' || !all.length;
+    prog.className = 'sched-prog' + (done === all.length ? ' all' : '');
+    prog.textContent = done === all.length ? '\u2713 Every step for today is done.' : done + ' of ' + all.length + ' steps done.';
+  }
+  function carryOver() {
+    if (!carry) return;
+    var D = window.whDone, L = window.whLedger, day = mode === 'preview' ? lastSession() : '';
+    carry.textContent = ''; carry.hidden = true;
+    if (!D || !day || day > nyNow().date) return;
+    var rec = D.day(day), order = rec && Array.isArray(rec.order) ? rec.order.slice() : [], names = (rec && rec.steps) || {};
+    function inLedger(id) { return !!(L && L.has && L.has(day, id)); }
+    // a day this page was never opened on, with trades in the ledger: its screenshot is still asked for
+    if (!order.length && L && L.any && L.any(day)) { order = ['shot']; names = {shot: '4:00pm, upload the TX3 screenshot of the Closed tab'}; }
+    if (!order.length) return;
+    var open = order.filter(function (id) { return !(D.on(id, day) || inLedger(id)); });
+    carry.hidden = false;
+    if (!open.length) { carry.appendChild(el('p', 'carry-done', '\u2713 ' + words(day) + ': every step is done.')); return; }
+    carry.appendChild(el('h3', null, words(day) + ': ' + open.length + (open.length === 1 ? ' step' : ' steps') + ' still open'));
+    var ol = el('ol');
+    open.forEach(function (id) {                                 // only what is left: a step done is not listed
+      var li = el('li'), lab = el('label'), box = document.createElement('input');
+      box.type = 'checkbox';
+      lab.appendChild(box); lab.appendChild(el('span', null, names[id] || id)); li.appendChild(lab); ol.appendChild(li);
+      box.addEventListener('change', function () {
+        // the screenshot is ticked when it is saved, or by the "no screenshot" button of the reader
+        if (id === 'shot' && box.checked && L && L.hasKey && L.hasKey() && L.openShot) { box.checked = false; L.openShot(day); return; }
+        D.mark(id, box.checked, day);
+      });
+    });
+    carry.appendChild(ol);
+    carry.appendChild(el('p', 'note', 'These ticks are your own marks. They save nothing to the ledger. A trade you took and did not record is added on the ledger page.'));
+  }
+  function refresh() {
+    if (mode === 'live' && window.whDone) window.whDone.openDay();
+    progress(); carryOver();
+  }
+  if (window.whDone) window.whDone.onChange(function () { progress(); carryOver(); });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('.sched')) setTimeout(progress, 0); });
 
   work();
   setTimeout(check, 1500);
@@ -519,7 +648,7 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
   setInterval(function () { if (fast > 0) check(); }, 10000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { work(); check(); } });
   window.addEventListener('pageshow', function (ev) { if (ev.persisted) { work(); check(); } });
-  window.whDay = { mode: function () { return mode; } };
+  window.whDay = { mode: function () { return mode; }, refresh: refresh };
 })();
 </script><script>
 (function () {
@@ -786,10 +915,10 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     say(err && err.words ? err.words : 'Could not reach GitHub. The tick is kept on this device only. Check the connection and tick it again.');
     if (err && (err.status === 401 || err.status === 404)) showForm(true);
   }
-  function mutate(fn, msg) {
+  function mutate(fn, msg, none) {
     function attempt(n) {
       return load().then(function (cur) {
-        if (fn(cur.rows) === false) { rowsCache = cur.rows; return; }   // nothing to change: no save
+        if (fn(cur.rows) === false) { rowsCache = cur.rows; say(none || 'Your ledger is unchanged.'); return; }   // nothing to change: no save
         return save(cur.rows, cur.sha, msg).then(function () { rowsCache = cur.rows; say('Saved to your ledger at ' + nyNow() + ' New York time.'); });
       }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); report(err); });
     }
@@ -800,11 +929,42 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
   // with ":NB" after it, and its ledger row carries the index itself with the play "NB".
   function split(id) { var nb = /:NB$/.test(id); return {ix: nb ? id.slice(0, -3) : id, nb: nb}; }
   function idOf(row) { return row.index === 'CLOSE' ? 'close' : row.index + (row.play === 'NB' ? ':NB' : ''); }
-  function find(rows, id) {
-    var p = id === 'close' ? {ix: 'CLOSE', nb: false} : split(id);
-    for (var i = 0; i < rows.length; i++) if (rows[i].date === data.date && rows[i].index === p.ix && ((rows[i].play === 'NB') === p.nb)) return i;
+  function find(rows, id, day) {
+    if (id === 'shot' || id === 'mirror') return -1;           // the reader's own marks: never a ledger row
+    var p = id === 'close' ? {ix: 'CLOSE', nb: false} : split(id), d = day || data.date;
+    for (var i = 0; i < rows.length; i++) if (rows[i].date === d && rows[i].index === p.ix && ((rows[i].play === 'NB') === p.nb)) return i;
     return -1;
   }
+  // ---- the reader's marks, kept in checks.json beside the ledger. The scorer never reads that file. ----
+  var W = window.whDone || {show: function () {}, mark: function () {}, on: function () { return false; }, day: function () { return null; }, openDay: function () {}, merge: function () { return {ahead: false, days: {}}; }, onChange: function () {}};
+  function loadChecks() {
+    return call('/contents/checks.json').then(function (res) {
+      if (res.status === 404) return {days: {}, sha: null};
+      if (!res.ok) throw failWith(res);
+      return res.json().then(function (j) { var d = {}; try { d = JSON.parse(dec(j.content || '')); } catch (err) {} return {days: (d && d.days) || {}, sha: j.sha}; });
+    });
+  }
+  var checksTimer = null;
+  function pushChecks() {
+    function attempt(n) {
+      return loadChecks().then(function (cur) {
+        var before = JSON.stringify(shown()), m = W.merge(cur.days);
+        if (JSON.stringify(shown()) !== before) paint();          // a mark made on another device shows at once
+        if (!m.ahead) return;                                    // the file already has everything this device has
+        var body = {message: 'Checklist ' + data.date, content: enc(JSON.stringify({days: m.days}, null, 1) + '\n')};
+        if (cur.sha) body.sha = cur.sha;
+        return call('/contents/checks.json', 'PUT', body).then(function (res) {
+          if ((res.status === 409 || res.status === 422) && n < 3) return attempt(n + 1);
+          if (!res.ok) throw failWith(res);
+        });
+      });
+    }
+    // a mark that cannot be sent stays on this device and goes up with the next one, or when the page is next opened
+    queue = queue.then(function () { return key ? attempt(0) : null; }).catch(function () {});
+    return queue;
+  }
+  function pushSoon() { if (!key) return; clearTimeout(checksTimer); checksTimer = setTimeout(pushChecks, 600); }
+  W.onChange(function (kind) { if (kind === 'mark') pushSoon(); });
   function rowFor(id) {
     if (id === 'close') return {date: data.date, index: 'CLOSE', label: 'All three', play: 'close', ticked_ny: nyNow()};
     var p = split(id);
@@ -859,9 +1019,9 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
   function n(v) { var x = parseFloat(String(v || '').replace(/[,$ ]/g, '')); return isFinite(x) ? x : null; }
   function promptTrade(id, done) {
     if (noTrade(id)) {
-      if (window.whDone) window.whDone.set(id, true);
-      mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date + ', no trade');
-      say('Marked done. The ticket says no trade, so nothing was saved to your ledger.');
+      W.mark(id, true);                                          // the reader's mark: it stays through a reload
+      mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date + ', no trade',
+             'Marked done. The ticket says no trade, so nothing was saved to your ledger.');
       if (done) done();
       return;
     }
@@ -878,21 +1038,38 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
       if (!n(fill.value)) return 'Type the fill price.';
       r.side = side.value; r.lots = String(n(lots.value)); r.fill = String(n(fill.value)); r.stop_points = n(stop.value) ? String(n(stop.value)) : r.stop_points;
       if (t) { var fi = t.querySelector('.tk-fill'); if (fi) fi.value = r.fill; }
-      if (window.whDone) window.whDone.set(id, true);
+      W.show(id, true);                                          // a trade taken is ticked by its row in the ledger, not by a mark
       mutate(function (rows) { upsert(rows, r); }, 'Tick ' + id + ' ' + data.date);
       if (done) done();
-    }, {label: 'I did not take this trade. Mark it done', run: function () { if (window.whDone) window.whDone.set(id, true); say('Marked done. No trade was saved.'); }});
+    }, {label: 'I did not take this trade. Mark it done', run: function () { W.mark(id, true); say('Marked done. No trade was saved.'); }});
   }
-  // the close is marked done; the exits come from the TX3 screenshot in the next step
+  // the close is marked done; the exits come from the TX3 screenshot
   function closeDay() {
-    if (window.whDone) window.whDone.set('close', true);
-    mutate(function (rows) { var i = find(rows, 'close'); if (i >= 0) return false; upsert(rows, rowFor('close')); }, 'Tick close ' + data.date);
+    W.mark('close', true);
+    mutate(function (rows) { var i = find(rows, 'close'); if (i >= 0) return false; upsert(rows, rowFor('close')); }, 'Tick close ' + data.date, 'Marked done.');
+    afterClose();
+  }
+  // the screenshot reader opens once the close and the personal account step are both ticked, so that step is not scrolled past
+  function afterClose() {
+    var c = boxOf('close'), m = boxOf('mirror'), s = boxOf('shot'), mLi = m ? m.closest('li') : null;
+    if (c && c.checked && (!m || (mLi && mLi.hidden) || m.checked) && s && !s.checked) openShot(data.date);
+  }
+  var shotFor = data.date;
+  function openShot(day) {
+    shotFor = day || data.date;
     if (window.whShotOpen) window.whShotOpen();
+    var box = $('shot'); if (!box || $('sh-none')) return;
+    var b = el('button', 'sh-none', 'No screenshot to upload. Mark it done'); b.type = 'button'; b.id = 'sh-none';
+    b.addEventListener('click', function () { W.mark('shot', true, shotFor); if (window.whShotClose) window.whShotClose(); say('Marked done. Nothing was saved to your ledger.'); });
+    box.appendChild(b);
   }
   // for the screenshot reader on this page
   window.whLedger = {
     PLAYS: data.play_names,
     hasKey: function () { return !!key; },
+    has: function (day, id) { return inLedger(day, id); },                                         // does the ledger show this step done
+    any: function (day) { return (rowsCache || []).some(function (r) { return r.date === day && r.index !== 'CLOSE' && r.play !== 'close'; }); },
+    openShot: openShot,
     rows: function () { return load().then(function (cur) { rowsCache = cur.rows; return cur.rows; }); },
     saveRows: function (fn, msg) {
       function attempt(n) {
@@ -902,13 +1079,13 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
         }).catch(function (err) { if (err && err.conflict && n < 3) return attempt(n + 1); throw new Error(err && err.words ? err.words : 'Could not save to the ledger. Check the connection and try again.'); });
       }
       return attempt(0).then(function () {
-        summaryP = null; render(); syncAccount();
+        summaryP = null; render(); syncAccount(); paint();
         return 'Saved. Your balance and the last session are updated.';
       });
     }
   };
   window.whShotSaved = function (dates) {
-    if (dates.indexOf(data.date) >= 0 && window.whDone) window.whDone.set('shot', true);
+    dates.forEach(function (d) { W.mark('shot', true, d); });    // the screenshot step of each day the picture holds
     if (window.whShotClose) setTimeout(window.whShotClose, 4000);
   };
 
@@ -919,11 +1096,16 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     box.addEventListener('change', function () {
       if (!key) return;
       if (box.checked) {
-        if (window.whDone) window.whDone.set(id, false);          // the step is closed out only once its numbers are saved
-        if (id === 'shot') { if (window.whShotOpen) window.whShotOpen(); }
-        else if (id === 'close') closeDay(); else promptTrade(id);
+        W.show(id, false);                                        // held until the step is dealt with below
+        if (id === 'shot') openShot(data.date);                   // ticked when a screenshot is saved, or by its "no screenshot" button
+        else if (id === 'close') closeDay();
+        else if (id === 'mirror') { W.mark(id, true); afterClose(); }
+        else promptTrade(id);
+      } else {
+        W.mark(id, false);
+        // a trade not yet scored leaves the ledger with its tick; a step that was only a mark has nothing there
+        if (id !== 'shot' && id !== 'mirror') mutate(function (rows) { var i = find(rows, id); if (i < 0 || rows[i].status === 'scored') return false; remove(rows, id); }, 'Untick ' + id + ' ' + data.date, 'Unticked.');
       }
-      else if (id !== 'shot') mutate(function (rows) { remove(rows, id); }, 'Untick ' + id + ' ' + data.date);
     });
   });
   // a ticked trade follows later changes to its ticket: the fill, the side, the account numbers
@@ -1119,7 +1301,24 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
   }
   syncAccount();
 
+  // the screenshot of a day is done in the ledger when every trade of that day carries a result read from a screenshot,
+  // on this page or on the ledger page
+  function shotIn(day) {
+    var rs = (rowsCache || []).filter(function (r) { return r.date === day && r.index !== 'CLOSE' && r.play !== 'close'; });
+    return rs.length > 0 && rs.every(function (r) { return r.status === 'scored' && /From the TX3 screenshot/.test(r.note || ''); });
+  }
+  function inLedger(day, id) { return id === 'shot' ? shotIn(day) : find(rowsCache || [], id, day) >= 0; }
+  function shown() { return lis.map(function (li) { var id = li.getAttribute('data-step'); return W.on(id) || inLedger(data.date, id); }); }
+  // a step is ticked when the reader marked it done or the ledger shows it done
+  function paint() {
+    lis.forEach(function (li) { var id = li.getAttribute('data-step'); W.show(id, W.on(id) || inLedger(data.date, id)); });
+    if (window.whDay && window.whDay.refresh) window.whDay.refresh();
+  }
   function showForm(on) {
+    W.owned = !on;
+    var own = document.querySelector('.sched li[data-step="mirror"]');
+    if (own) own.hidden = on;                                    // the personal account step is the key holder's own reminder
+    if (window.whDay && window.whDay.refresh) window.whDay.refresh();
     form.hidden = !on; forget.hidden = on;
     stateEl.textContent = on ? 'not connected on this device' : 'connected';
     help.textContent = on ? 'Paste your ledger key once and this device remembers it. Ticks are then saved to your private ledger, and your results show at the top of this page.'
@@ -1130,10 +1329,10 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     say('Reading your ledger.');
     return load().then(function (cur) {
       rowsCache = cur.rows;
-      lis.forEach(function (li) {
-        var id = li.getAttribute('data-step'), on = find(cur.rows, id) >= 0;
-        if (window.whDone) window.whDone.set(id, on);
-      });
+      // the marks file is read with it. If it cannot be read, the marks on this device stand.
+      return loadChecks().then(function (c) { if (W.merge(c.days).ahead) pushSoon(); }, function () {});
+    }).then(function () {
+      paint();
       say('Ledger read at ' + nyNow() + ' New York time.');
     }).catch(function (err) { report(err); });
   }
@@ -1149,7 +1348,7 @@ whChart('c1', [[48.0,154.7,"2025-12-14",46824],[49.0,156.4,"2025-12-15",46417],[
     key = ''; rowsCache = null;
     try { localStorage.removeItem(KEYNAME); } catch (err) {}
     summaryP = null;                             // without the key, back to percent and R
-    showForm(true); say('The key was removed from this device.'); render(); syncAccount();
+    showForm(true); paint(); say('The key was removed from this device.'); render(); syncAccount();
   });
   render();
   if (key) start(); else showForm(true);
