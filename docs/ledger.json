@@ -1,5 +1,5 @@
 {
- "updated_new_york": "2026-12-16 20:54",
+ "updated_new_york": "2026-12-17 12:13",
  "total_pct": -0.066055,
  "adjustment_pct": -0.063524,
  "total_R": -0.8546,
@@ -279,7 +279,23 @@
    "edited": true
   }
  ],
- "pending": [],
+ "pending": [
+  {
+   "date": "2026-12-17",
+   "label": "Nasdaq 100",
+   "play_name": "Sell at noon"
+  },
+  {
+   "date": "2026-12-17",
+   "label": "Dow 30",
+   "play_name": "Sell at noon"
+  },
+  {
+   "date": "2026-12-17",
+   "label": "S&P 500",
+   "play_name": "Sell at noon"
+  }
+ ],
  "unscorable": 0,
  "no_fill": [],
  "account": {
