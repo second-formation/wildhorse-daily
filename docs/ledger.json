@@ -1,27 +1,27 @@
 {
- "updated_new_york": "2026-12-17 13:05",
- "total_pct": -0.066055,
+ "updated_new_york": "2026-12-17 16:58",
+ "total_pct": -0.071796,
  "adjustment_pct": -0.063524,
- "total_R": -0.8546,
- "trades": 11,
+ "total_R": -1.4742,
+ "trades": 14,
  "wins": 4,
- "average_R": -0.0777,
+ "average_R": -0.1053,
  "target": {
   "pct": 0.1,
-  "reached_pct": -0.6605
+  "reached_pct": -0.718
  },
  "overall": {
   "pct": 0.1,
-  "room_pct": 0.033945,
-  "lost_frac": 0.6605
+  "room_pct": 0.028204,
+  "lost_frac": 0.718
  },
  "daily": {
   "pct": 0.05,
-  "worst_day_pct": 0.005
+  "worst_day_pct": 0.0061
  },
- "max_drawdown_pct": 0.066055,
+ "max_drawdown_pct": 0.071796,
  "streak": {
-  "days": 2,
+  "days": 3,
   "kind": "red"
  },
  "best_day": {
@@ -33,12 +33,12 @@
   "since_start_pct": -0.06046
  },
  "worst_day": {
-  "date": "2026-12-16",
+  "date": "2026-12-17",
   "trades": 3,
   "wins": 0,
-  "pct": -0.004651,
-  "R": -0.5009,
-  "since_start_pct": -0.066055
+  "pct": -0.005741,
+  "R": -0.6196,
+  "since_start_pct": -0.071796
  },
  "days": [
   {
@@ -64,41 +64,49 @@
    "pct": -0.004651,
    "R": -0.5009,
    "since_start_pct": -0.066055
+  },
+  {
+   "date": "2026-12-17",
+   "trades": 3,
+   "wins": 0,
+   "pct": -0.005741,
+   "R": -0.6196,
+   "since_start_pct": -0.071796
   }
  ],
  "months": [
   {
    "month": "2026-12",
-   "trades": 11,
+   "trades": 14,
    "wins": 4,
-   "R": -0.8546,
-   "pct": -0.002531
+   "R": -1.4742,
+   "pct": -0.008272
   }
  ],
  "by_index": [
   {
    "index": "NAS100",
    "label": "Nasdaq 100",
-   "trades": 3,
+   "trades": 4,
    "wins": 2,
-   "R": 0.7627,
-   "pct": 0.007085
+   "R": 0.5692,
+   "pct": 0.005293
   },
   {
    "index": "US30",
    "label": "Dow 30",
-   "trades": 4,
+   "trades": 5,
    "wins": 1,
-   "R": -0.6775,
-   "pct": -0.004239
+   "R": -0.872,
+   "pct": -0.006031
   },
   {
    "index": "US500",
    "label": "S&P 500",
-   "trades": 4,
+   "trades": 5,
    "wins": 1,
-   "R": -0.9398,
-   "pct": -0.005377
+   "R": -1.1714,
+   "pct": -0.007534
   }
  ],
  "trades_list": [
@@ -277,25 +285,57 @@
    "pct": -0.001825,
    "R": -0.1949,
    "edited": true
-  }
- ],
- "pending": [
+  },
   {
    "date": "2026-12-17",
+   "index": "NAS100",
    "label": "Nasdaq 100",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 27251.85,
+   "exit": 27406.4,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -154.55,
+   "pct": -0.001793,
+   "R": -0.1935,
+   "edited": true
   },
   {
    "date": "2026-12-17",
+   "index": "US30",
    "label": "Dow 30",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 48832.15,
+   "exit": 49001.15,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -169.0,
+   "pct": -0.001791,
+   "R": -0.1945,
+   "edited": true
   },
   {
    "date": "2026-12-17",
+   "index": "US500",
    "label": "S&P 500",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 7169.8,
+   "exit": 7203.4,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -33.6,
+   "pct": -0.002157,
+   "R": -0.2316,
+   "edited": true
   }
  ],
+ "pending": [],
  "unscorable": 0,
  "no_fill": [],
  "account": {
@@ -309,24 +349,24 @@
  "versus": {
   "ready": true,
   "first": "2026-12-14",
-  "last": "2026-12-16",
+  "last": "2026-12-17",
   "has_prices": true,
   "waiting": 0,
-  "called": 11,
-  "taken": 11,
+  "called": 14,
+  "taken": 14,
   "missed": 0,
   "extra": 0,
   "opposite": 0,
   "typed_fills": 8,
-  "rule_R": -0.8431,
-  "your_R": -0.4921,
-  "diff": 0.3509,
+  "rule_R": -1.4634,
+  "your_R": -1.1118,
+  "diff": 0.3517,
   "parts": {
    "missed": 0.0,
    "extra": 0.0,
    "side": 0.0,
    "fill": 0.1936,
-   "rest": 0.1573
+   "rest": 0.158
   },
   "fill_by_index": [
    {
@@ -346,9 +386,9 @@
    }
   ],
   "risk": {
-   "yours_pct": 0.85,
+   "yours_pct": 0.88,
    "plan_pct": 1.0,
-   "n": 11
+   "n": 14
   }
  },
  "public": true

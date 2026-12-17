@@ -1,36 +1,36 @@
 # Wild Horse
 
-## Plays for Thursday 17 December 2026
+## Plays for Friday 18 December 2026
 
 ### 12:00pm New York. S&P 500: Sell at noon
 
 At 12:00pm, sell.
 
-**Stop:** 145.1 points from the fill. **Size:** $3.23 a point.
+**Stop:** 152.0 points from the fill. **Size:** $3.08 a point.
 
-**Stop loss price: add 145.1 to your Sell price.**
+**Stop loss price: add 152.0 to your Sell price.**
 
-Yesterday the fade gained 0.46R and the follow lost 0.47R.
+Yesterday the fade lost 0.75R and the follow gained 0.57R.
 
 ### 12:00pm New York. Nasdaq 100: Sell at noon
 
 At 12:00pm, sell.
 
-**Stop:** 798.9 points from the fill. **Size:** $0.59 a point.
+**Stop:** 827.9 points from the fill. **Size:** $0.57 a point.
 
-**Stop loss price: add 798.9 to your Sell price.**
+**Stop loss price: add 827.9 to your Sell price.**
 
-Yesterday the fade gained 0.53R and the follow lost 0.40R.
+Yesterday the fade lost 0.61R and the follow gained 0.47R.
 
 ### 12:00pm New York. Dow 30: Sell at noon
 
 At 12:00pm, sell.
 
-**Stop:** 869.1 points from the fill. **Size:** $0.54 a point.
+**Stop:** 888.7 points from the fill. **Size:** $0.53 a point.
 
-**Stop loss price: add 869.1 to your Sell price.**
+**Stop loss price: add 888.7 to your Sell price.**
 
-Yesterday the fade gained 0.15R and the follow lost 0.39R.
+Yesterday the fade lost 0.65R and the follow gained 0.64R.
 
 ### Every day
 
@@ -38,6 +38,6 @@ Every trade closes at 4:00pm New York. The stop is 1 day ATR from the fill, and 
 
 **Daily cap:** a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. At $46,824 that is $1,641 today: 3 trades at 100% of full risk.
 
-Tables in force: 2026-12. Updated 2026-12-17 1:05pm New York time.
+Tables in force: 2026-12. Updated 2026-12-17 4:58pm New York time.
 
-Record of the calls made by this page: 14 scored, a loss of 1.13R in total, 5 with a gain.
+Record of the calls made by this page: 17 scored, a loss of 1.75R in total, 5 with a gain.
