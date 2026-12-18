@@ -41,7 +41,7 @@ Every trade closes at 4:00pm New York. The stop is 1 day ATR from the fill, and 
 
 **Daily cap:** a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. At $46,824 that is $1,641 today: 3 trades at 100% of full risk.
 
-Tables in force: 2026-12. Updated 2026-12-17 7:57pm New York time.
+Tables in force: 2026-12. Updated 2026-12-18 11:46am New York time.
 
 Record of the calls made by this page: 17 scored, a loss of 1.75R in total, 5 with a gain.
 <!-- TODAY:END -->
