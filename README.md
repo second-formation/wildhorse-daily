@@ -3,37 +3,37 @@
 Every weekday morning this repository downloads the latest 15 minute prices for the S&P 500, the Nasdaq 100 and the Dow 30, scores yesterday, and writes the day's three Wild Horse plays with their stops and sizes.
 
 <!-- TODAY:START -->
-## Plays for Friday 18 December 2026
+## Plays for Monday 21 December 2026
 
-### 12:00pm New York. S&P 500: Sell at noon
+### 9:30am New York. S&P 500: December gap day buy: buy the open
 
-At 12:00pm, sell.
+At 9:30am, buy.
 
-**Stop:** 152.0 points from the fill. **Size:** $3.08 a point.
+**Stop:** 152.9 points from the fill. **Size:** $3.06 a point.
 
-**Stop loss price: add 152.0 to your Sell price.**
+**Stop loss price: subtract 152.9 from your Buy price.**
 
-Yesterday the fade lost 0.75R and the follow gained 0.57R.
+Yesterday the fade lost 0.63R and the follow gained 0.60R.
 
-### 12:00pm New York. Nasdaq 100: Sell at noon
+### 9:30am New York. Nasdaq 100: December gap day buy: buy the open
 
-At 12:00pm, sell.
+At 9:30am, buy.
 
-**Stop:** 827.9 points from the fill. **Size:** $0.57 a point.
+**Stop:** 823.7 points from the fill. **Size:** $0.57 a point.
 
-**Stop loss price: add 827.9 to your Sell price.**
+**Stop loss price: subtract 823.7 from your Buy price.**
 
-Yesterday the fade lost 0.61R and the follow gained 0.47R.
+Yesterday the fade lost 0.48R and the follow gained 0.54R.
 
-### 12:00pm New York. Dow 30: Sell at noon
+### 9:30am New York. Dow 30: December gap day buy: buy the open
 
-At 12:00pm, sell.
+At 9:30am, buy.
 
-**Stop:** 888.7 points from the fill. **Size:** $0.53 a point.
+**Stop:** 898.1 points from the fill. **Size:** $0.52 a point.
 
-**Stop loss price: add 888.7 to your Sell price.**
+**Stop loss price: subtract 898.1 from your Buy price.**
 
-Yesterday the fade lost 0.65R and the follow gained 0.64R.
+Yesterday the fade lost 0.52R and the follow gained 0.45R.
 
 ### Every day
 
@@ -41,9 +41,9 @@ Every trade closes at 4:00pm New York. The stop is 1 day ATR from the fill, and 
 
 **Daily cap:** a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. At $46,824 that is $1,641 today: 3 trades at 100% of full risk.
 
-Tables in force: 2026-12. Updated 2026-12-18 12:55pm New York time.
+Tables in force: 2026-12. Updated 2026-12-18 4:58pm New York time.
 
-Record of the calls made by this page: 17 scored, a loss of 1.75R in total, 5 with a gain.
+Record of the calls made by this page: 20 scored, a loss of 1.64R in total, 6 with a gain.
 <!-- TODAY:END -->
 
 ## Where to look

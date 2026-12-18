@@ -1,19 +1,19 @@
 {
- "updated_new_york": "2026-12-18 12:55",
- "total_pct": -0.071796,
+ "updated_new_york": "2026-12-18 16:58",
+ "total_pct": -0.071271,
  "adjustment_pct": -0.063524,
- "total_R": -1.4742,
- "trades": 14,
- "wins": 4,
- "average_R": -0.1053,
+ "total_R": -1.4097,
+ "trades": 17,
+ "wins": 5,
+ "average_R": -0.0829,
  "target": {
   "pct": 0.1,
-  "reached_pct": -0.718
+  "reached_pct": -0.7127
  },
  "overall": {
   "pct": 0.1,
-  "room_pct": 0.028204,
-  "lost_frac": 0.718
+  "room_pct": 0.028729,
+  "lost_frac": 0.7127
  },
  "daily": {
   "pct": 0.05,
@@ -21,8 +21,8 @@
  },
  "max_drawdown_pct": 0.071796,
  "streak": {
-  "days": 3,
-  "kind": "red"
+  "days": 1,
+  "kind": "green"
  },
  "best_day": {
   "date": "2026-12-14",
@@ -72,41 +72,49 @@
    "pct": -0.005741,
    "R": -0.6196,
    "since_start_pct": -0.071796
+  },
+  {
+   "date": "2026-12-18",
+   "trades": 3,
+   "wins": 1,
+   "pct": 0.000525,
+   "R": 0.0645,
+   "since_start_pct": -0.071271
   }
  ],
  "months": [
   {
    "month": "2026-12",
-   "trades": 14,
-   "wins": 4,
-   "R": -1.4742,
-   "pct": -0.008272
+   "trades": 17,
+   "wins": 5,
+   "R": -1.4097,
+   "pct": -0.007747
   }
  ],
  "by_index": [
   {
    "index": "NAS100",
    "label": "Nasdaq 100",
-   "trades": 4,
+   "trades": 5,
    "wins": 2,
-   "R": 0.5692,
-   "pct": 0.005293
+   "R": 0.4814,
+   "pct": 0.004551
   },
   {
    "index": "US30",
    "label": "Dow 30",
-   "trades": 5,
-   "wins": 1,
-   "R": -0.872,
-   "pct": -0.006031
+   "trades": 6,
+   "wins": 2,
+   "R": -0.6735,
+   "pct": -0.004373
   },
   {
    "index": "US500",
    "label": "S&P 500",
-   "trades": 5,
+   "trades": 6,
    "wins": 1,
-   "R": -1.1714,
-   "pct": -0.007534
+   "R": -1.2176,
+   "pct": -0.007925
   }
  ],
  "trades_list": [
@@ -333,25 +341,57 @@
    "pct": -0.002157,
    "R": -0.2316,
    "edited": true
-  }
- ],
- "pending": [
+  },
   {
    "date": "2026-12-18",
+   "index": "NAS100",
    "label": "Nasdaq 100",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 27779.87,
+   "exit": 27852.6,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -72.73,
+   "pct": -0.000742,
+   "R": -0.0878,
+   "edited": true
   },
   {
    "date": "2026-12-18",
+   "index": "US30",
    "label": "Dow 30",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 49821.6,
+   "exit": 49645.23,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": 176.37,
+   "pct": 0.001658,
+   "R": 0.1985,
+   "edited": true
   },
   {
    "date": "2026-12-18",
+   "index": "US500",
    "label": "S&P 500",
-   "play_name": "Sell at noon"
+   "play": "AS",
+   "play_name": "Sell at noon",
+   "side": "sell",
+   "entry": 7305.67,
+   "exit": 7312.7,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": -7.03,
+   "pct": -0.000391,
+   "R": -0.0462,
+   "edited": true
   }
  ],
+ "pending": [],
  "unscorable": 0,
  "no_fill": [],
  "account": {
@@ -365,24 +405,24 @@
  "versus": {
   "ready": true,
   "first": "2026-12-14",
-  "last": "2026-12-17",
+  "last": "2026-12-18",
   "has_prices": true,
   "waiting": 0,
-  "called": 14,
-  "taken": 14,
+  "called": 17,
+  "taken": 17,
   "missed": 0,
   "extra": 0,
   "opposite": 0,
   "typed_fills": 8,
-  "rule_R": -1.4634,
-  "your_R": -1.1118,
-  "diff": 0.3517,
+  "rule_R": -1.3598,
+  "your_R": -1.0473,
+  "diff": 0.3125,
   "parts": {
    "missed": 0.0,
    "extra": 0.0,
    "side": 0.0,
    "fill": 0.1936,
-   "rest": 0.158
+   "rest": 0.1189
   },
   "fill_by_index": [
    {
@@ -402,9 +442,9 @@
    }
   ],
   "risk": {
-   "yours_pct": 0.88,
+   "yours_pct": 0.885,
    "plan_pct": 1.0,
-   "n": 14
+   "n": 17
   }
  },
  "public": true
