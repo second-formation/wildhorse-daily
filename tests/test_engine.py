@@ -362,6 +362,8 @@ class NoonSale(unittest.TestCase):
         o = json.load(open(os.path.join(root, "today.json")))
         for c in o["calls"]:
             c.update(play=E.SALE, play_name=E.PLAY_NAME[E.SALE], instruction=R.instruction(E.SALE, None), table_play_name="Buy the open")
+            c.pop("december_gap", None)
+            c.pop("month_end", None)
         o["curve"] = R.recent_curve(root, ["US500", "NAS100", "US30"])
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "docs", "index.html")
@@ -391,6 +393,8 @@ class NoonSale(unittest.TestCase):
         for c in o["calls"]:
             c.update(play=None, play_name="No trade", instruction=R.instruction("OUT", None), table_play_name="Buy the open", sits_out=True)
             c.pop("noon_buy", None)
+            c.pop("december_gap", None)
+            c.pop("month_end", None)
         o["curve"] = R.recent_curve(root, ["US500", "NAS100", "US30"])
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "docs", "index.html")
