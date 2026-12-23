@@ -1,8 +1,8 @@
 {
  "date": "2026-12-23",
  "weekday": "Wednesday",
- "generated_utc": "2026-12-22 21:58",
- "generated_new_york": "2026-12-22 16:58",
+ "generated_utc": "2026-12-23 01:41",
+ "generated_new_york": "2026-12-22 20:41",
  "balance": 46823.8,
  "risk": 0.01,
  "day_cap": {
@@ -40,8 +40,8 @@
    "dollars_per_point": 3.27,
    "risk_dollars": 468.0,
    "yesterday_close": 7318.0,
-   "last_price": 7318.3,
-   "last_bar_new_york": "2026-12-22 16:15",
+   "last_price": 7307.6,
+   "last_bar_new_york": "2026-12-22 20:45",
    "risk_share": 1.0
   },
   {
@@ -67,8 +67,8 @@
    "dollars_per_point": 0.6,
    "risk_dollars": 468.0,
    "yesterday_close": 27526.4,
-   "last_price": 27553.4,
-   "last_bar_new_york": "2026-12-22 16:15",
+   "last_price": 27451.2,
+   "last_bar_new_york": "2026-12-22 20:45",
    "risk_share": 1.0
   },
   {
@@ -94,8 +94,8 @@
    "dollars_per_point": 0.56,
    "risk_dollars": 468.0,
    "yesterday_close": 49778.7,
-   "last_price": 49768.2,
-   "last_bar_new_york": "2026-12-22 16:15",
+   "last_price": 49770.9,
+   "last_bar_new_york": "2026-12-22 20:45",
    "risk_share": 1.0
   }
  ],
