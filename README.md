@@ -3,37 +3,37 @@
 Every weekday morning this repository downloads the latest 15 minute prices for the S&P 500, the Nasdaq 100 and the Dow 30, scores yesterday, and writes the day's three Wild Horse plays with their stops and sizes.
 
 <!-- TODAY:START -->
-## Plays for Wednesday 23 December 2026
+## Plays for Monday 28 December 2026
 
 ### 9:30am New York. S&P 500: December gap day buy: buy the open
 
 At 9:30am, buy.
 
-**Stop:** 143.3 points from the fill. **Size:** $3.27 a point.
+**Stop:** 139.7 points from the fill. **Size:** $3.35 a point.
 
-**Stop loss price: subtract 143.3 from your Buy price.**
+**Stop loss price: subtract 139.7 from your Buy price.**
 
-Yesterday the fade gained 0.26R and the follow lost 0.11R.
+Yesterday the fade lost 0.18R and the follow gained 0.23R.
 
 ### 9:30am New York. Nasdaq 100: December gap day buy: buy the open
 
 At 9:30am, buy.
 
-**Stop:** 783.9 points from the fill. **Size:** $0.60 a point.
+**Stop:** 770.8 points from the fill. **Size:** $0.61 a point.
 
-**Stop loss price: subtract 783.9 from your Buy price.**
+**Stop loss price: subtract 770.8 from your Buy price.**
 
-Yesterday the fade gained 0.29R and the follow lost 0.09R.
+Yesterday the fade lost 0.24R and the follow gained 0.24R.
 
 ### 9:30am New York. Dow 30: December gap day buy: buy the open
 
 At 9:30am, buy.
 
-**Stop:** 832.5 points from the fill. **Size:** $0.56 a point.
+**Stop:** 802.1 points from the fill. **Size:** $0.58 a point.
 
-**Stop loss price: subtract 832.5 from your Buy price.**
+**Stop loss price: subtract 802.1 from your Buy price.**
 
-Yesterday the fade gained 0.17R and the follow lost 0.02R.
+Yesterday the fade lost 0.09R and the follow gained 0.13R.
 
 ### Every day
 
@@ -41,9 +41,9 @@ Every trade closes at 4:00pm New York. The stop is 1 day ATR from the fill, and 
 
 **Daily cap:** a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. At $46,824 that is $1,641 today: 3 trades at 100% of full risk.
 
-Tables in force: 2026-12. Updated 2026-12-23 2:20pm New York time.
+Tables in force: 2026-12. Updated 2026-12-23 4:58pm New York time.
 
-Record of the calls made by this page: 26 scored, a loss of 1.82R in total, 8 with a gain.
+Record of the calls made by this page: 29 scored, a loss of 0.70R in total, 11 with a gain.
 <!-- TODAY:END -->
 
 ## Where to look

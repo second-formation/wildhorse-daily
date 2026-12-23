@@ -1,36 +1,36 @@
 {
- "updated_new_york": "2026-12-23 14:20",
- "total_pct": -0.073153,
- "adjustment_pct": -0.063524,
- "total_R": -1.6692,
- "trades": 23,
- "wins": 7,
- "average_R": -0.0726,
+ "updated_new_york": "2026-12-23 16:58",
+ "total_pct": -0.063062,
+ "adjustment_pct": -0.063231,
+ "total_R": -0.4467,
+ "trades": 26,
+ "wins": 10,
+ "average_R": -0.0172,
  "target": {
   "pct": 0.1,
-  "reached_pct": -0.7315
+  "reached_pct": -0.6306
  },
  "overall": {
   "pct": 0.1,
-  "room_pct": 0.026847,
-  "lost_frac": 0.7315
+  "room_pct": 0.036938,
+  "lost_frac": 0.6306
  },
  "daily": {
   "pct": 0.05,
   "worst_day_pct": 0.0061
  },
- "max_drawdown_pct": 0.073153,
+ "max_drawdown_pct": 0.07286,
  "streak": {
-  "days": 2,
-  "kind": "red"
+  "days": 1,
+  "kind": "green"
  },
  "best_day": {
-  "date": "2026-12-14",
-  "trades": 4,
-  "wins": 2,
-  "pct": 0.003064,
-  "R": -0.0299,
-  "since_start_pct": -0.06046
+  "date": "2026-12-23",
+  "trades": 3,
+  "wins": 3,
+  "pct": 0.009798,
+  "R": 1.2225,
+  "since_start_pct": -0.063062
  },
  "worst_day": {
   "date": "2026-12-17",
@@ -38,7 +38,7 @@
   "wins": 0,
   "pct": -0.005741,
   "R": -0.6196,
-  "since_start_pct": -0.071796
+  "since_start_pct": -0.071504
  },
  "days": [
   {
@@ -47,7 +47,7 @@
    "wins": 2,
    "pct": 0.003064,
    "R": -0.0299,
-   "since_start_pct": -0.06046
+   "since_start_pct": -0.060168
   },
   {
    "date": "2026-12-15",
@@ -55,7 +55,7 @@
    "wins": 2,
    "pct": -0.000943,
    "R": -0.3238,
-   "since_start_pct": -0.061404
+   "since_start_pct": -0.061111
   },
   {
    "date": "2026-12-16",
@@ -63,7 +63,7 @@
    "wins": 0,
    "pct": -0.004651,
    "R": -0.5009,
-   "since_start_pct": -0.066055
+   "since_start_pct": -0.065762
   },
   {
    "date": "2026-12-17",
@@ -71,7 +71,7 @@
    "wins": 0,
    "pct": -0.005741,
    "R": -0.6196,
-   "since_start_pct": -0.071796
+   "since_start_pct": -0.071504
   },
   {
    "date": "2026-12-18",
@@ -79,7 +79,7 @@
    "wins": 1,
    "pct": 0.000525,
    "R": 0.0645,
-   "since_start_pct": -0.071271
+   "since_start_pct": -0.070978
   },
   {
    "date": "2026-12-21",
@@ -87,7 +87,7 @@
    "wins": 0,
    "pct": -0.001196,
    "R": -0.1401,
-   "since_start_pct": -0.072467
+   "since_start_pct": -0.072174
   },
   {
    "date": "2026-12-22",
@@ -95,42 +95,50 @@
    "wins": 2,
    "pct": -0.000685,
    "R": -0.1194,
-   "since_start_pct": -0.073153
+   "since_start_pct": -0.07286
+  },
+  {
+   "date": "2026-12-23",
+   "trades": 3,
+   "wins": 3,
+   "pct": 0.009798,
+   "R": 1.2225,
+   "since_start_pct": -0.063062
   }
  ],
  "months": [
   {
    "month": "2026-12",
-   "trades": 23,
-   "wins": 7,
-   "R": -1.6692,
-   "pct": -0.009629
+   "trades": 26,
+   "wins": 10,
+   "R": -0.4467,
+   "pct": 0.00017
   }
  ],
  "by_index": [
   {
    "index": "NAS100",
    "label": "Nasdaq 100",
-   "trades": 7,
-   "wins": 3,
-   "R": 0.4756,
-   "pct": 0.004487
+   "trades": 8,
+   "wins": 4,
+   "R": 1.025,
+   "pct": 0.00888
   },
   {
    "index": "US30",
    "label": "Dow 30",
-   "trades": 8,
-   "wins": 2,
-   "R": -0.8897,
-   "pct": -0.005865
+   "trades": 9,
+   "wins": 3,
+   "R": -0.6402,
+   "pct": -0.003871
   },
   {
    "index": "US500",
    "label": "S&P 500",
-   "trades": 8,
-   "wins": 2,
-   "R": -1.2551,
-   "pct": -0.008251
+   "trades": 9,
+   "wins": 3,
+   "R": -0.8315,
+   "pct": -0.00484
   }
  ],
  "trades_list": [
@@ -501,25 +509,57 @@
    "pct": 7.3e-05,
    "R": 0.0089,
    "edited": true
-  }
- ],
- "pending": [
+  },
   {
    "date": "2026-12-23",
+   "index": "NAS100",
    "label": "Nasdaq 100",
-   "play_name": "Buy the open"
+   "play": "P1",
+   "play_name": "Buy the open",
+   "side": "buy",
+   "entry": 27427.34,
+   "exit": 27858.0,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": 430.66,
+   "pct": 0.004393,
+   "R": 0.5494,
+   "edited": true
   },
   {
    "date": "2026-12-23",
+   "index": "US30",
    "label": "Dow 30",
-   "play_name": "Buy the open"
+   "play": "P1",
+   "play_name": "Buy the open",
+   "side": "buy",
+   "entry": 49892.75,
+   "exit": 50100.45,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": 207.7,
+   "pct": 0.001994,
+   "R": 0.2495,
+   "edited": true
   },
   {
    "date": "2026-12-23",
+   "index": "US500",
    "label": "S&P 500",
-   "play_name": "Buy the open"
+   "play": "P1",
+   "play_name": "Buy the open",
+   "side": "buy",
+   "entry": 7315.9,
+   "exit": 7376.6,
+   "exit_reason": "16:00 close",
+   "fill_source": "typed",
+   "points": 60.7,
+   "pct": 0.003411,
+   "R": 0.4236,
+   "edited": true
   }
  ],
+ "pending": [],
  "unscorable": 0,
  "no_fill": [],
  "account": {
@@ -533,46 +573,46 @@
  "versus": {
   "ready": true,
   "first": "2026-12-14",
-  "last": "2026-12-22",
+  "last": "2026-12-23",
   "has_prices": true,
   "waiting": 0,
-  "called": 23,
-  "taken": 23,
+  "called": 26,
+  "taken": 26,
   "missed": 0,
   "extra": 0,
   "opposite": 0,
-  "typed_fills": 14,
-  "rule_R": -1.5356,
-  "your_R": -1.3067,
-  "diff": 0.2288,
+  "typed_fills": 17,
+  "rule_R": -0.4154,
+  "your_R": -0.0842,
+  "diff": 0.3311,
   "parts": {
    "missed": 0.0,
    "extra": 0.0,
    "side": 0.0,
-   "fill": 0.0513,
-   "rest": 0.1776
+   "fill": 0.1381,
+   "rest": 0.1931
   },
   "fill_by_index": [
    {
     "index": "NAS100",
-    "n": 4,
-    "average_points": 62.85
+    "n": 5,
+    "average_points": 60.75
    },
    {
     "index": "US30",
-    "n": 5,
-    "average_points": -31.57
+    "n": 6,
+    "average_points": -23.94
    },
    {
     "index": "US500",
-    "n": 5,
-    "average_points": -2.77
+    "n": 6,
+    "average_points": -2.24
    }
   ],
   "risk": {
-   "yours_pct": 0.889,
+   "yours_pct": 0.886,
    "plan_pct": 1.0,
-   "n": 23
+   "n": 26
   }
  },
  "public": true
