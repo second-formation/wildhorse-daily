@@ -1,5 +1,5 @@
 {
- "updated_new_york": "2026-12-22 20:41",
+ "updated_new_york": "2026-12-23 12:54",
  "total_pct": -0.073153,
  "adjustment_pct": -0.063524,
  "total_R": -1.6692,
@@ -503,7 +503,23 @@
    "edited": true
   }
  ],
- "pending": [],
+ "pending": [
+  {
+   "date": "2026-12-23",
+   "label": "Nasdaq 100",
+   "play_name": "Buy the open"
+  },
+  {
+   "date": "2026-12-23",
+   "label": "Dow 30",
+   "play_name": "Buy the open"
+  },
+  {
+   "date": "2026-12-23",
+   "label": "S&P 500",
+   "play_name": "Buy the open"
+  }
+ ],
  "unscorable": 0,
  "no_fill": [],
  "account": {
