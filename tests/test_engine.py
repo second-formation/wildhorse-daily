@@ -154,7 +154,8 @@ class DailyPage(unittest.TestCase):
         self.assertEqual([M.level(x) for x in (-3, -1.5, -1, -0.25, 0, 1.0, 2, 2.5, 9)], [0, 1, 1, 2, 2, 3, 3, 4, 4])
         self.assertEqual(len({M.svg(k) for k in range(5)}), 5)
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        o = json.load(open(os.path.join(root, "today.json")))
+        # a fixed day with three trades (the plays for 2026-12-28), so the steps list is on the page whatever day was built last
+        o = json.load(open(os.path.join(root, "tests", "wildhorse_sample_trade_day.json")))
         cfg = json.load(open(os.path.join(root, "config.json")))
         series = R.add_derived(o, root, cfg)
         self.assertAlmostEqual(o["curve"]["last5_R"], sum(r for _, r, _ in series[-5:]), places=3)
