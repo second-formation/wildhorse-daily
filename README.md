@@ -3,25 +3,25 @@
 Every weekday morning this repository downloads the latest 15 minute prices for the S&P 500, the Nasdaq 100 and the Dow 30, scores yesterday, and writes the day's three Wild Horse plays with their stops and sizes.
 
 <!-- TODAY:START -->
-## Plays for Wednesday 30 December 2026
+## Plays for Thursday 31 December 2026
 
 ### S&P 500: No trade
 
-No trade. Stocks and bonds are 1.9 points apart over the month so far. The month end trade needs 3 points.
+No trade. Stocks and bonds are 0.9 points apart over the month so far. The month end trade needs 3 points.
 
-Yesterday the fade lost 0.02R and the follow lost 0.17R.
+Yesterday the fade lost 0.46R and the follow gained 0.53R.
 
 ### Nasdaq 100: No trade
 
-No trade. Stocks and bonds are 1.9 points apart over the month so far. The month end trade needs 3 points.
+No trade. Stocks and bonds are 0.9 points apart over the month so far. The month end trade needs 3 points.
 
-Yesterday the fade lost 0.03R and the follow lost 0.22R.
+Yesterday the fade lost 0.36R and the follow lost 0.46R.
 
 ### Dow 30: No trade
 
-No trade. Stocks and bonds are 1.9 points apart over the month so far. The month end trade needs 3 points.
+No trade. Stocks and bonds are 0.9 points apart over the month so far. The month end trade needs 3 points.
 
-Yesterday the fade gained 0.10R and the follow lost 0.14R.
+Yesterday the fade lost 0.54R and the follow gained 0.63R.
 
 ### Every day
 
@@ -29,7 +29,7 @@ Every trade closes at 4:00pm New York. The stop is 1 day ATR from the fill, and 
 
 **Daily cap:** a day's total stop risk is at most 90% of the room above $45,000 and at most 4% of the balance. At $46,824 that is $1,641 today: 0 trades at 100% of full risk.
 
-Tables in force: 2026-12. Updated 2026-12-30 2:55pm New York time.
+Tables in force: 2026-12. Updated 2026-12-30 4:58pm New York time.
 
 Record of the calls made by this page: 32 scored, a loss of 0.28R in total, 14 with a gain.
 <!-- TODAY:END -->

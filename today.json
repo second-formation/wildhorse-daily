@@ -1,8 +1,8 @@
 {
- "date": "2026-12-30",
- "weekday": "Wednesday",
- "generated_utc": "2026-12-30 19:55",
- "generated_new_york": "2026-12-30 14:55",
+ "date": "2026-12-31",
+ "weekday": "Thursday",
+ "generated_utc": "2026-12-30 21:58",
+ "generated_new_york": "2026-12-30 16:58",
  "balance": 46823.8,
  "risk": 0.01,
  "day_cap": {
@@ -20,45 +20,45 @@
   {
    "index": "US500",
    "label": "S&P 500",
-   "date": "2026-12-30",
-   "previous_session": "2026-12-29",
-   "fade": "lost 0.02R",
-   "follow": "lost 0.17R",
-   "state": 0,
-   "state_name": "Fade lost, follow did not gain",
+   "date": "2026-12-31",
+   "previous_session": "2026-12-30",
+   "fade": "lost 0.46R",
+   "follow": "gained 0.53R",
+   "state": 1,
+   "state_name": "Fade lost, follow gained",
    "play": null,
    "play_name": "No trade",
-   "table_play": "P6",
-   "table_play_name": "Fade the gap",
+   "table_play": "P7",
+   "table_play_name": "Fade the first stretch",
    "sits_out": false,
    "december_gap": false,
    "month_end": {
     "play": null,
     "missing": null,
-    "gap": 1.93,
-    "stocks": 0.81,
-    "bonds": -1.12,
-    "yield_date": "2026-12-29",
-    "yield_now": 5.07,
+    "gap": 0.95,
+    "stocks": -0.09,
+    "bonds": -1.04,
+    "yield_date": "2026-12-30",
+    "yield_now": 5.06,
     "yield_month_end": 4.93
    },
-   "instruction": "No trade. Stocks and bonds are 1.9 points apart over the month so far. The month end trade needs 3 points.",
-   "day_atr": 122.2,
-   "stop_points": 122.2,
+   "instruction": "No trade. Stocks and bonds are 0.9 points apart over the month so far. The month end trade needs 3 points.",
+   "day_atr": 121.4,
+   "stop_points": 121.4,
    "stop_atr": 1.0,
-   "dollars_per_point": 3.83,
+   "dollars_per_point": 3.86,
    "risk_dollars": 468.0,
-   "yesterday_close": 7393.4,
-   "last_price": 7315.0,
-   "last_bar_new_york": "2026-12-30 15:00"
+   "yesterday_close": 7327.4,
+   "last_price": 7329.4,
+   "last_bar_new_york": "2026-12-30 16:15"
   },
   {
    "index": "NAS100",
    "label": "Nasdaq 100",
-   "date": "2026-12-30",
-   "previous_session": "2026-12-29",
-   "fade": "lost 0.03R",
-   "follow": "lost 0.22R",
+   "date": "2026-12-31",
+   "previous_session": "2026-12-30",
+   "fade": "lost 0.36R",
+   "follow": "lost 0.46R",
    "state": 0,
    "state_name": "Fade lost, follow did not gain",
    "play": null,
@@ -70,57 +70,57 @@
    "month_end": {
     "play": null,
     "missing": null,
-    "gap": 1.93,
-    "stocks": 0.81,
-    "bonds": -1.12,
-    "yield_date": "2026-12-29",
-    "yield_now": 5.07,
+    "gap": 0.95,
+    "stocks": -0.09,
+    "bonds": -1.04,
+    "yield_date": "2026-12-30",
+    "yield_now": 5.06,
     "yield_month_end": 4.93
    },
-   "instruction": "No trade. Stocks and bonds are 1.9 points apart over the month so far. The month end trade needs 3 points.",
-   "day_atr": 684.2,
-   "stop_points": 684.2,
+   "instruction": "No trade. Stocks and bonds are 0.9 points apart over the month so far. The month end trade needs 3 points.",
+   "day_atr": 675.4,
+   "stop_points": 675.4,
    "stop_atr": 1.0,
-   "dollars_per_point": 0.68,
+   "dollars_per_point": 0.69,
    "risk_dollars": 468.0,
-   "yesterday_close": 27753.3,
-   "last_price": 27462.7,
-   "last_bar_new_york": "2026-12-30 15:00"
+   "yesterday_close": 27537.0,
+   "last_price": 27534.9,
+   "last_bar_new_york": "2026-12-30 16:15"
   },
   {
    "index": "US30",
    "label": "Dow 30",
-   "date": "2026-12-30",
-   "previous_session": "2026-12-29",
-   "fade": "gained 0.10R",
-   "follow": "lost 0.14R",
-   "state": 4,
-   "state_name": "Fade gained, follow did not gain",
+   "date": "2026-12-31",
+   "previous_session": "2026-12-30",
+   "fade": "lost 0.54R",
+   "follow": "gained 0.63R",
+   "state": 1,
+   "state_name": "Fade lost, follow gained",
    "play": null,
    "play_name": "No trade",
-   "table_play": "P3",
-   "table_play_name": "Follow the first half hour",
+   "table_play": "P1",
+   "table_play_name": "Buy the open",
    "sits_out": false,
    "december_gap": false,
    "month_end": {
     "play": null,
     "missing": null,
-    "gap": 1.93,
-    "stocks": 0.81,
-    "bonds": -1.12,
-    "yield_date": "2026-12-29",
-    "yield_now": 5.07,
+    "gap": 0.95,
+    "stocks": -0.09,
+    "bonds": -1.04,
+    "yield_date": "2026-12-30",
+    "yield_now": 5.06,
     "yield_month_end": 4.93
    },
-   "instruction": "No trade. Stocks and bonds are 1.9 points apart over the month so far. The month end trade needs 3 points.",
-   "day_atr": 704.5,
-   "stop_points": 704.5,
+   "instruction": "No trade. Stocks and bonds are 0.9 points apart over the month so far. The month end trade needs 3 points.",
+   "day_atr": 702.5,
+   "stop_points": 702.5,
    "stop_atr": 1.0,
-   "dollars_per_point": 0.66,
+   "dollars_per_point": 0.67,
    "risk_dollars": 468.0,
-   "yesterday_close": 50458.2,
-   "last_price": 49919.7,
-   "last_bar_new_york": "2026-12-30 15:00"
+   "yesterday_close": 49944.2,
+   "last_price": 49984.3,
+   "last_bar_new_york": "2026-12-30 16:15"
   }
  ],
  "problems": [],
@@ -131,30 +131,6 @@
   "first_call": "2026-12-11"
  },
  "recent": [
-  {
-   "date": "2026-12-21",
-   "index": "US500",
-   "state": "1",
-   "play": "P1",
-   "stop_points": "152.9",
-   "result": "0.0096"
-  },
-  {
-   "date": "2026-12-21",
-   "index": "NAS100",
-   "state": "1",
-   "play": "P1",
-   "stop_points": "823.7",
-   "result": "-0.0956"
-  },
-  {
-   "date": "2026-12-21",
-   "index": "US30",
-   "state": "1",
-   "play": "P1",
-   "stop_points": "898.1",
-   "result": "0.0870"
-  },
   {
    "date": "2026-12-22",
    "index": "US500",
@@ -250,14 +226,34 @@
    "play": "none",
    "stop_points": "740.0",
    "result": "no trade"
+  },
+  {
+   "date": "2026-12-30",
+   "index": "US500",
+   "state": "0",
+   "play": "none",
+   "stop_points": "122.2",
+   "result": "no trade"
+  },
+  {
+   "date": "2026-12-30",
+   "index": "NAS100",
+   "state": "0",
+   "play": "none",
+   "stop_points": "684.2",
+   "result": "no trade"
+  },
+  {
+   "date": "2026-12-30",
+   "index": "US30",
+   "state": "4",
+   "play": "none",
+   "stop_points": "704.5",
+   "result": "no trade"
   }
  ],
  "curve": {
   "points": [
-   [
-    "2025-12-28",
-    46824
-   ],
    [
     "2025-12-29",
     46824
@@ -1257,14 +1253,18 @@
    [
     "2026-12-29",
     68471
+   ],
+   [
+    "2026-12-30",
+    68471
    ]
   ],
   "sessions": 250,
   "trades": 753,
   "total_R": 39.06,
-  "last5_R": 1.3677,
-  "first": "2025-12-29",
-  "last": "2026-12-29",
+  "last5_R": 1.3667,
+  "first": "2025-12-30",
+  "last": "2026-12-30",
   "start": 46824,
   "end": 68471
  },

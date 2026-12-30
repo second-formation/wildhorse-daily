@@ -38,6 +38,9 @@ date,index,state,play,stop_points,result
 2026-12-29,US500,0,none,127.7,no trade
 2026-12-29,NAS100,0,none,709.5,no trade
 2026-12-29,US30,0,none,740.0,no trade
-2026-12-30,US500,0,none,122.2,
-2026-12-30,NAS100,0,none,684.2,
-2026-12-30,US30,4,none,704.5,
+2026-12-30,US500,0,none,122.2,no trade
+2026-12-30,NAS100,0,none,684.2,no trade
+2026-12-30,US30,4,none,704.5,no trade
+2026-12-31,US500,1,none,121.4,
+2026-12-31,NAS100,0,none,675.4,
+2026-12-31,US30,1,none,702.5,

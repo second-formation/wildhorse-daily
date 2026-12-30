@@ -1,5 +1,5 @@
 {
- "updated_new_york": "2026-12-30 14:55",
+ "updated_new_york": "2026-12-30 16:58",
  "total_pct": -0.063062,
  "adjustment_pct": -0.063231,
  "total_R": -0.4467,
@@ -573,7 +573,7 @@
  "versus": {
   "ready": true,
   "first": "2026-12-14",
-  "last": "2026-12-29",
+  "last": "2026-12-30",
   "has_prices": true,
   "waiting": 0,
   "called": 29,
