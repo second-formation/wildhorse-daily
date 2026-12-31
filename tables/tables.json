@@ -1,11 +1,11 @@
 {
- "month": "2026-12",
- "fitted_on_days_before": "2026-12-01",
+ "month": "2027-01",
+ "fitted_on_days_before": "2027-01-01",
  "tables": {
   "US500": {
    "0": "P6",
    "1": "P7",
-   "2": "P4",
+   "2": "P1",
    "3": "P3",
    "4": "P3",
    "5": "P6"
@@ -30,50 +30,50 @@
  "detail": {
   "US500": {
    "0": {
-    "days": 322,
-    "best_average_R": 0.0557
+    "days": 325,
+    "best_average_R": 0.0571
    },
    "1": {
-    "days": 969,
-    "best_average_R": 0.0416
+    "days": 976,
+    "best_average_R": 0.0409
    },
    "2": {
-    "days": 311,
-    "best_average_R": 0.0165
+    "days": 315,
+    "best_average_R": 0.0166
    },
    "3": {
-    "days": 123,
-    "best_average_R": 0.0426
+    "days": 124,
+    "best_average_R": 0.0417
    },
    "4": {
-    "days": 896,
-    "best_average_R": 0.0356
+    "days": 901,
+    "best_average_R": 0.035
    },
    "5": {
-    "days": 301,
-    "best_average_R": 0.0427
+    "days": 302,
+    "best_average_R": 0.0431
    }
   },
   "NAS100": {
    "0": {
-    "days": 325,
-    "best_average_R": 0.0446
+    "days": 329,
+    "best_average_R": 0.0481
    },
    "1": {
-    "days": 1019,
-    "best_average_R": 0.0207
+    "days": 1025,
+    "best_average_R": 0.0215
    },
    "2": {
-    "days": 263,
-    "best_average_R": 0.0351
+    "days": 266,
+    "best_average_R": 0.0383
    },
    "3": {
-    "days": 132,
-    "best_average_R": 0.0529
+    "days": 135,
+    "best_average_R": 0.0513
    },
    "4": {
-    "days": 903,
-    "best_average_R": 0.046
+    "days": 908,
+    "best_average_R": 0.0464
    },
    "5": {
     "days": 289,
@@ -82,28 +82,28 @@
   },
   "US30": {
    "0": {
-    "days": 314,
-    "best_average_R": 0.0669
+    "days": 315,
+    "best_average_R": 0.067
    },
    "1": {
-    "days": 939,
-    "best_average_R": 0.023
+    "days": 948,
+    "best_average_R": 0.0214
    },
    "2": {
-    "days": 292,
-    "best_average_R": 0.0224
+    "days": 294,
+    "best_average_R": 0.0228
    },
    "3": {
-    "days": 141,
-    "best_average_R": 0.065
+    "days": 142,
+    "best_average_R": 0.0664
    },
    "4": {
-    "days": 914,
-    "best_average_R": 0.0032
+    "days": 921,
+    "best_average_R": 0.0059
    },
    "5": {
-    "days": 330,
-    "best_average_R": 0.1068
+    "days": 331,
+    "best_average_R": 0.1056
    }
   }
  }
