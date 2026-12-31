@@ -1,8 +1,8 @@
 {
  "date": "2026-12-31",
  "weekday": "Thursday",
- "generated_utc": "2026-12-30 21:58",
- "generated_new_york": "2026-12-30 16:58",
+ "generated_utc": "2026-12-31 01:53",
+ "generated_new_york": "2026-12-30 20:53",
  "balance": 46823.8,
  "risk": 0.01,
  "day_cap": {
@@ -49,8 +49,8 @@
    "dollars_per_point": 3.86,
    "risk_dollars": 468.0,
    "yesterday_close": 7327.4,
-   "last_price": 7329.4,
-   "last_bar_new_york": "2026-12-30 16:15"
+   "last_price": 7327.2,
+   "last_bar_new_york": "2026-12-30 21:00"
   },
   {
    "index": "NAS100",
@@ -84,8 +84,8 @@
    "dollars_per_point": 0.69,
    "risk_dollars": 468.0,
    "yesterday_close": 27537.0,
-   "last_price": 27534.9,
-   "last_bar_new_york": "2026-12-30 16:15"
+   "last_price": 27546.4,
+   "last_bar_new_york": "2026-12-30 21:00"
   },
   {
    "index": "US30",
@@ -119,8 +119,8 @@
    "dollars_per_point": 0.67,
    "risk_dollars": 468.0,
    "yesterday_close": 49944.2,
-   "last_price": 49984.3,
-   "last_bar_new_york": "2026-12-30 16:15"
+   "last_price": 49914.1,
+   "last_bar_new_york": "2026-12-30 21:00"
   }
  ],
  "problems": [],
